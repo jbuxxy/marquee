@@ -13,6 +13,7 @@ const {
   PLEX_WEBHOOK_RELEVANT_EVENTS,
 } = require('../lib/push');
 const logger = require('../lib/logger');
+const { snapshotFrames } = require('../lib/activity');
 
 const MAX_STREAMS_PER_IP = 8;
 const MAX_STREAMS_TOTAL = 500;
@@ -43,10 +44,12 @@ async function handleStream(req, res) {
 
   // Current state immediately, so a newly-opened tab isn't empty until the next event.
   res.write(statusFrame());
-  for (const service of ['plex', 'jellyfin']) {
+  for (const service of ['plex', 'jellyfin', 'abs']) {
     const payload = payloadFor(service, sub.token);
     if (payload !== null) res.write(`event: ${service}\ndata: ${JSON.stringify(payload)}\n\n`);
   }
+  const apps = snapshotFrames(sub.token);
+  if (apps) res.write(apps);
 
   // Named event (not a comment) so the browser can tell a live-but-quiet stream from a
   // silently dead one and reconnect.
@@ -121,12 +124,11 @@ async function handleSeerrWebhook(req, res, params) {
   // to wait on us.
   sendJson(res, 200, { ok: true });
 
-  // Unlike Plex, marquee's /api/seerr/requests is a live pass-through fetch
-  // on every call (server/services/seerr.js's handleRequests), not a
-  // server-side cache to selectively refresh — so any webhook hit, whatever
-  // its payload shape, is worth telling subscribers to go re-fetch.
+  // Any Seerr event may change the request list (server/services/seerr.js keeps one
+  // shared copy), whatever the payload's shape.
   logger.log('seerr webhook received:', body?.notification_type || body?.event || 'unknown');
-  broadcastSignal('requests-changed');
+  // Refresh the shared request list once, then tell every tab to re-read it.
+  require('../services/seerr').refreshRequestsSoon();
 }
 
 module.exports = { handleStream, handlePlexWebhook, handleSeerrWebhook };

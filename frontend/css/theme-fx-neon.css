@@ -1,0 +1,818 @@
+    /* Cyberpunk — bold cyan/magenta split-tone wash, a harder neon-sign flicker, and a
+       bright scan-bar sweeping top-to-bottom on a loop (deliberately no new grid/circuit
+       pattern here — the whole point of this pass is removing grid-like backgrounds). */
+    [data-theme="cyberpunk"] .theme-fx {
+      opacity: 1;
+      background: linear-gradient(180deg, rgba(0,255,242,0.12), transparent 40%, rgba(255,0,170,0.14));
+      animation: cyberFlicker 5.5s steps(1) infinite;
+    }
+    [data-theme="cyberpunk"] .theme-fx::before {
+      inset: auto; left: 0; right: 0; height: 140px; top: -140px;
+      background: linear-gradient(180deg, transparent, rgba(0,255,242,0.4) 45%, rgba(255,0,170,0.4) 55%, transparent);
+      animation: cyberScan 4.5s linear infinite;
+    }
+    @keyframes cyberFlicker {
+      0%, 88%, 100% { opacity: 1; }
+      89% { opacity: 0.25; }
+      90% { opacity: 1; }
+      91% { opacity: 0.4; }
+      92% { opacity: 1; }
+      93% { opacity: 0.55; }
+      94% { opacity: 1; }
+    }
+    /* translateY, not top: animating top re-ran layout for the full-width bar every frame */
+    @keyframes cyberScan {
+      from { transform: translateY(0); }
+      to   { transform: translateY(calc(100vh + 140px)); }
+    }
+    /* Neon trace borders — replaces the old corner-flash ::after (see cyberTraceSpin
+       below on .card/.watch-card) with a fat glowing arc chasing around each card's own
+       border instead of two static glows parked in the viewport corners. */
+
+    /* Synthwave — a hard-edged retro sun disc (with the classic "missing stripe" bands cut
+       across it) rising over a bold animated perspective grid floor. */
+    [data-theme="synthwave"] .theme-fx {
+      opacity: 1;
+      background: radial-gradient(circle at 50% 18%, rgba(255,60,140,0.65) 0%, rgba(255,110,199,0.45) 30%, rgba(255,166,77,0.22) 55%, transparent 72%);
+      /* translateY, not background-position: the old drift repainted the full viewport
+         every frame. The sun (::before) now bobs the same 10px with its glow. */
+      animation: synthDrift 14s ease-in-out infinite alternate;
+    }
+    [data-theme="synthwave"] .theme-fx::before {
+      inset: auto; top: calc(18vh - 130px); left: calc(50% - 130px);
+      width: 260px; height: 260px; border-radius: 50%; overflow: hidden;
+      background: repeating-linear-gradient(0deg,
+        transparent 0px, transparent 14px,
+        rgba(26,16,37,0.88) 14px, rgba(26,16,37,0.88) 22px);
+      background-position-y: 130px; /* stripes only bite into the lower half of the disc */
+    }
+    /* Grid floor. Used to be .theme-fx::after scrolling its background-position, which
+       re-rasterized the whole tilted half-screen layer every frame. Now the wrapper holds
+       the same perspective tilt and clip, and the grid inside it — one tile (60×46px)
+       larger on the top/left — translates by exactly one tile per loop, so the picture
+       is identical but the motion is compositor-only. */
+    .synth-grid {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; top: 54vh;
+      overflow: hidden; pointer-events: none; z-index: 0;
+      transform: perspective(300px) rotateX(60deg);
+      transform-origin: top;
+    }
+    [data-theme="synthwave"] .synth-grid { display: block; }
+    .synth-grid > i {
+      position: absolute; display: block; left: -60px; top: -46px; right: 0; bottom: 0;
+      background:
+        repeating-linear-gradient(rgba(77,238,234,0.45) 0 2px, transparent 2px 46px),
+        repeating-linear-gradient(90deg, rgba(255,110,199,0.35) 0 2px, transparent 2px 60px);
+      will-change: transform;
+      animation: synthGridScroll 3s linear infinite;
+    }
+    @keyframes synthDrift {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-10px); }
+    }
+    @keyframes synthGridScroll {
+      from { transform: translate(0, 0); }
+      to   { transform: translate(60px, 46px); }
+    }
+
+    /* Synthwave horizon lasers — 3 thin glowing beams sweeping left-to-right across the
+       band where the sun disc meets the grid floor (18vh-54vh), same fixed full-viewport
+       layer as .theme-fx (z-index:0, css/style.css:355) so they sit behind all page
+       content. Each is independently timed/delayed/colored (2 pink, 1 pink-to-cyan) so
+       they don't move in lockstep — same "each element its own tuning" convention used
+       for the volcanic embers/fireflies elsewhere in this file. */
+    [data-theme="synthwave"] .synth-laser {
+      position: fixed; top: 0; left: -30%;
+      width: 30%; height: 2px;
+      opacity: 0; pointer-events: none; z-index: 0;
+      border-radius: 2px; filter: blur(0.5px);
+    }
+    [data-theme="synthwave"] .synth-laser-1 {
+      top: 26vh;
+      background: linear-gradient(90deg, transparent, #ff6ec7, #fff, #ff6ec7, transparent);
+      box-shadow: 0 0 12px 2px rgba(255,110,199,0.8);
+      animation: synthLaserSweep 7s ease-in-out infinite;
+      animation-delay: 0s;
+    }
+    [data-theme="synthwave"] .synth-laser-2 {
+      top: 38vh;
+      background: linear-gradient(90deg, transparent, #4deeea, #fff, #4deeea, transparent);
+      box-shadow: 0 0 12px 2px rgba(77,238,234,0.8);
+      animation: synthLaserSweep 9s ease-in-out infinite;
+      animation-delay: 2.5s;
+    }
+    [data-theme="synthwave"] .synth-laser-3 {
+      top: 48vh;
+      background: linear-gradient(90deg, transparent, #ff6ec7, #fff, #4deeea, transparent);
+      box-shadow: 0 0 12px 2px rgba(255,110,199,0.6);
+      animation: synthLaserSweep 8s ease-in-out infinite;
+      animation-delay: 5s;
+    }
+    @keyframes synthLaserSweep {
+      0%   { transform: translateX(0); opacity: 0; }
+      8%   { opacity: 0.9; }
+      50%  { transform: translateX(220vw); opacity: 0.9; }
+      58%  { opacity: 0; }
+      100% { transform: translateX(220vw); opacity: 0; }
+    }
+
+    /* Nord — 3 aurora-borealis curtains drifting independently (different angle/speed/
+       direction each), blended with screen mode so overlaps brighten like real curtains
+       of light instead of just averaging into mud. Colors lean toward the classic vivid
+       green aurora (the most common real one, from oxygen glow) with a magenta/purple
+       fringe rather than Nord's own muted teal/sage palette, since a washed-out
+       aurora didn't read as "northern lights" at a glance. The vertical ray texture from
+       an earlier pass was removed — its tight, regular stripes read as pleated curtain
+       fabric rather than light, and the skew motion was toned down/smoothed for the same
+       reason (was swinging like cloth instead of rippling like a gas). */
+    [data-theme="nord"] .theme-fx {
+      opacity: 1;
+      background: linear-gradient(115deg, transparent 15%, rgba(46,213,115,0.65) 38%, rgba(72,219,251,0.3) 52%, transparent 68%);
+      background-size: 220% 220%;
+      mix-blend-mode: screen;
+      transform-origin: 50% 0%;
+      animation: nordAurora1 16s ease-in-out infinite, nordCurtainWaveA 9s ease-in-out infinite, nordShimmer 5s ease-in-out infinite;
+    }
+    [data-theme="nord"] .theme-fx::before {
+      background: linear-gradient(80deg, transparent 20%, rgba(190,92,255,0.45) 45%, rgba(46,213,115,0.25) 60%, transparent 78%);
+      background-size: 220% 220%;
+      mix-blend-mode: screen;
+      transform-origin: 50% 0%;
+      animation: nordAurora2 21s ease-in-out infinite reverse, nordCurtainWaveB 12s ease-in-out infinite, nordShimmer 6.5s ease-in-out infinite 1s;
+    }
+    [data-theme="nord"] .theme-fx::after {
+      background: linear-gradient(150deg, transparent 25%, rgba(46,213,115,0.55) 50%, rgba(255,92,200,0.25) 65%, transparent 82%);
+      background-size: 220% 220%;
+      mix-blend-mode: screen;
+      transform-origin: 50% 0%;
+      animation: nordAurora3 27s ease-in-out infinite, nordCurtainWaveA 14s ease-in-out infinite reverse, nordShimmer 8s ease-in-out infinite 2.2s;
+    }
+    @keyframes nordAurora1 { 0%, 100% { background-position: 0% 0%; }   50% { background-position: 100% 40%; } }
+    @keyframes nordAurora2 { 0%, 100% { background-position: 100% 20%; } 50% { background-position: 0% 60%; } }
+    @keyframes nordAurora3 { 0%, 100% { background-position: 50% 0%; }  50% { background-position: 20% 80%; } }
+    @keyframes nordCurtainWaveA {
+      0%, 100% { transform: skewX(0deg) scaleY(1); }
+      25%      { transform: skewX(1deg) scaleY(1.015); }
+      50%      { transform: skewX(-0.6deg) scaleY(0.99); }
+      75%      { transform: skewX(0.5deg) scaleY(1.01); }
+    }
+    @keyframes nordCurtainWaveB {
+      0%, 100% { transform: skewX(0deg) scaleY(1); }
+      33%      { transform: skewX(-0.8deg) scaleY(0.985); }
+      66%      { transform: skewX(0.9deg) scaleY(1.02); }
+    }
+    @keyframes nordShimmer { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+
+    /* Dracula — castle-stone wall standing in for the old flat --bg fill, now a real
+       tiling photo (assets/img/themes/dracula/dracula-stone.jpg) instead of the hand-authored SVG that
+       lived here before: a licensed stone-wall texture (Texturelabs), darkened/
+       desaturated for a night read (the source is a bright daylight shot). Plain repeat
+       (a straight crop, no mirroring) read great on mobile — narrow viewports only ever
+       show about one tile width, so the mismatched seam where it wraps rarely lands
+       somewhere visible — but on wide desktop viewports several copies sat side by side
+       and the seam became an obvious repeating vertical line. Fixed with a mirrored 2×2
+       tile (crop → flip horizontal → flip vertical → rotate 180, tiled as one 2× unit)
+       so every edge meets its own reflection and there is no seam at any width. The
+       first mirrored version used a large ~1900×840 source crop specifically to dilute
+       the symmetry (a smaller mirror was an obvious kaleidoscope/bowtie pattern), but
+       that also zoomed the stones out further than they'd been before; at the user's
+       request this went back to the original, smaller/more-zoomed-in ~1020×780 crop
+       (bigger, chunkier stones) mirrored the same way, sized up via background-size to
+       land at roughly double the stone scale of the very first plain-tile version.
+       background-position:center on this layer only (the other layers stay at their
+       default 0 0) centers the tiling on the viewport rather than anchoring it to the
+       top-left corner — cut-off stones at the edges are expected/fine here, a centered
+       pattern reads better than one whose grid start is arbitrarily tied to the corner.
+       Even darkened at the source-image level, a real photo still reads as a lit grey
+       wall rather than a vampire's crypt, so a dark purple-black linear-gradient wash
+       sits between the color blotches and the photo, tinting/dimming it further without
+       flattening it back to solid color. A handful of oversized soft violet/blood-red
+       radial blotches (sized larger than the tile so they don't repeat identically)
+       layer on top of *that* for damp/weathered staining across multiple stones at once.
+       Sits on `body` itself — a layer *below* the .theme-fx fog/vignette, unchanged. */
+    [data-theme="dracula"] body {
+      background:
+        radial-gradient(ellipse 140px 90px at 20% 15%, rgba(70,15,55,0.22), transparent 70%),
+        radial-gradient(ellipse 160px 100px at 75% 55%, rgba(90,8,18,0.18), transparent 70%),
+        radial-gradient(ellipse 150px 95px at 40% 85%, rgba(50,10,60,0.2), transparent 70%),
+        radial-gradient(ellipse 130px 85px at 90% 20%, rgba(75,12,50,0.16), transparent 70%),
+        linear-gradient(180deg, rgba(8,3,12,0.68) 0%, rgba(10,3,9,0.62) 100%),
+        url("../assets/img/themes/dracula/dracula-stone.jpg");
+      background-size:
+        420px 420px, 460px 460px, 400px 400px, 440px 440px,
+        100% 100%,
+        840px 642px;
+      background-position:
+        0 0, 0 0, 0 0, 0 0,
+        0 0,
+        center;
+      background-repeat: repeat;
+    }
+
+    /* Gothic vampire night — fog + a pulsing vignette (+ torch glow, see .dracula-torch
+       below). Blood drips, bats and the ambient card blood-seal that used to live
+       alongside this were all removed at the user's request (kept things feeling
+       gimmicky rather than atmospheric). Fog turned up further at the user's request:
+       richer alphas throughout, a fourth mid-screen layer added so it isn't just corner-
+       anchored, the graveyard-mist band at the bottom reaches further up the screen, and
+       the drift keyframe travels noticeably farther so the motion actually reads instead
+       of just being felt. */
+    [data-theme="dracula"] .theme-fx { opacity: 1; }
+    /* The fog used to be four backgrounds on .theme-fx animated with background-position,
+       which repainted the whole viewport every frame. Each layer is now its own element
+       exactly the size of its old background tile (170% / 140%) — so the gradient
+       percentages carry over unchanged — and slid with transform; the offsets
+       below reproduce the old drift exactly (background-position p% on a k×-oversized
+       layer = an offset of -(k-1)·p of the viewport). The bottom mist was a vertical
+       gradient being shifted sideways — visually a no-op — so it is simply static. */
+    .dracula-fog { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="dracula"] .dracula-fog { display: block; }
+    .dracula-fog > i { position: absolute; display: block; will-change: transform; }
+    .dracula-fog .df-mist {
+      inset: 0; will-change: auto;
+      background: linear-gradient(0deg, rgba(80,68,92,0.55) 0%, rgba(80,68,92,0.3) 16%, transparent 34%);
+    }
+    .dracula-fog .df-mid { /* 140%×140%, background-position 40% 20% → 60% 40% */
+      left: -16%; top: -8%; width: 140%; height: 140%;
+      background: radial-gradient(ellipse 50% 55% at 50% 30%, rgba(110,40,150,0.16), transparent 75%);
+      animation: draculaFogMid 22s ease-in-out infinite alternate;
+    }
+    .dracula-fog .df-red { /* 170% wide, background-position 100% → 74% */
+      left: -70%; top: 0; width: 170%; height: 100%;
+      background: radial-gradient(ellipse 60% 40% at 75% 100%, rgba(150,10,26,0.36), transparent 72%);
+      animation: draculaFogRed 22s ease-in-out infinite alternate;
+    }
+    .dracula-fog .df-purple { /* 170% wide, background-position 0% → 26% */
+      left: 0; top: 0; width: 170%; height: 100%;
+      background: radial-gradient(ellipse 65% 45% at 20% 100%, rgba(150,55,200,0.46), transparent 72%);
+      animation: draculaFogPurple 22s ease-in-out infinite alternate;
+    }
+    @keyframes draculaFogPurple { from { transform: translateX(0); } to { transform: translateX(-10.706%); } }
+    @keyframes draculaFogRed    { from { transform: translateX(0); } to { transform: translateX(10.706%); } }
+    @keyframes draculaFogMid    { from { transform: translate(0, 0); } to { transform: translate(-5.714%, -5.714%); } }
+    /* Moon removed (read as a plain ball, not gothic) — replaced with a slow pulsing
+       dark-red vignette closing in at the screen edges, heartbeat-like. Base opacity is
+       declared outright (not just via the keyframe) so prefers-reduced-motion still shows
+       it, just static instead of pulsing. */
+    [data-theme="dracula"] .theme-fx::before {
+      opacity: 1;
+      background: radial-gradient(ellipse 90% 90% at 50% 50%, transparent 55%, rgba(120,0,20,0.35) 100%);
+      animation: draculaVignettePulse 4s ease-in-out infinite;
+    }
+    @keyframes draculaVignettePulse {
+      0%, 100% { opacity: 0.6; }
+      50%      { opacity: 1; }
+    }
+    /* Torches — warm light spilling onto the corners from two unseen wall-mounted
+       torches (the actual flame shapes are dedicated .dracula-torch elements, added in
+       index.html, same "hidden on every other theme" pattern as the old bats/other
+       themes' comets/embers), plus this ambient glow-wash living on .theme-fx::after
+       (free again now the blood drips that used to own it are gone). Flicker uses
+       irregular keyframe percentages rather than a smooth sine, same trick as
+       cyberFlicker elsewhere in this file — real firelight stutters, it doesn't pulse
+       evenly. */
+    [data-theme="dracula"] .theme-fx::after {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 220px 280px at 2% 0%,  rgba(255,150,60,0.5), rgba(255,90,20,0.16) 45%, transparent 68%),
+        radial-gradient(ellipse 220px 280px at 98% 0%, rgba(255,150,60,0.5), rgba(255,90,20,0.16) 45%, transparent 68%);
+      mix-blend-mode: screen;
+      animation: draculaTorchGlow 2.6s ease-in-out infinite;
+    }
+    /* This ambient wash is independent of the .dracula-torch elements themselves (it
+       lives on the fixed, viewport-covering .theme-fx::after, not on the torches) —
+       when the torches move to flank the logo on desktop (see the .dracula-torch-1/2
+       media query above) this needs repositioning to match or the flicker keeps
+       glowing from the literal page corners while the torches themselves sit next to
+       the logo. calc(50% ± 289px) is the same "289px" as the torches' own desktop
+       offset (220 logo-half + 24 gap + 45 half the torch container's width), and 98px
+       matches the logo's vertical center — both hand-measured against the logo's
+       rendered box the same way the torch position comment above explains. */
+    @media (min-width: 900px) {
+      [data-theme="dracula"] .theme-fx::after {
+        background:
+          radial-gradient(ellipse 220px 280px at calc(50% - 289px) 98px, rgba(255,150,60,0.5), rgba(255,90,20,0.16) 45%, transparent 68%),
+          radial-gradient(ellipse 220px 280px at calc(50% + 289px) 98px, rgba(255,150,60,0.5), rgba(255,90,20,0.16) 45%, transparent 68%);
+      }
+    }
+    @keyframes draculaTorchGlow {
+      0%, 100% { opacity: 0.85; }
+      13%      { opacity: 0.6; }
+      27%      { opacity: 1; }
+      38%      { opacity: 0.68; }
+      52%      { opacity: 0.94; }
+      64%      { opacity: 0.62; }
+      78%      { opacity: 0.9; }
+      89%      { opacity: 0.72; }
+    }
+    /* Torch — dedicated element (not part of .theme-fx) wrapping the animated
+       assets/img/themes/dracula/torch.gif flame illustration. Previously hand-built entirely from CSS
+       shapes (wooden handle + clip-path flame tongues + core); replaced with the GIF at
+       the user's request for a richer flame. The GIF on its own reads as a flat,
+       brightly-colored cartoon icon, wrong for Dracula's gothic night, so `.torch-img`
+       gets a filter pass (desaturated, darkened, contrast-boosted, sepia) turning the
+       flat yellow/orange into something more like guttering firelight than clipart. (A
+       separate local grit/noise overlay was tried on top of that and dropped — the
+       feTurbulence noise texture reused from the sitewide `.noise` element is actually
+       colored static, not grayscale, and multiplying it in tinted the flame a muddy
+       olive-green; a `mask-image` meant to soften its box into a vignette also kept
+       leaving a visible hard-edged square. Not worth the complexity — the `.torch-img`
+       filter alone already reads as dark/gritty.) `.torch-glow` is a separate blurred,
+       flickering radial bloom behind the image (irregular keyframe %, same "real fire
+       stutters, it doesn't pulse evenly" trick as the old draculaTorchGlow) so the torch
+       still visibly casts light instead of just animating in place; and the 3
+       `.torch-ember` particles (unchanged from the old build) keep rising and drifting
+       from the flame tip, giving a sense of flow a single looping GIF can't provide
+       alone. */
+    .dracula-torch {
+      /* absolute (anchored to `body`, which is position:relative), not fixed — these are
+         meant to read as mounted on the stone wall at the top of the page, so they should
+         scroll away with that wall as the user scrolls down, not stay pinned to the
+         viewport corners forever like a HUD element. */
+      position: absolute;
+      top: 26px;
+      width: 90px;
+      height: 110px;
+      pointer-events: none;
+      /* 1, not the 5 other fixed decorative elements (bats/comets/embers) use — those
+         fly across the screen and are meant to pass over the card grid; torches are
+         corner-pinned background dressing and should stay under every real page
+         element. Background layers (.theme-fx, .glow, .noise, etc.) sit at z-index:0
+         and .page-wrapper sits at z-index:2, so 1 slots the torches on top of the
+         background but under everything else. */
+      z-index: 1;
+      display: none;
+    }
+    [data-theme="dracula"] .dracula-torch    { display: block; }
+    [data-theme="dracula"] .dracula-torch-1  { left: 4px; }
+    /* The old CSS-built flame needed hand-mirrored keyframes for the right torch — a
+       plain `transform: scaleX(-1)` on the container was a known WebKit/mobile-Safari
+       compositing bug when combined with an animating `clip-path` + `filter: blur()`
+       descendant. The GIF has no clip-path animation, so that trigger no longer applies:
+       a straight mirror is safe here, and as a bonus it flips the embers' drift
+       automatically too — no more per-side --drift overrides needed. */
+    [data-theme="dracula"] .dracula-torch-2  { right: 4px; transform: scaleX(-1); }
+
+    /* Desktop only: flank the site logo instead of sitting in the page's top
+       corners (user preferred the corner placement on mobile as-is). .logo-wrap is
+       centered in `body` regardless of viewport width (body is a centered flex
+       column — see `body { display:flex; align-items:center }`), so the logo's own
+       horizontal center is always exactly 50% of body width; these torches are still
+       positioned relative to `body`, not `.logo-area`, so the offsets below are hand-
+       measured against the logo's actual rendered box (437px wide, top:38px, 900px+
+       viewport, unaffected by page-wrapper's max-width breakpoint) rather than derived
+       from any CSS variable — if the logo's size/position ever changes these will need
+       re-measuring. 334px = half the logo's width (~220px) + a ~24px gap + this
+       container's own 90px width, so the torch's near edge lands just outside the logo
+       on both sides; 70px vertically aligns the flame's own visual center (the glow
+       sits at container-relative top:28px, not the container's midpoint) with the
+       logo's vertical center (38 + 120/2 - 28 = 70), not the container box's center. */
+    @media (min-width: 900px) {
+      [data-theme="dracula"] .dracula-torch-1 { left: calc(50% - 334px); top: 70px; }
+      [data-theme="dracula"] .dracula-torch-2 { right: calc(50% - 334px); top: 70px; }
+    }
+
+    /* Blurred warm bloom behind the flame — separate from the GIF itself so the torch
+       still reads as a light source, not just an animating sprite. */
+    .torch-glow {
+      position: absolute;
+      left: 50%; top: 28px;
+      width: 90px; height: 90px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,170,70,0.85) 0%, rgba(255,110,30,0.4) 45%, transparent 72%);
+      filter: blur(6px);
+      mix-blend-mode: screen;
+      animation: draculaTorchImgGlow 2.6s ease-in-out infinite;
+    }
+    [data-theme="dracula"] .dracula-torch-2 .torch-glow { animation-delay: 0.4s; }
+    @keyframes draculaTorchImgGlow {
+      0%, 100% { opacity: 0.8; }
+      13%      { opacity: 0.55; }
+      27%      { opacity: 1; }
+      38%      { opacity: 0.62; }
+      52%      { opacity: 0.9; }
+      64%      { opacity: 0.58; }
+      78%      { opacity: 0.85; }
+      89%      { opacity: 0.66; }
+    }
+
+    /* The GIF's canvas is mostly transparent padding around a small centered flame glyph
+       (assets/img/themes/dracula/torch.gif is 800x600, but the visible flame+bowl only occupy a
+       ~150x210 region in the middle of it) — `.torch-img` below has to be rendered much
+       wider than the torch's footprint to get that glyph to a reasonable on-page size,
+       which left it overflowing ~46px past the page edge and pushing the whole page's
+       horizontal scroll width out (showing as blank space down the right side). This
+       wrapper (not `.dracula-torch` itself — that was tried first) is what clips the
+       oversized image back down to size: `overflow:hidden` here only, sized/positioned
+       to exactly match `.dracula-torch`'s own box, so it clips the image without also
+       clipping `.torch-glow`/`.torch-ember` (which are siblings of this wrapper, not
+       inside it, and need their soft blurred edges to stay uncropped — putting
+       `overflow:hidden` on the shared parent instead cut `.torch-glow`'s blur off in a
+       hard rectangle that visibly read as if the glow were baked into the image). */
+    .torch-img-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .torch-img {
+      position: absolute;
+      left: 50%; top: -18px;
+      width: 190px;
+      transform: translateX(-50%);
+      /* Flattens the GIF's bright, flat cartoon colors into something murkier and more
+         ember-like: darkened + higher contrast. Saturation is barely touched and sepia
+         pushed up (not down) — the illustration's flame is yellow, not orange, and
+         desaturating a flat yellow (the first thing tried here) just turns it
+         khaki/olive instead of warmer. Sepia does the actual "gritty" color push
+         instead, shifting that yellow toward amber without killing its vibrance. No
+         hue-rotate — even a small shift reads as sickly green on top of this particular
+         illustration. No drop-shadow here (there was one) — `.torch-glow` above already
+         supplies the ambient light-casting bloom, and a `filter: drop-shadow()` on this
+         element gets clipped by `.torch-img-wrap`'s `overflow:hidden` same as the image
+         itself, which read as a stray straight line. Two overlapping glow sources was
+         redundant anyway. */
+      filter: saturate(1.1) brightness(0.75) contrast(1.15) sepia(0.55);
+    }
+
+    /* Embers — 3 per torch, each rising from near the flame tip, drifting sideways and
+       fading before it gets far (a torch's embers die out in a couple of feet, unlike
+       the volcanic theme's embers which rise the full viewport height). Rise distance is
+       deliberately short (~33px, not the volcanic embers' 110vh): the torch itself sits
+       pinned near the top of the viewport via `position:fixed`, so anything rising much
+       farther than that exits the top of the browser window almost immediately — there's
+       no page content above it to scroll into, unlike the volcanic embers which have the
+       full page height to climb through. Sizes/timings are hand-varied per child rather
+       than identical, same reasoning as the volcanic embers: uniform dots read as a
+       mechanical loop, not fire. Drift values are no longer mirrored per-side (see the
+       .dracula-torch-2 comment above) — the container's own scaleX(-1) handles that. */
+    .torch-ember {
+      position: absolute;
+      left: 50%; top: 4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation: draculaEmberRise linear infinite, emberFlicker ease-in-out infinite;
+    }
+    @keyframes draculaEmberRise {
+      0%   { transform: translate(-50%, 0) scale(1); opacity: 0; }
+      10%  { opacity: 1; }
+      75%  { opacity: 0.7; }
+      100% { transform: translate(calc(-50% + var(--drift, 10px)), -33px) scale(0.3); opacity: 0; }
+    }
+    .torch-ember-1 { width: 4.5px; height: 4.5px; --drift: -21px; animation-duration: 1.8s, 0.6s; animation-delay: -0.3s, -0.1s; }
+    .torch-ember-2 { width: 3.6px; height: 3.6px; --drift: 12px;   animation-duration: 2.3s, 0.5s; animation-delay: -1.1s, -0.4s; }
+    .torch-ember-3 { width: 3px;   height: 3px;   --drift: 6px;   animation-duration: 1.5s, 0.7s; animation-delay: -0.7s, -0.2s; }
+
+    /* Solarized — traded its original calm/static glow for slow-rotating warm "god-ray"
+       bands under a gently pulsing sun glow, at the user's explicit request for bold
+       motion on every one of these 5 themes (overrides the original "paper-calm" intent). */
+    [data-theme="solarized"] .theme-fx {
+      opacity: 1;
+      background: radial-gradient(ellipse at 50% -10%, rgba(181,137,0,0.32), transparent 60%);
+      animation: solarPulse 7s ease-in-out infinite;
+    }
+    [data-theme="solarized"] .theme-fx::before {
+      transform-origin: 50% -10%;
+      background: conic-gradient(from 0deg at 50% -10%,
+        transparent 0deg, rgba(203,161,0,0.18) 8deg, transparent 20deg,
+        transparent 50deg, rgba(203,161,0,0.18) 58deg, transparent 70deg,
+        transparent 130deg, rgba(203,161,0,0.18) 138deg, transparent 150deg,
+        transparent 230deg, rgba(203,161,0,0.18) 238deg, transparent 250deg,
+        transparent 320deg, rgba(203,161,0,0.18) 328deg, transparent 340deg,
+        transparent 360deg);
+      animation: solarRaysRotate 60s linear infinite;
+    }
+    @keyframes solarPulse       { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+    @keyframes solarRaysRotate  { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* Solarized ambient dust — sparse code-glyph characters ({ } ( ) ; = < > # $, real
+       elements added in index.html, same "each its own element with hand-varied timing"
+       approach as the volcanic embers just below) drifting slowly upward alongside the
+       sun-rays above. Deliberately much calmer than volcanic's embers: low opacity, long
+       durations (22-34s vs. volcanic's ~6-8s), no flicker/tumble — this is quiet
+       background texture on a light page, not a fire effect. Colors are drawn from the
+       same 5-accent set as the card-hover ring above, for palette cohesion. */
+    .solar-dust { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="solarized"] .solar-dust { display: block; }
+    .solar-glyph {
+      position: absolute;
+      bottom: -5%;
+      font-family: "Fira Code", var(--mono);
+      font-weight: 600;
+      opacity: 0;
+      animation: solarDustRise linear infinite;
+    }
+    @keyframes solarDustRise {
+      0%   { transform: translate(0, 0); opacity: 0; }
+      10%  { opacity: var(--dust-op, 0.3); }
+      88%  { opacity: var(--dust-op, 0.3); }
+      100% { transform: translate(var(--drift, 20px), -112vh); opacity: 0; }
+    }
+    [data-theme="solarized"] .solar-glyph:nth-child(1)  { left: 6%;  font-size: 1.3rem;  --drift: 24px;  --dust-op: 0.28; color: #b58900; animation-duration: 26s; animation-delay: -3s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(2)  { left: 16%; font-size: 0.95rem; --drift: -18px; --dust-op: 0.22; color: #cb4b16; animation-duration: 31s; animation-delay: -14s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(3)  { left: 27%; font-size: 1.5rem;  --drift: 12px;  --dust-op: 0.3;  color: #d33682; animation-duration: 24s; animation-delay: -8s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(4)  { left: 38%; font-size: 1.1rem;  --drift: -26px; --dust-op: 0.24; color: #268bd2; animation-duration: 34s; animation-delay: -20s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(5)  { left: 49%; font-size: 0.85rem; --drift: 16px;  --dust-op: 0.26; color: #2aa198; animation-duration: 28s; animation-delay: -2s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(6)  { left: 59%; font-size: 1.35rem; --drift: -10px; --dust-op: 0.28; color: #b58900; animation-duration: 30s; animation-delay: -17s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(7)  { left: 70%; font-size: 1rem;    --drift: 22px;  --dust-op: 0.22; color: #cb4b16; animation-duration: 22s; animation-delay: -9s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(8)  { left: 80%; font-size: 1.4rem;  --drift: -14px; --dust-op: 0.3;  color: #d33682; animation-duration: 33s; animation-delay: -25s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(9)  { left: 90%; font-size: 0.9rem;  --drift: 18px;  --dust-op: 0.24; color: #268bd2; animation-duration: 27s; animation-delay: -5s; }
+    [data-theme="solarized"] .solar-glyph:nth-child(10) { left: 95%; font-size: 1.2rem;  --drift: -22px; --dust-op: 0.26; color: #2aa198; animation-duration: 25s; animation-delay: -12s; }
+
+    /* Matrix — real falling glyphs, not an abstracted gradient streak. Each of the 9
+       columns below is now its OWN element (.matrix-col, added in index.html) rather than
+       a background layer sharing one animation, so each can fall at its own independent
+       speed. Each column has two children: .mc-glyph (the tiled "0"/"1" SVG, tightly
+       spaced, rotated 90deg sideways) and .mc-line (the original thin 2px gradient streak
+       from before literal characters existed). Only one of the two is visible at a time —
+       matrixGlyphVisible/matrixLineVisible are exact opposites on a shared 270s clock, one
+       per column staggered ~30s apart, so only 1-2 columns are ever flickering in any
+       given 30s window instead of all 9 at once. Each flicker stutters through a few rapid
+       on/off flashes on the way into and back out of a ~2.3s solid-line hold (~3s total),
+       rather than cutting instantly — never both glyph and line at once. */
+    [data-theme="matrix"] .theme-fx {
+      opacity: 1;
+      background: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(0,255,65,0.14), transparent 65%);
+      animation: matrixFlicker 6s steps(1) infinite;
+    }
+    @keyframes matrixFlicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: 0.75; } 94% { opacity: 1; } 96% { opacity: 0.85; } 97% { opacity: 1; } }
+    .matrix-rain { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="matrix"] .matrix-rain { display: block; }
+    .matrix-col { position: absolute; top: 0; left: 0; width: 14px; height: 100%; }
+    .matrix-col .mc-glyph, .matrix-col .mc-line { position: absolute; inset: 0; }
+    .mc-glyph {
+      background-repeat: repeat-y;
+      background-size: 14px 135px;
+      animation: matrixColFall linear infinite, matrixGlyphVisible linear infinite;
+    }
+    .mc-line {
+      opacity: 0;
+      background: linear-gradient(180deg, transparent, rgba(0,255,65,0.55) 45%, rgba(0,255,65,0.15) 62%, transparent 78%);
+      background-size: 2px 55%;
+      background-position: 50% 0;
+      background-repeat: no-repeat;
+      animation: matrixLineVisible 270s linear infinite;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(1) {
+      left: 4%;
+      opacity: 0.55;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(1) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+      animation-duration: 2.6s, 270s;
+      animation-delay: -0.4s, -12s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(1) .mc-line {
+      animation-delay: -12s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(2) {
+      left: 15%;
+      opacity: 0.85;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(2) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+      animation-duration: 5.1s, 270s;
+      animation-delay: -2.1s, -46s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(2) .mc-line {
+      animation-delay: -46s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(3) {
+      left: 26%;
+      opacity: 0.6;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(3) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+      animation-duration: 3.4s, 270s;
+      animation-delay: -0.9s, -75s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(3) .mc-line {
+      animation-delay: -75s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(4) {
+      left: 37%;
+      opacity: 0.9;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(4) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+      animation-duration: 6.3s, 270s;
+      animation-delay: -3.7s, -103s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(4) .mc-line {
+      animation-delay: -103s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(5) {
+      left: 50%;
+      opacity: 0.5;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(5) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+      animation-duration: 2.2s, 270s;
+      animation-delay: -1.5s, -141s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(5) .mc-line {
+      animation-delay: -141s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(6) {
+      left: 63%;
+      opacity: 0.8;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(6) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+      animation-duration: 4.6s, 270s;
+      animation-delay: -2.8s, -168s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(6) .mc-line {
+      animation-delay: -168s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(7) {
+      left: 74%;
+      opacity: 0.55;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(7) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+      animation-duration: 3.0s, 270s;
+      animation-delay: -0.2s, -196s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(7) .mc-line {
+      animation-delay: -196s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(8) {
+      left: 85%;
+      opacity: 0.9;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(8) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+      animation-duration: 5.8s, 270s;
+      animation-delay: -4.4s, -229s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(8) .mc-line {
+      animation-delay: -229s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(9) {
+      left: 94%;
+      opacity: 0.65;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(9) .mc-glyph {
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+      animation-duration: 3.9s, 270s;
+      animation-delay: -1.1s, -256s;
+    }
+    [data-theme="matrix"] .matrix-col:nth-child(9) .mc-line {
+      animation-delay: -256s;
+    }
+    /* Desktop-only extra density — on a narrow mobile viewport the original 9 columns
+       (left: 4%..94%, ~11% apart) already read as dense rain, but the same 11% gap
+       stretches out to real pixel gaps of 100px+ on a wide desktop screen and starts
+       looking sparse. These 9 extra columns interleave into the gaps between/around the
+       originals (roughly doubling the count) but stay hidden below the 900px breakpoint
+       (the same breakpoint .page-wrapper widens at) so mobile is untouched. Reuse the
+       same 9 glyph textures as the original columns (shifted by 4) rather than adding new
+       base64 art, and get their own duration/delay values so they don't sync with the
+       columns they sit next to. */
+    [data-theme="matrix"] .matrix-col:nth-child(n+10) { display: none; }
+    @media (min-width: 900px) {
+      [data-theme="matrix"] .matrix-col:nth-child(n+10) { display: block; }
+      [data-theme="matrix"] .matrix-col:nth-child(10) {
+        left: 1%;
+        opacity: 0.7;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(10) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+        animation-duration: 3.1s, 270s;
+        animation-delay: -0.7s, -20s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(10) .mc-line {
+        animation-delay: -20s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(11) {
+        left: 9.5%;
+        opacity: 0.5;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(11) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+        animation-duration: 4.8s, 270s;
+        animation-delay: -2.9s, -33s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(11) .mc-line {
+        animation-delay: -33s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(12) {
+        left: 20.5%;
+        opacity: 0.85;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(12) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+        animation-duration: 2.9s, 270s;
+        animation-delay: -1.2s, -58s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(12) .mc-line {
+        animation-delay: -58s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(13) {
+        left: 31.5%;
+        opacity: 0.6;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(13) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+        animation-duration: 5.5s, 270s;
+        animation-delay: -3.8s, -88s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(13) .mc-line {
+        animation-delay: -88s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(14) {
+        left: 43.5%;
+        opacity: 0.9;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(14) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+        animation-duration: 3.6s, 270s;
+        animation-delay: -0.5s, -120s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(14) .mc-line {
+        animation-delay: -120s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(15) {
+        left: 56.5%;
+        opacity: 0.55;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(15) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+        animation-duration: 6.0s, 270s;
+        animation-delay: -4.6s, -150s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(15) .mc-line {
+        animation-delay: -150s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(16) {
+        left: 68.5%;
+        opacity: 0.75;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(16) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+        animation-duration: 2.4s, 270s;
+        animation-delay: -1.9s, -180s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(16) .mc-line {
+        animation-delay: -180s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(17) {
+        left: 79.5%;
+        opacity: 0.65;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(17) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+        animation-duration: 4.2s, 270s;
+        animation-delay: -3.1s, -212s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(17) .mc-line {
+        animation-delay: -212s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(18) {
+        left: 89.5%;
+        opacity: 0.8;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(18) .mc-glyph {
+        background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjE8L3RleHQ+PC9zdmc+");
+        animation-duration: 5.0s, 270s;
+        animation-delay: -2.3s, -245s;
+      }
+      [data-theme="matrix"] .matrix-col:nth-child(18) .mc-line {
+        animation-delay: -245s;
+      }
+    }
+
+    @keyframes matrixColFall { from { background-position-y: 0; } to { background-position-y: 135px; } }
+    /* 270s clock (9 columns spread ~30s apart) so only 1-2 columns are ever mid-flicker
+       in any given 30s window instead of all 9 flickering every 30s. Both edges of the
+       ~2.3s solid hold now stutter through a few rapid on/off flickers before settling,
+       rather than cutting instantly — glyphs stutter into the line, hold, then stutter
+       back into glyphs, for a ~3s event total. */
+    @keyframes matrixGlyphVisible {
+      0%, 98.8889%  { opacity: 1; }
+      98.9111%      { opacity: 0; }
+      98.9333%      { opacity: 1; }
+      98.9556%      { opacity: 0; }
+      98.9778%      { opacity: 1; }
+      99%, 99.8667% { opacity: 0; }
+      99.8889%      { opacity: 1; }
+      99.9111%      { opacity: 0; }
+      99.9333%      { opacity: 1; }
+      99.9556%      { opacity: 0; }
+      99.9778%, 100% { opacity: 1; }
+    }
+    @keyframes matrixLineVisible {
+      0%, 98.8889%  { opacity: 0; }
+      98.9111%      { opacity: 1; }
+      98.9333%      { opacity: 0; }
+      98.9556%      { opacity: 1; }
+      98.9778%      { opacity: 0; }
+      99%, 99.8667% { opacity: 1; }
+      99.8889%      { opacity: 0; }
+      99.9111%      { opacity: 1; }
+      99.9333%      { opacity: 0; }
+      99.9556%      { opacity: 1; }
+      99.9778%, 100% { opacity: 0; }
+    }
+

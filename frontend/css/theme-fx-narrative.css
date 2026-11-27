@@ -1,0 +1,1193 @@
+    /* Sakura — night festival garden VIDEO (assets/img/themes/sakura/sakura-loop.mp4 + a separate
+       720x1280 portrait cut, watermark removed, darkened a touch via eq, seam-matched
+       loop) replacing the old sakura-pond.jpg photo + its cutout-lantern/halo apparatus —
+       same full treatment as the Pirate Ship background: real <video> mounted/unmounted
+       by JS only while the theme is active (mountSakuraVideo/unmountSakuraVideo in
+       theme.js), WebM/VP9 preferred with mp4 fallback, poster frame, orientation-based
+       cut switching, and pulsing lantern-glow overlays pinned to the footage's own
+       lanterns via cover-fit math (updateSakuraLanternGlow). A real position:fixed
+       element rather than a body background for the same mobile-WebKit compositing
+       reasons the old photo needed it. */
+    .sakura-bg {
+      display: none;
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    [data-theme="sakura"] .sakura-bg { display: block; }
+    .sakura-video {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      /* Extra darkening on top of the encode's own grade (per "darken the scene a bit
+         more") — done here rather than re-encoding so it's a one-number tweak. The lantern
+         glow overlays sit ABOVE this element (z-index:1), so the lanterns keep their full
+         glow while the scene around them recedes. */
+      filter: brightness(0.8) saturate(0.95);
+    }
+    /* Pulsing warm halos pinned over the paper lanterns visible in the footage itself —
+       positions measured from the video's actual pixels (amber-cluster detection over
+       extracted frames, SAKURA_SCENES in theme.js) and mapped through the same cover-fit
+       scale/offset the video renders with, so each halo tracks its lantern at any viewport
+       size. The markup carries enough divs for the largest set (7, landscape); the portrait
+       cut uses 4 and JS hides the extras. */
+    .sakura-lantern-glow {
+      /* z-index:1 for the same reason as .pirate-lantern-glow above — the <video> is
+         appended after these divs and would otherwise paint over them. */
+      position: absolute; z-index: 1; border-radius: 50%;
+      pointer-events: none;
+      display: none;
+      background: radial-gradient(circle closest-side, rgba(255,215,150,0.85) 0%, rgba(255,185,110,0.45) 45%, transparent 100%);
+      mix-blend-mode: screen;
+      animation: sakuraLanternFlicker 5s ease-in-out infinite;
+    }
+    [data-theme="sakura"] .sakura-lantern-glow { display: block; }
+    [data-theme="sakura"] .sakura-lantern-glow:nth-child(2) { animation-delay: -2.3s; }
+    [data-theme="sakura"] .sakura-lantern-glow:nth-child(3) { animation-delay: -1.1s; animation-duration: 4.4s; }
+    [data-theme="sakura"] .sakura-lantern-glow:nth-child(4) { animation-delay: -3.6s; animation-duration: 4.6s; }
+    [data-theme="sakura"] .sakura-lantern-glow:nth-child(5) { animation-delay: -0.6s; animation-duration: 5.4s; }
+    [data-theme="sakura"] .sakura-lantern-glow:nth-child(6) { animation-delay: -2.9s; animation-duration: 4.2s; }
+    [data-theme="sakura"] .sakura-lantern-glow:nth-child(7) { animation-delay: -4.4s; animation-duration: 5.8s; }
+    /* Irregular multi-stop flicker (not a smooth sine pulse) — real flame/lantern light
+       flickers unevenly, same "candlelight, not a metronome" reasoning as Volcanic's own
+       crater-flicker keyframe elsewhere in this file. Every glow shares this keyframe but
+       staggers its animation-delay/duration (above) so they drift in and out of sync
+       rather than flickering in perfect unison. */
+    @keyframes sakuraLanternFlicker {
+      0%   { opacity: 0.75; }
+      14%  { opacity: 0.9; }
+      27%  { opacity: 0.65; }
+      41%  { opacity: 1; }
+      53%  { opacity: 0.7; }
+      68%  { opacity: 0.85; }
+      79%  { opacity: 0.6; }
+      91%  { opacity: 0.92; }
+      100% { opacity: 0.75; }
+    }
+
+    /* Sakura — ambient warm-mauve glow low in the frame, baked straight into .theme-fx
+       (a radial-gradient) rather than a dedicated element, since it doesn't need
+       independent transform/positioning the way something that moves across the screen
+       would. Petals ARE real DOM elements (.sakura-petals, added in index.html) — same
+       "each independently tuned real element" architecture as Volcanic's embers, but
+       slower and daintier: gentler sway, softer rotation, no aggressive tumble, soft
+       pink/white/cream palette. (A top-right circular "moon" glow used to live here too,
+       baked in alongside this ellipse — removed at the user's request once the pond photo
+       went in behind it: with real trees/sky in the photo, the flat gradient circle just
+       read as a stray blob rather than a moon.)
+       No longer animated/pulsing (dropped `sakuraMoonGlow`, reduced from 0.18→0.12 alpha
+       to compensate for the now-darker frame around it) — once the photo itself reads as
+       properly dark/receded, a SEPARATELY pulsing light source on top of it started
+       reading as light coming from nowhere, competing with the photo's own lantern glow
+       rather than complementing it. A calm static wash instead, same "quiet ambient layer
+       over its own photo/texture" treatment already used for Dracula's fog above. */
+    [data-theme="sakura"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 70% 45% at 50% 100%, rgba(160,90,140,0.12), transparent 65%);
+    }
+
+    /* Cards over a busy photo need real opacity, not the shared theme's usual translucency
+       — .card/.watch-card's base rule (`background: var(--bg2)`) is only ~0.75 alpha,
+       plenty against a flat/simple background but not against a detailed photo (branches/
+       hills were bleeding through directly behind card text, hurting legibility). A
+       theme-scoped override here rather than raising --bg2 itself: that token is reused by
+       other sakura surfaces (modals, pills) that have no photo behind them and don't need
+       the extra opacity — bumping it globally would darken those unpredictably for no
+       reason. Same RGB as --bg2, just more opaque. */
+    [data-theme="sakura"] .card,
+    [data-theme="sakura"] .watch-card {
+      background: rgba(42,26,46,0.90);
+    }
+
+    /* z-index:11 (not the usual 5 ambient effects use) — .bottom-bar is a fixed
+       z-index:10 bar pinned to the viewport bottom, so petals landing near the bottom
+       need to sit above it, not disappear behind it. */
+    .sakura-petals { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 11; display: none; }
+    [data-theme="sakura"] .sakura-petals { display: block; }
+    .petal {
+      position: absolute;
+      top: 0;
+      clip-path: var(--petal-clip);
+      /* ease-in-out (was linear) is load-bearing for the leaf/feather read: every keyframe
+         stop below is a swing REVERSAL, so per-segment easing makes each petal decelerate
+         into the end of a swing, hang there for a beat, then accelerate through the middle
+         — exactly a pendulum's velocity profile. Linear timing at the same stops traced
+         the same path but at constant speed, which read as zigzag confetti, not a leaf. */
+      animation: sakuraPetalFall ease-in-out infinite;
+    }
+    /* A real notched petal silhouette (clip-path, see --petal-clip above) instead of the
+       earlier `border-radius` asymmetric-blob trick — at these sizes (8-13px base,
+       nth-child rules below) the old blob just read as an amorphous smudge against the
+       busy photo rather than an actual flower petal.
+       No more landing/piling on the toolbar: petals now fall and fade continuously,
+       fully transparent by 84vh — comfortably above where .bottom-bar (~43px tall) sits —
+       instead of the earlier version's 47%-92% "hold at calc(var(--vvh) - 38px)" stage
+       that deliberately overlapped the bar. That also drops the --vvh live-viewport-height
+       dependency entirely (it only ever existed to compute that landing spot). Durations
+       (nth-child rules below) are tuned to the shorter, hold-free journey — roughly
+       14-19s, down from the old 19-27s that had to accommodate a ~10s hold. Opacity
+       references var(--petal-max-op, 1) rather than a flat 1 so the "far" (blurred) tier
+       of petals — see nth-child rules below — can sit at a lower peak opacity too, not
+       just a blur, for a more convincing depth cue (same near-sharp/far-blurred technique
+       this session's Frost snow rewrite established for real DOM particles).
+       Horizontal motion genuinely SWAYS side to side (the sign of the --drift multiplier
+       flips repeatedly: 0.55, -0.4, 0.75, -0.5, 0.6, -0.25...) rather than the earlier
+       version's monotonically-increasing drift, which — since horizontal position only
+       ever grew in one direction alongside the steadily-increasing vertical fall — always
+       traced a single straight diagonal line no matter how the numbers were tuned, not an
+       actual flutter. --drift is now read as a sway AMPLITUDE, not a final endpoint.
+       Starts at --start-vh (nth-child rules below, randomized per petal across roughly
+       2-42vh) instead of a fixed -6vh above the viewport — an earlier version had every
+       petal begin off the top of the screen regardless of x-position, which read as
+       "raining from the sky" rather than falling from the tree canopy actually drawn in
+       the photo behind it. --start-vh's range was measured against the canopy's real
+       vertical extent in the source image (the main cherry-blossom mass plus a lower
+       secondary branch cluster, roughly the top 40-50% of the frame — Y doesn't get
+       cropped by the photo's `cover`/`auto 100dvh` sizing on either desktop or mobile, so
+       this maps directly to viewport vh with no JS needed the way the lantern glow's X
+       position did). Each stop's vertical position is `--start-vh` interpolated toward a
+       fixed 84vh end point (same fade-out height as before, comfortably above the bottom
+       bar) by that stop's own progress fraction, so every petal completes a full,
+       proportional fall regardless of how high or low in the canopy it started, rather
+       than a fixed absolute distance that would under- or over-shoot depending on start. */
+    /* Pendulum fall, v2 (per "more movement like a falling leaf or feather"): swing
+       amplitude more than doubled (drift factors ~±1.1-1.3 vs the old ±0.4-0.75), and the
+       rocking rotation deepened from ±18-26deg to ±52-64deg so the petal visibly tips onto
+       its edge at each swing reversal and levels out through the middle — the seesaw
+       rocking that sells a leaf/feather. Vertical progress at each stop deliberately LAGS
+       the timeline fraction (0.13 at 16%, 0.29 at 32%...) then catches up by 100%: paired
+       with the per-segment ease-in-out above, descent visibly slows while the petal hangs
+       at a swing's end and hurries through the middle of each swing, rather than sinking
+       at a constant rate. */
+    @keyframes sakuraPetalFall {
+      0%   { transform: translate(0, var(--start-vh, 10vh)) rotate(0deg); opacity: 0; }
+      6%   { opacity: var(--petal-max-op, 1); }
+      16%  { transform: translate(calc(var(--drift, 16px) * 1.2),  calc(var(--start-vh, 10vh) + (84vh - var(--start-vh, 10vh)) * 0.13)) rotate(58deg); }
+      32%  { transform: translate(calc(var(--drift, 16px) * -1.1), calc(var(--start-vh, 10vh) + (84vh - var(--start-vh, 10vh)) * 0.29)) rotate(-62deg); }
+      48%  { transform: translate(calc(var(--drift, 16px) * 1.3),  calc(var(--start-vh, 10vh) + (84vh - var(--start-vh, 10vh)) * 0.45)) rotate(64deg); }
+      64%  { transform: translate(calc(var(--drift, 16px) * -1.2), calc(var(--start-vh, 10vh) + (84vh - var(--start-vh, 10vh)) * 0.62)) rotate(-58deg); opacity: var(--petal-max-op, 1); }
+      80%  { transform: translate(calc(var(--drift, 16px) * 1.15), calc(var(--start-vh, 10vh) + (84vh - var(--start-vh, 10vh)) * 0.79)) rotate(52deg); }
+      92%  { transform: translate(calc(var(--drift, 16px) * -0.7), calc(var(--start-vh, 10vh) + (84vh - var(--start-vh, 10vh)) * 0.91)) rotate(-40deg); opacity: calc(var(--petal-max-op, 1) * 0.4); }
+      100% { transform: translate(calc(var(--drift, 16px) * 0.4), 84vh) rotate(15deg); opacity: 0; }
+    }
+    [data-theme="sakura"] .petal:nth-child(1) { left: 1.9%; width: 8.9px; height: 7.1px; --drift: -27px; --start-vh: 21.8vh; background: rgba(255,205,225,0.92); animation-duration: 15.9s; animation-delay: -14.3s; }
+    [data-theme="sakura"] .petal:nth-child(2) { left: 6.2%; width: 9.1px; height: 7.4px; --drift: -25px; --start-vh: 24.3vh; background: rgba(255,235,245,0.9); animation-duration: 17.3s; animation-delay: -14.5s; }
+    [data-theme="sakura"] .petal:nth-child(3) { left: 11.2%; width: 8.4px; height: 6.8px; --drift: -29px; --start-vh: 34.4vh; background: rgba(255,190,215,0.92); animation-duration: 15.6s; animation-delay: -4.1s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(4) { left: 16.5%; width: 10.9px; height: 8.7px; --drift: -25px; --start-vh: 14.8vh; background: rgba(255,220,235,0.9); animation-duration: 14.2s; animation-delay: -12.3s; }
+    [data-theme="sakura"] .petal:nth-child(5) { left: 21.5%; width: 8.9px; height: 7.1px; --drift: 24px; --start-vh: 14.8vh; background: rgba(255,205,225,0.92); animation-duration: 14.6s; animation-delay: -9.8s; }
+    [data-theme="sakura"] .petal:nth-child(6) { left: 23.9%; width: 13.0px; height: 10.5px; --drift: -13px; --start-vh: 29.7vh; background: rgba(255,235,245,0.9); animation-duration: 15.6s; animation-delay: -9.7s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(7) { left: 29.9%; width: 8.6px; height: 6.9px; --drift: -17px; --start-vh: 21.4vh; background: rgba(255,190,215,0.92); animation-duration: 14.7s; animation-delay: -9.8s; }
+    [data-theme="sakura"] .petal:nth-child(8) { left: 33.8%; width: 11.6px; height: 9.3px; --drift: 27px; --start-vh: 16.4vh; background: rgba(255,220,235,0.9); animation-duration: 15.2s; animation-delay: -1.4s; }
+    [data-theme="sakura"] .petal:nth-child(9) { left: 37.4%; width: 13.2px; height: 10.5px; --drift: 19px; --start-vh: 18.2vh; background: rgba(255,205,225,0.92); animation-duration: 17.7s; animation-delay: -9.6s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(10) { left: 44.3%; width: 11.4px; height: 9.1px; --drift: 15px; --start-vh: 15.2vh; background: rgba(255,235,245,0.9); animation-duration: 18.0s; animation-delay: -12.9s; }
+    [data-theme="sakura"] .petal:nth-child(11) { left: 48.4%; width: 11.6px; height: 9.3px; --drift: -29px; --start-vh: 8.7vh; background: rgba(255,190,215,0.92); animation-duration: 17.5s; animation-delay: -15.7s; }
+    [data-theme="sakura"] .petal:nth-child(12) { left: 52.0%; width: 11.7px; height: 9.3px; --drift: -22px; --start-vh: 27.3vh; background: rgba(255,220,235,0.9); animation-duration: 16.1s; animation-delay: -13.7s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(13) { left: 58.2%; width: 9.0px; height: 7.2px; --drift: 18px; --start-vh: 37.8vh; background: rgba(255,205,225,0.92); animation-duration: 16.3s; animation-delay: -11.8s; }
+    [data-theme="sakura"] .petal:nth-child(14) { left: 62.2%; width: 7.9px; height: 6.3px; --drift: 21px; --start-vh: 29.6vh; background: rgba(255,235,245,0.9); animation-duration: 18.6s; animation-delay: -4.7s; }
+    [data-theme="sakura"] .petal:nth-child(15) { left: 65.5%; width: 11.7px; height: 9.3px; --drift: 25px; --start-vh: 27.4vh; background: rgba(255,190,215,0.92); animation-duration: 15.5s; animation-delay: -6.9s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(16) { left: 69.2%; width: 10.8px; height: 8.7px; --drift: -13px; --start-vh: 15.5vh; background: rgba(255,220,235,0.9); animation-duration: 14.9s; animation-delay: -10.0s; }
+    [data-theme="sakura"] .petal:nth-child(17) { left: 73.7%; width: 8.9px; height: 7.1px; --drift: -20px; --start-vh: 19.3vh; background: rgba(255,205,225,0.92); animation-duration: 14.6s; animation-delay: -5.7s; }
+    [data-theme="sakura"] .petal:nth-child(18) { left: 80.2%; width: 12.5px; height: 9.9px; --drift: 22px; --start-vh: 7.8vh; background: rgba(255,235,245,0.9); animation-duration: 17.6s; animation-delay: -9.8s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(19) { left: 84.1%; width: 13.4px; height: 10.6px; --drift: 26px; --start-vh: 31.1vh; background: rgba(255,190,215,0.92); animation-duration: 14.1s; animation-delay: -8.4s; }
+    [data-theme="sakura"] .petal:nth-child(20) { left: 90.0%; width: 11.4px; height: 9.1px; --drift: -19px; --start-vh: 13.9vh; background: rgba(255,220,235,0.9); animation-duration: 18.9s; animation-delay: -18.2s; }
+    [data-theme="sakura"] .petal:nth-child(21) { left: 91.8%; width: 11.6px; height: 9.3px; --drift: 16px; --start-vh: 13.7vh; background: rgba(255,205,225,0.92); animation-duration: 16.0s; animation-delay: -14.9s; filter: blur(1.6px); --petal-max-op: 0.6; }
+    [data-theme="sakura"] .petal:nth-child(22) { left: 99.1%; width: 9.1px; height: 7.4px; --drift: 27px; --start-vh: 41.2vh; background: rgba(255,235,245,0.9); animation-duration: 17.1s; animation-delay: -14.2s; }
+
+    /* Desktop-only overrides: constrain petals to fall from where the cherry TREES
+       actually are in the photo, not spawn uniformly across the whole width. Trees occupy
+       roughly the left ~5-40% and right ~65-100% of the source image (measured by
+       scanning the actual file for the pale lavender/pink foliage color range, not a
+       guess) — the open middle is sky/pond/the lantern itself, so petals falling from
+       there never looked quite right. Converted to viewport-relative zones accounting for
+       how much of each tree is actually visible after the photo's own `cover` crop on a
+       typical desktop aspect ratio: left tree → viewport ~2-29%, right tree → ~73-98%.
+       This is a static approximation (unlike the lantern glow, which needed live
+       JS-computed positioning for pixel accuracy) — petal spawn only needs to roughly
+       read as "under a tree," a broad target with real tolerance, so a calibrated fixed
+       zone is enough without the same resize-tracking machinery.
+       Desktop-only (not applied on the ≤600px breakpoint below) for two reasons: the
+       mobile crop shows a much narrower slice of the image (see .sakura-bg's own mobile
+       override), where left/right tree zones as measured here don't hold — and this is
+       also where the first "increase petal size on desktop" ask landed (5-9px → 9-15px);
+       a second all-sizes 1.5x bump later took desktop to ~14-22px and mobile to ~8-13px
+       ("increase the size of the blossoms"), keeping mobile's full-width spawn untouched. */
+    @media (min-width: 601px) {
+      [data-theme="sakura"] .petal:nth-child(1) { left: 18.7%; width: 21.5px; height: 17.1px; }
+      [data-theme="sakura"] .petal:nth-child(2) { left: 84.4%; width: 20.0px; height: 15.9px; }
+      [data-theme="sakura"] .petal:nth-child(3) { left: 27.3%; width: 18.1px; height: 14.5px; }
+      [data-theme="sakura"] .petal:nth-child(4) { left: 91.3%; width: 20.1px; height: 16.0px; }
+      [data-theme="sakura"] .petal:nth-child(5) { left: 25.2%; width: 13.8px; height: 11.1px; }
+      [data-theme="sakura"] .petal:nth-child(6) { left: 77.2%; width: 22.5px; height: 18.0px; }
+      [data-theme="sakura"] .petal:nth-child(7) { left: 22.2%; width: 15.9px; height: 12.8px; }
+      [data-theme="sakura"] .petal:nth-child(8) { left: 91.6%; width: 15.0px; height: 12.0px; }
+      [data-theme="sakura"] .petal:nth-child(9) { left: 11.7%; width: 17.4px; height: 14.0px; }
+      [data-theme="sakura"] .petal:nth-child(10) { left: 78.7%; width: 14.7px; height: 11.7px; }
+      [data-theme="sakura"] .petal:nth-child(11) { left: 15.7%; width: 19.4px; height: 15.5px; }
+      [data-theme="sakura"] .petal:nth-child(12) { left: 81.0%; width: 19.5px; height: 15.6px; }
+      [data-theme="sakura"] .petal:nth-child(13) { left: 28.5%; width: 14.0px; height: 11.1px; }
+      [data-theme="sakura"] .petal:nth-child(14) { left: 80.0%; width: 14.2px; height: 11.4px; }
+      [data-theme="sakura"] .petal:nth-child(15) { left: 20.3%; width: 17.2px; height: 13.8px; }
+      [data-theme="sakura"] .petal:nth-child(16) { left: 84.0%; width: 15.8px; height: 12.6px; }
+      [data-theme="sakura"] .petal:nth-child(17) { left: 23.0%; width: 20.4px; height: 16.4px; }
+      [data-theme="sakura"] .petal:nth-child(18) { left: 84.2%; width: 20.9px; height: 16.6px; }
+      [data-theme="sakura"] .petal:nth-child(19) { left: 8.2%; width: 16.6px; height: 13.4px; }
+      [data-theme="sakura"] .petal:nth-child(20) { left: 96.9%; width: 15.6px; height: 12.5px; }
+      [data-theme="sakura"] .petal:nth-child(21) { left: 5.9%; width: 13.8px; height: 11.1px; }
+      [data-theme="sakura"] .petal:nth-child(22) { left: 89.8%; width: 20.9px; height: 16.6px; }
+    }
+
+    /* Sakura only: a rare wandering ninja, glimpsed crossing the background every
+       75-120s+ — same "single creature, JS-randomized appearance, crosses on a timer"
+       architecture as Frost's yeti (.frost-wanderer above)/Deep Ocean's anglerfish/
+       Pixel's Walker, all sprite-strip based (a real run-cycle image, user-supplied as a
+       30-frame animated GIF, extracted into the transparent horizontal strip
+       assets/img/creatures/ninja-run.webp actually used here — same process the pixel-theme sprites went
+       through; in both cases the original source GIF was deleted once the strip existed,
+       nothing else ever referenced it). An earlier version, before the asset existed, was
+       a hand-built CSS clip-path silhouette — replaced entirely now that real art exists;
+       no need to approximate a figure out of polygon points anymore.
+       Deliberately the most restrained of this file's four wandering creatures: rarer
+       sightings, capped lower opacity (0.45-0.75 vs the yeti's 0.5-0.9) so it reads as a
+       fleeting glimpse rather than a lingering character — this is a quiet background
+       flourish (z-index:0, same tier as .theme-fx/.sakura-bg/the lantern glows, DOM order
+       in index.html places him after .sakura-bg so he runs in front of the trees, but
+       before the lantern glow elements so their light stays in front of him), not a
+       foreground gimmick the way Pixel's Walker rides the toolbar.
+       "Shadowy figure" per the user's request: originally a live `filter: brightness(0)`
+       on the sprite layer, crushing every non-transparent pixel to pure black regardless
+       of the source illustration's actual blue/gold/skin-tone colors. Later baked
+       directly into the sprite strip instead (a one-time PIL recolor pass, see the
+       .ninja-sprite comment below) once the headband/belt/wrist-wraps needed to stay a
+       visible red instead of also crushing to black — body/hood/boots/skin are still
+       flattened to near-black in the baked image, just no longer via a filter that would
+       flatten the red too. Same rim-glow-for-visibility-against-a-dark-photo trick
+       already used elsewhere in this theme (now the sprite's only remaining filter). */
+    .sakura-ninja {
+      position: fixed;
+      left: 0;
+      top: 50%; /* JS overrides with a stable px from viewport top */
+      width: 172px;
+      height: 239px; /* matches the source art's own 352:490 aspect ratio; bumped up
+        twice now — 70x98 originally, then 126x176 — still read too small ("gnome"-sized)
+        next to these trees' canopy scale */
+      --nj-scale: 0.8;    /* JS derives per sighting from the video's stone lantern height (slightly taller than it) */
+      --nj-blur: 0.5px;   /* fixed whisker of motion softness now, not a distance-depth range */
+      --nj-opacity: 1;    /* always fully opaque per explicit feedback — never translucent */
+      --nj-duration: 5s;  /* JS derives from viewport width so crossing speed (px/s) stays constant on any screen size, and is deliberately slower on narrow/mobile viewports so he's visible for a meaningful stretch rather than darting across in ~3s */
+      --nj-stride: 0.6s;  /* JS derives from crossing speed, same "match the leg-cycle rate to how much ground is actually covered" reasoning as Walker's --pm-stride, so he doesn't look like he's sliding */
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      display: none;
+      /* brightness+saturate crush the sprite toward a dark silhouette ("more shadowy") —
+         darkness lives HERE, in the filter, not in alpha, so he stays a solid shape that
+         fully occludes what's behind him instead of going see-through. */
+      filter: brightness(0.45) saturate(0.6) blur(var(--nj-blur, 0.5px));
+    }
+    [data-theme="sakura"] .sakura-ninja { display: block; }
+    /* Per-sighting size lives on this wrapper, NOT on `.sakura-ninja` itself — same
+       reason as Frost's `.fw-scale`/the anglerfish's `.sm-scale`: `.sakura-ninja` is
+       also the element the walk keyframes apply a large translateX to, and the
+       independent `scale` property and `transform` property don't compose the way
+       you'd expect when BOTH are large — `scale`'s transform-origin is a point in the
+       element's own UNTRANSFORMED local coordinates, and scaling happens around that
+       point AFTER translateX in the composed transform, so a big translateX distance
+       gets pulled back toward that local origin proportionally to (1 - scale). At
+       --nj-scale's low end (0.6) this dragged him from ~192px off-screen back to
+       visibly on-screen at the very first frame of the walk-on — confirmed by directly
+       measuring getBoundingClientRect() at 0%, not just eyeballing a screenshot.
+       Putting the scale on this separate, never-translated wrapper instead sidesteps
+       the interaction entirely: `.sakura-ninja`'s own translateX always moves a
+       constant, unscaled 172px-wide box, so the off-screen distances in the keyframes
+       below mean exactly what they say regardless of --nj-scale. transform-origin is
+       bottom-center (the feet), not center, so shrinking for distance keeps him
+       anchored to the ground line JS computes instead of floating up as he shrinks. */
+    .sakura-ninja .nj-scale {
+      position: absolute;
+      inset: 0;
+      transform: scale(var(--nj-scale, 0.8));
+      transform-origin: 50% 100%;
+    }
+    /* Plain (non-animated) opacity override — the base rule above defaults to 0 for the
+       "not currently crossing" state, and since ninjaWalkL2R/R2L no longer touch opacity
+       at all (see their comment), something still has to flip this element back on
+       while a crossing is active, or it stays invisible forever regardless of what its
+       children are doing. */
+    [data-theme="sakura"] .sakura-ninja.walk-l2r,
+    [data-theme="sakura"] .sakura-ninja.walk-r2l {
+      opacity: 1;
+    }
+    [data-theme="sakura"] .sakura-ninja.walk-l2r {
+      animation: ninjaWalkL2R var(--nj-duration, 5s) linear forwards;
+    }
+    [data-theme="sakura"] .sakura-ninja.walk-r2l {
+      animation: ninjaWalkR2L var(--nj-duration, 5s) linear forwards;
+    }
+    /* The source art runs/faces screen-RIGHT (opposite of the yeti's sprite, same
+       convention as Walker's), so it's LEFT-to-right that plays unflipped and
+       RIGHT-to-left that needs the scaleX(-1) flip — same "flipped element's translateX
+       sign inverts" lesson already worked out for the yeti/anglerfish/Walker's own L2R/R2L
+       pairs.
+       He runs in normally, stops short of the far edge, decelerates (a real "braking"
+       beat, not an instant stop), then launches into a superhero-scale leap and carries
+       all the way off-screen — a flash effect was tried here to mask the disappearance,
+       but he was already off-screen (both past the viewport edge AND ~520px up) by the
+       time it fired, making the flash pointless — nobody was around to see it. Removed
+       entirely; going fully off-screen is its own clean exit and needs no extra effect.
+       Three motion segments, each using a DIFFERENT per-segment `animation-timing-
+       function` (the timing function set AT a keyframe stop governs the segment FROM
+       that stop to the next — same trick already used for Walker's own jump-arc physics
+       elsewhere in this file): 0%-78% linear (the normal run, constant speed), 78%-83%
+       ease-out (deceleration — starts at full speed, eases into a near-stop, "braking",
+       covering only a small slide, not a long glide), 83%-89% a steep custom
+       cubic-bezier (the leap itself — explosive initial velocity, tapering hard only
+       right at the very top the way a real jump loses speed to gravity).
+       All horizontal STOP POSITIONS are var()-driven by JS (measured from the real card
+       grid each sighting), so the keyframe percentages only allocate TIME between the
+       segments — and they were rebalanced when the run speed went 200→300px/s: the total
+       duration is derived as runTime/0.70 (RUN_END_FRAC in theme.js, which must match the
+       70% stop here), and the leap's window widened from 6% to 10% of the timeline —
+       otherwise the faster run compressed the leap into a blink ("his jump is a bit too
+       fast"). He still exits fully off-screen — the leap endpoint is a guaranteed
+       past-the-edge position — it just takes honest airtime to get there now. The
+       leap's own endpoint stays a plain "well past the viewport edge" value, since going
+       further off-screen than strictly necessary is harmless (unlike the old flash
+       timing, where landing short of the edge was the actual bug). */
+    @keyframes ninjaWalkL2R {
+      0%   { transform: translateX(-192px) translateY(0); animation-timing-function: linear; }
+      70%  { transform: translateX(var(--nj-clear-tx, calc(90vw - 1.2px))) translateY(0); animation-timing-function: ease-out; }
+      75%  { transform: translateX(var(--nj-decel-tx, calc(91.5vw + 2px))) translateY(0); animation-timing-function: cubic-bezier(0.1,0.85,0.15,1); }
+      85%  { transform: translateX(var(--nj-leap-tx, calc(100vw + 60px))) translateY(var(--nj-leap-ty, -520px)); }
+      100% { transform: translateX(var(--nj-leap-tx, calc(100vw + 60px))) translateY(var(--nj-leap-ty, -520px)); }
+    }
+    @keyframes ninjaWalkR2L {
+      0%   { transform: scaleX(-1) translateX(calc(-100vw - 20px)) translateY(0); animation-timing-function: linear; }
+      70%  { transform: scaleX(-1) translateX(var(--nj-clear-tx, calc(-10vw + 170.8px))) translateY(0); animation-timing-function: ease-out; }
+      75%  { transform: scaleX(-1) translateX(var(--nj-decel-tx, calc(-8.5vw + 174px))) translateY(0); animation-timing-function: cubic-bezier(0.1,0.85,0.15,1); }
+      85%  { transform: scaleX(-1) translateX(var(--nj-leap-tx, calc(100vw + 60px))) translateY(var(--nj-leap-ty, -520px)); }
+      100% { transform: scaleX(-1) translateX(var(--nj-leap-tx, calc(100vw + 60px))) translateY(var(--nj-leap-ty, -520px)); }
+    }
+    /* Mobile override: the desktop version above runs him out to ~90vw before leaping,
+       which clears the DESKTOP card grid's ~85.4vw right edge comfortably — but the
+       mobile card grid (measured directly: ~6vw-94vw at a 390px-wide viewport) covers
+       almost the ENTIRE width, and his own box (172px unscaled) is already ~44% of a
+       390px viewport, so there's no position left of the viewport edge that's also
+       clear of the cards. Chasing "past the cards" on mobile the same way just pushed
+       the whole run/decel/leap sequence right up against the edge, so by the time the
+       leap started he was already exiting horizontally before rising much at all — the
+       leap was barely seen, mostly happening off-screen. Redesigned for mobile instead
+       of stretched to fit: run/decel end around the screen's MIDDLE (leaving room on
+       both sides) and the leap itself carries only a small horizontal continuation
+       (~100px) rather than a full extra viewport-width dash, so nearly the entire
+       -520px rise happens while he's still on-screen — the vertical motion (and exiting
+       off the TOP of a tall phone screen) is what reads as "leaping away", not a
+       simultaneous sideways dash off the side. */
+    @media (max-width: 600px) {
+      /* Leap window widened 75-87% → 75-91% alongside the desktop rebalance above — same
+         "the 300px/s run speed compressed the leap's real seconds" fix. */
+      @keyframes ninjaWalkL2R {
+        0%   { transform: translateX(-192px) translateY(0); animation-timing-function: linear; }
+        70%  { transform: translateX(calc(55vw - 75px)) translateY(0); animation-timing-function: ease-out; }
+        75%  { transform: translateX(calc(57vw - 71px)) translateY(0); animation-timing-function: cubic-bezier(0.1,0.85,0.15,1); }
+        91%  { transform: translateX(var(--nj-leap-tx, calc(57vw + 29px))) translateY(var(--nj-leap-ty, -520px)); }
+        100% { transform: translateX(var(--nj-leap-tx, calc(57vw + 29px))) translateY(var(--nj-leap-ty, -520px)); }
+      }
+      @keyframes ninjaWalkR2L {
+        0%   { transform: scaleX(-1) translateX(calc(-100vw - 20px)) translateY(0); animation-timing-function: linear; }
+        70%  { transform: scaleX(-1) translateX(calc(-45vw + 97px)) translateY(0); animation-timing-function: ease-out; }
+        75%  { transform: scaleX(-1) translateX(calc(-43vw + 101px)) translateY(0); animation-timing-function: cubic-bezier(0.1,0.85,0.15,1); }
+        91%  { transform: scaleX(-1) translateX(var(--nj-leap-tx, calc(-43vw + 201px))) translateY(var(--nj-leap-ty, -520px)); }
+        100% { transform: scaleX(-1) translateX(var(--nj-leap-tx, calc(-43vw + 201px))) translateY(var(--nj-leap-ty, -520px)); }
+      }
+    }
+    /* Snaps the SPRITE's own opacity in/out. Lives here rather than on the parent
+       `.sakura-ninja` because CSS opacity multiplies through children — a leftover
+       precaution from when `.ninja-flash` lived alongside `.ninja-sprite` and needed the
+       parent to stay unclipped, but kept even after removing the flash since it's still
+       correct/harmless and saves re-plumbing opacity back onto the parent. Visible
+       through the run, the brake, and the leap; cuts right after the leap ends (89%→90%)
+       — by then he's off-screen anyway (see the keyframes above), so this is just
+       housekeeping, not masking anything. */
+    @keyframes ninjaBodyVisible {
+      0%   { opacity: 0; }
+      7%   { opacity: 0; }
+      9%   { opacity: var(--nj-opacity, 0.6); }
+      89%  { opacity: var(--nj-opacity, 0.6); }
+      90%  { opacity: 0; }
+      100% { opacity: 0; }
+    }
+    [data-theme="sakura"] .sakura-ninja.walk-l2r .ninja-sprite,
+    [data-theme="sakura"] .sakura-ninja.walk-r2l .ninja-sprite {
+      animation: ninjaFrames var(--nj-stride, 0.6s) steps(29) infinite,
+                 ninjaBodyVisible var(--nj-duration, 5s) linear forwards;
+    }
+    /* Single sprite layer stepping through the 30-frame strip, same percentage
+       background-size/position technique as the yeti's .fw-sprite (background-size at
+       N*100% with position eased 0%→100% lands exactly on frame boundaries regardless of
+       the element's rendered size). steps(29) + "to" at 100% (not the Walker 3-frame
+       150% trick) — losing 1 frame out of 30 on the wraparound is imperceptible, same
+       reasoning as the yeti's 50-frame strip; that workaround is only needed when N is
+       small enough (like Walker's 3) that losing one frame is actually noticeable. */
+    .sakura-ninja .ninja-sprite {
+      position: absolute;
+      inset: 0;
+      background-image: url('../assets/img/creatures/ninja-run.webp');
+      background-repeat: no-repeat;
+      background-size: 3000% 100%;
+      animation: ninjaFrames var(--nj-stride, 0.6s) steps(29) infinite;
+      /* The source art's body/hood/boots/skin were baked to near-black directly in the
+         sprite (a one-time PIL pass) so the silhouette still reads as "shadowy figure" —
+         `filter: brightness(0)` used to do that crush live, but it flattens EVERY
+         channel including the accent color, so it had to go once the headband/belt/
+         wrist-wraps needed to stay red instead of also going black. Only the glow
+         stays as a live filter — a cool pale-blue "moonlight" rim (swapped from an
+         earlier warm pink, which read more like a warm campfire glow than a shadow
+         figure catching cold night light) just dim enough to separate him from the
+         photo without erasing the silhouette read. */
+      filter: drop-shadow(0 0 3px rgba(200,212,235,0.32));
+    }
+    @keyframes ninjaFrames {
+      from { background-position: 0% 0; }
+      to   { background-position: 100% 0; }
+    }
+
+    /* Firefly Night — real DOM elements (.firefly-field, added in index.html), same
+       architecture tier as the effects above, but the motion itself is the point here:
+       unlike embers/leaves/petals which all travel in essentially one direction (up or
+       down) with a wobble layered on top, fireflies wander — small 2D loops within a
+       modest radius (--fx/--fy per firefly), no overall direction at all — plus an
+       irregular on/off bioluminescent blink (uneven gaps, not a smooth sine pulse) so no
+       two fireflies flash in a readable rhythm together. */
+    .firefly-field { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; display: none; }
+    [data-theme="firefly"] .firefly-field { display: block; }
+    .firefly {
+      position: absolute;
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%);
+      box-shadow: 0 0 6px 2px rgba(210,255,120,0.6);
+      animation: fireflyDrift ease-in-out infinite, fireflyBlink ease-in-out infinite;
+    }
+    @keyframes fireflyDrift {
+      0%   { transform: translate(0, 0); }
+      20%  { transform: translate(calc(var(--fx, 30px) * 0.6), calc(var(--fy, -20px) * 0.4)); }
+      40%  { transform: translate(calc(var(--fx, 30px) * 0.2), calc(var(--fy, -20px) * 0.9)); }
+      60%  { transform: translate(calc(var(--fx, 30px) * -0.3), calc(var(--fy, -20px) * 0.5)); }
+      80%  { transform: translate(calc(var(--fx, 30px) * 0.4), calc(var(--fy, -20px) * -0.2)); }
+      100% { transform: translate(0, 0); }
+    }
+    @keyframes fireflyBlink {
+      0%, 100% { opacity: 0.1; }
+      8%       { opacity: 0.9; }
+      14%      { opacity: 0.15; }
+      22%      { opacity: 1; }
+      30%      { opacity: 0.1; }
+      55%      { opacity: 0.1; }
+      62%      { opacity: 0.8; }
+      70%      { opacity: 0.1; }
+    }
+    [data-theme="firefly"] .firefly:nth-child(1)  { top: 15%; left: 8%;  --fx: 34px;  --fy: -24px; animation-duration: 7.4s, 4.6s;  animation-delay: -1.2s, -0.8s; }
+    [data-theme="firefly"] .firefly:nth-child(2)  { top: 65%; left: 18%; --fx: -28px; --fy: 20px;  animation-duration: 8.9s, 5.3s;  animation-delay: -4.5s, -2.1s; }
+    /* nth-child(3), (7), (9) and (11) additionally carry fireflyConverge (below) — a rare,
+       shared-timing layer that draws these four toward one rendezvous point with a
+       brightness/scale spike, holds there, then lets them drift back apart, echoing this
+       codebase's other "rare sighting" flourishes (Frost's yeti, Sakura's ninja) without
+       adding a new creature. It has to run on `margin-left`/`margin-top` rather than
+       `transform` (already owned by fireflyDrift) or `top`/`left` (the static per-firefly
+       position, which an animated property would otherwise pin for its whole duration, not
+       just at the convergence moment) — the independent `translate` property offsets the
+       box relative to wherever it already sits, same as margin would, but composes with
+       `transform` (fireflyDrift's own property) for free since the two live in separate
+       parts of the rendering pipeline — no `animation-composition: add` needed, and unlike
+       margin it's a compositor-only property, so this animation no longer forces a layout
+       recalc on every frame it's running. Because these 4 elements now need a 3rd
+       animation, they set the full `animation` shorthand explicitly (matching the base
+       rule's fireflyDrift/fireflyBlink duration+delay pairs exactly) instead of just
+       overriding animation-duration/animation-delay like the other 8 fireflies do. All 4
+       share the exact same fireflyConverge duration/delay (a negative delay so the first
+       convergence is visible well before a full cycle elapses, not just on repeats) so the
+       rare moment lands in sync despite their normal drift/blink staying independently
+       timed. Their `--conv-x`/`--conv-y` deltas are NOT hardcoded here (they used to be,
+       always pointing at viewport center) — js/theme.js's rerollFireflyConvergence() sets
+       them per-firefly on theme activation and then re-rolls them roughly every cycle, so
+       the rendezvous point itself moves around instead of always landing in the same spot.
+       The keyframe below falls back to 0 if JS hasn't run yet, so nothing breaks without it. */
+    [data-theme="firefly"] .firefly:nth-child(3)  { top: 35%; left: 28%; --fx: 22px;  --fy: 30px;  animation: fireflyDrift 6.7s ease-in-out infinite -2.8s, fireflyBlink 3.9s ease-in-out infinite -3.4s, fireflyConverge 55s ease-in-out infinite -20s; }
+    [data-theme="firefly"] .firefly:nth-child(4)  { top: 78%; left: 40%; --fx: -32px; --fy: -18px; animation-duration: 9.5s, 6.1s;  animation-delay: -6.1s, -1.6s; }
+    [data-theme="firefly"] .firefly:nth-child(5)  { top: 22%; left: 52%; --fx: 26px;  --fy: 26px;  animation-duration: 7.1s, 4.4s;  animation-delay: -3.3s, -4.8s; }
+    [data-theme="firefly"] .firefly:nth-child(6)  { top: 55%; left: 62%; --fx: -20px; --fy: -30px; animation-duration: 8.3s, 5.7s;  animation-delay: -5.4s, -0.5s; }
+    [data-theme="firefly"] .firefly:nth-child(7)  { top: 12%; left: 72%; --fx: 30px;  --fy: 18px;  animation: fireflyDrift 6.4s ease-in-out infinite -0.9s, fireflyBlink 4.1s ease-in-out infinite -2.9s, fireflyConverge 55s ease-in-out infinite -20s; }
+    [data-theme="firefly"] .firefly:nth-child(8)  { top: 82%; left: 80%; --fx: -24px; --fy: -22px; animation-duration: 9.1s, 6.4s;  animation-delay: -4.0s, -3.7s; }
+    [data-theme="firefly"] .firefly:nth-child(9)  { top: 42%; left: 90%; --fx: 28px;  --fy: -26px; animation: fireflyDrift 7.8s ease-in-out infinite -2.2s, fireflyBlink 5.0s ease-in-out infinite -1.3s, fireflyConverge 55s ease-in-out infinite -20s; }
+    [data-theme="firefly"] .firefly:nth-child(10) { top: 68%; left: 5%;  --fx: -30px; --fy: 24px;  animation-duration: 8.6s, 4.8s;  animation-delay: -5.7s, -4.2s; }
+    [data-theme="firefly"] .firefly:nth-child(11) { top: 28%; left: 48%; --fx: 20px;  --fy: -28px; animation: fireflyDrift 6.9s ease-in-out infinite -1.5s, fireflyBlink 5.5s ease-in-out infinite -2.6s, fireflyConverge 55s ease-in-out infinite -20s; }
+    [data-theme="firefly"] .firefly:nth-child(12) { top: 88%; left: 58%; --fx: -26px; --fy: 20px;  animation-duration: 9.8s, 3.7s;  animation-delay: -3.9s, -0.9s; }
+    /* Ramp in (34%-46%), hold bright+enlarged (46%-60%), ramp back out (60%-72%) — a
+       clear approach/hold/retreat shape instead of a single instantaneous spike, so the
+       moment reads as "gathering" rather than a blink-and-you-miss-it flash. `scale` is
+       the independent CSS Transforms Level 2 property (not the `transform` shorthand,
+       already owned by fireflyDrift), so it composes cleanly with the drift/blink pair
+       already running on these elements. */
+    @keyframes fireflyConverge {
+      0%, 34%  { translate: 0 0; scale: 1;   filter: brightness(1) drop-shadow(0 0 0 rgba(210,255,120,0)); }
+      46%, 60% { translate: var(--conv-x, 0) var(--conv-y, 0); scale: 1.8; filter: brightness(2.6) drop-shadow(0 0 14px rgba(210,255,120,1)); }
+      72%, 100% { translate: 0 0; scale: 1;   filter: brightness(1) drop-shadow(0 0 0 rgba(210,255,120,0)); }
+    }
+
+    /* Firefly grass — a real illustrated SVG asset (assets/img/themes/firefly/firefly-grass.svg,
+       881x774 source) tiled edge-to-edge along the bottom by js/theme.js's
+       mountFireflyGrass(), replacing an earlier clip-path-triangle version that read as
+       flat repeating spikes rather than actual grass, especially stretched across a wide
+       desktop viewport. z-index:8 — BELOW .bottom-bar's z-index:10 and BELOW the cattails'
+       z-index:9, on purpose, same as the cattails: the bar needs to stay usable at all
+       times, so this renders behind it. Capped at 85px tall — shorter than the cattails'
+       own stem+head height (up to ~113px) so the grass reads as ground cover the cattails
+       rise out of, not the other way around. Tiles overlap each other horizontally (see
+       mountFireflyGrass's negative margin-left) both to hide the seam between repeats and
+       so the strip still reads as one continuous meadow rather than visibly stamped
+       tiles — that overlap fraction stays fixed as this height changes, so the strip's
+       density/coverage doesn't change, just the size of each tile. Each tile is mirrored
+       on alternating slots (nth-child even) for the same reason — a mirrored neighbor
+       doesn't repeat the same silhouette. */
+    .firefly-grass { position: fixed; left: 0; right: 0; bottom: 0; height: 85px; pointer-events: none; z-index: 8; display: none; overflow: hidden; }
+    [data-theme="firefly"] .firefly-grass { display: flex; align-items: flex-end; }
+    /* The asset's own daytime-green palette darkened toward a believable moonlit meadow —
+       brightness/contrast do the heavy lifting (this is a multi-color illustration, not a
+       single-fill icon, so a plain currentColor/var() swap can't recolor it), a slight
+       saturate + cool hue-rotate keeps it from just looking like dim daylight footage. */
+    .firefly-grass-tile { flex: 0 0 auto; height: 100%; filter: brightness(0.3) saturate(1.15) hue-rotate(-8deg) contrast(1.08); transition: opacity .3s ease; }
+    .firefly-grass-tile:nth-child(even) { transform: scaleX(-1); }
+    /* Desktop-only depth pass: the same fixed-height strip that reads fine on a narrow
+       mobile viewport gets stretched across a much wider desktop one with every tile at
+       identical sharpness — flat and a bit unnatural. A repeating near/mid/far rhythm
+       (every 4th tile blurrier/dimmer, every 4th-plus-2 slightly so) reuses this
+       codebase's established depth cue (see the cattail comment above / Deep Ocean
+       anglerfish, ~line 1223) without touching mobile or needing any JS/DOM changes,
+       since mountFireflyGrass()'s tiles are plain elements nth-child can already target
+       regardless of how many are generated at a given width. Depth here is carried
+       entirely by `filter` (blur+brightness), not `opacity` — mountFireflyGrass() sets
+       each tile's inline `style.opacity = "1"` once its SVG clone is ready, which as
+       an inline style would silently beat any stylesheet `opacity` rule here. */
+    @media (min-width: 900px) {
+      .firefly-grass-tile:nth-child(4n) { filter: brightness(0.19) saturate(1.15) hue-rotate(-8deg) contrast(0.96) blur(1.1px); }
+      .firefly-grass-tile:nth-child(4n+2) { filter: brightness(0.24) saturate(1.15) hue-rotate(-8deg) contrast(1.02) blur(0.5px); }
+    }
+
+    /* Cattails — real elements (need independent sway timing/pivot per stalk, which a
+       shared background layer can't give). Stem height and head size are both driven off
+       one shared --stem-h custom property (referenced by both ::before, the stem, and
+       ::after, the head) so the head always sits exactly on top of its own stem's tip
+       regardless of that cattail's individual height, without needing to hand-solve an
+       offset per instance the way Dracula's blood-trickle layers had to. --sway sets each
+       stalk's own max tilt — taller/thinner reeds should whip a bit more than short ones. */
+    /* z-index:9 — below .bottom-bar's z-index:10 (same reasoning as .firefly-grass
+       above), so the toolbar always stays fully visible/usable. --stem-h values below
+       are tall enough (60-95px) that even the shortest cattail's head clears the bar's
+       ~43px height with room to spare, rather than being swallowed entirely behind it. */
+    .firefly-cattails { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 9; display: none; }
+    [data-theme="firefly"] .firefly-cattails { display: block; }
+    .cattail {
+      position: absolute;
+      bottom: 4px;
+      width: 3px;
+      transform-origin: bottom center;
+      animation: cattailSway ease-in-out infinite;
+    }
+    .cattail::before {
+      content: "";
+      position: absolute; left: 0; bottom: 0; width: 3px;
+      height: var(--stem-h, 50px);
+      background: linear-gradient(#16260f, #0d1a0d);
+      border-radius: 2px;
+    }
+    .cattail::after {
+      content: "";
+      position: absolute; left: -2.5px;
+      bottom: var(--stem-h, 50px);
+      width: 8px; height: 18px;
+      background: linear-gradient(#4a3218, #2e1e0d);
+      border-radius: 45% 45% 40% 40%;
+    }
+    @keyframes cattailSway {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(var(--sway, 4deg)); }
+    }
+    [data-theme="firefly"] .cattail:nth-child(1) { left: 6%;  --stem-h: 78px; --sway: 4deg; animation-duration: 4.2s; animation-delay: -1.1s; }
+    [data-theme="firefly"] .cattail:nth-child(2) { left: 15%; --stem-h: 95px; --sway: 5deg; animation-duration: 5.0s; animation-delay: -3.4s; }
+    [data-theme="firefly"] .cattail:nth-child(3) { left: 34%; --stem-h: 65px; --sway: 3deg; animation-duration: 3.6s; animation-delay: -0.6s; }
+    [data-theme="firefly"] .cattail:nth-child(4) { left: 58%; --stem-h: 86px; --sway: 4.5deg; animation-duration: 4.7s; animation-delay: -2.3s; }
+    [data-theme="firefly"] .cattail:nth-child(5) { left: 76%; --stem-h: 70px; --sway: 3.5deg; animation-duration: 3.9s; animation-delay: -4.1s; }
+    [data-theme="firefly"] .cattail:nth-child(6) { left: 90%; --stem-h: 90px; --sway: 5deg; animation-duration: 5.3s; animation-delay: -1.8s; }
+    [data-theme="firefly"] .cattail:nth-child(7) { left: 25%; --stem-h: 60px; --sway: 3deg; animation-duration: 3.4s; animation-delay: -3.0s; }
+
+    /* Desktop-only extra density — same "hidden until min-width:900px" pattern as
+       Matrix's extra rain columns: the 7 cattails above are spaced for a narrow mobile
+       viewport and stretch out to sparse gaps on a wide desktop screen, so these 9 more
+       interleave into the gaps, roughly matching mobile's density at any width. */
+    [data-theme="firefly"] .cattail:nth-child(n+8) { display: none; }
+    @media (min-width: 900px) {
+      [data-theme="firefly"] .cattail:nth-child(n+8) { display: block; }
+      /* The original 7 (unchanged above) are all rendered equally crisp, which read fine
+         spaced out on mobile but looked artificial once these 9 extra copies packed the
+         same uniform crispness across a much wider desktop stage — a wall of same-size
+         reeds with no sense of near vs. far. Reusing this codebase's established
+         "smaller + blurrier + dimmer = farther" depth cue (Deep Ocean anglerfish's
+         --sm-scale/--sm-blur/--sm-op, ~line 1223; Galaxy comet, ~line 1510) on just these
+         desktop-only stalks breaks up that uniformity without touching the mobile view.
+         `scale` (not `transform`) is used for the size falloff so it composes with
+         cattailSway's own `transform: rotate(...)` instead of being overridden by it for
+         the whole animation duration — same reasoning as fireflyConverge's `scale` above. */
+      [data-theme="firefly"] .cattail:nth-child(8) { left: 1%; --stem-h: 61px; --sway: 5.1deg; animation-duration: 3.6s; animation-delay: -2.3s; scale: 0.9; opacity: 0.82; filter: blur(0.5px) brightness(0.83); }
+      [data-theme="firefly"] .cattail:nth-child(9) { left: 10%; --stem-h: 90px; --sway: 4.6deg; animation-duration: 3.9s; animation-delay: -1.4s; scale: 0.78; opacity: 0.62; filter: blur(1.1px) brightness(0.66); }
+      [data-theme="firefly"] .cattail:nth-child(10) { left: 19%; --stem-h: 85px; --sway: 5.1deg; animation-duration: 4.7s; animation-delay: -2.3s; scale: 0.9; opacity: 0.82; filter: blur(0.5px) brightness(0.83); }
+      [data-theme="firefly"] .cattail:nth-child(11) { left: 29%; --stem-h: 73px; --sway: 3.9deg; animation-duration: 4.8s; animation-delay: -1.9s; scale: 0.78; opacity: 0.62; filter: blur(1.1px) brightness(0.66); }
+      [data-theme="firefly"] .cattail:nth-child(12) { left: 41%; --stem-h: 78px; --sway: 4.4deg; animation-duration: 4.6s; animation-delay: -0.4s; scale: 0.9; opacity: 0.82; filter: blur(0.5px) brightness(0.83); }
+      [data-theme="firefly"] .cattail:nth-child(13) { left: 50%; --stem-h: 67px; --sway: 4.6deg; animation-duration: 4.5s; animation-delay: -3.3s; scale: 0.78; opacity: 0.62; filter: blur(1.1px) brightness(0.66); }
+      [data-theme="firefly"] .cattail:nth-child(14) { left: 66%; --stem-h: 60px; --sway: 3.5deg; animation-duration: 4.4s; animation-delay: -2.9s; scale: 0.9; opacity: 0.82; filter: blur(0.5px) brightness(0.83); }
+      [data-theme="firefly"] .cattail:nth-child(15) { left: 83%; --stem-h: 65px; --sway: 4.7deg; animation-duration: 4.2s; animation-delay: -1.3s; scale: 0.78; opacity: 0.62; filter: blur(1.1px) brightness(0.66); }
+      [data-theme="firefly"] .cattail:nth-child(16) { left: 96%; --stem-h: 90px; --sway: 3.2deg; animation-duration: 5.3s; animation-delay: -1.6s; scale: 0.9; opacity: 0.82; filter: blur(0.5px) brightness(0.83); }
+    }
+
+    /* Film Noir — the office scene, v2. The old flat-black + CSS-gradient blinds + stoplight
+       apparatus is replaced by two real layers per explicit request ("layered back to front:
+       filmNoir, passerby, rain, window"):
+
+       1) .noir-bg — the rainy-street VIDEO backdrop (assets/img/themes/noir/filmnoir-loop.*, same
+          mount/unmount lifecycle + webm/mp4 selection as the pirate/sakura backgrounds via
+          mountNoirVideo in theme.js). Darkened in the ENCODE, not CSS — and selectively: the
+          blinking "Eat at Joes" neon was alphamerge-masked back in at original brightness
+          ("darken the video a bit, except the blinking sign"), so no filter belongs here.
+
+       2) .noir-window — the user-supplied office-window art (desk/lamp/chair silhouettes,
+          venetian blinds) with its fake checkerboard "transparency" converted to REAL alpha
+          (noir-window*.png), so the street/passerby/rain genuinely show through the panes.
+          Takes the old CSS blinds' dedicated z-index:1 slot — one tier above the shared
+          z-index:0 pool (street video, lightning, Passerby, rain) regardless of DOM order,
+          while still behind .page-wrapper (z-index:2). A portrait-composed variant swaps in
+          via the orientation media query, matching how the video cuts switch. */
+    .noir-bg {
+      position: fixed; inset: 0;
+      z-index: 0; pointer-events: none; display: none;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    [data-theme="noir"] .noir-bg { display: block; }
+    .noir-video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: block;
+    }
+    .noir-window {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1; display: none;
+      background: url('../assets/img/themes/noir/noir-window.png') center / cover no-repeat;
+    }
+    [data-theme="noir"] .noir-window { display: block; }
+    @media (orientation: portrait) {
+      .noir-window { background-image: url('../assets/img/themes/noir/noir-window-vertical.png'); }
+    }
+    /* Ashtray + lit cigarette resting on the window art's desk — the container is positioned
+       and sized onto the desk via the WINDOW image's own cover math (updateNoirStreetLayout
+       in theme.js), so it stays glued to the desk at any viewport; everything inside is
+       %-sized so it scales with the container. Same z-index:1 tier as the window, painted
+       after it in DOM order so it draws on top of the desk silhouette. The ember reuses the
+       greeting hover cigarette's breathing-glow keyframe (noirCigBreathe) and the smoke
+       wisps its rising-smoke keyframes (noirCigSmoke/2) — same effect family, per the
+       explicit "glowing tip like our hover over effect" ask. */
+    .noir-ashtray {
+      position: fixed; z-index: 1; pointer-events: none; display: none;
+      left: 0; top: 0; width: 72px; height: 40px;  /* JS overrides all four */
+    }
+    [data-theme="noir"] .noir-ashtray { display: block; }
+    .noir-ash-dish {
+      position: absolute; left: 8%; bottom: 0; width: 84%; height: 38%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at 50% 28%, #3a3a3c 0%, #232325 55%, #161618 100%);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.8), inset 0 2px 3px rgba(255,255,255,0.08);
+    }
+    /* Lit end toward the tray, filter end raised on the rim. rotate(12deg) with the
+       right-end pivot, restored per feedback — a -12deg pass technically angled the hot tip
+       further "down into" the tray but dipped the whole stick behind the dish ellipse and
+       hid it; +12 keeps the cig readable lying across the rim with the ember at the dish.
+       Paper is muted gray, not white — it's an unlit object in a dark room; the EMBER is
+       the only bright thing here (per explicit feedback), which also makes the glow read
+       hotter by contrast. */
+    .noir-ash-cig {
+      position: absolute; left: 16%; bottom: 32%; width: 60%; height: 14%;
+      border-radius: 3px;
+      background: linear-gradient(to right, #7d7a72 0%, #8e8a80 76%, #63563f 76%, #63563f 100%);
+      transform: rotate(12deg); transform-origin: 88% 90%;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.7);
+    }
+    .noir-ash-ember {
+      position: absolute; left: -7%; top: 50%; width: 18%; height: 170%;
+      transform: translateY(-50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffe2b0 0%, #ff9a45 40%, rgba(200,45,30,0.9) 72%, transparent 100%);
+      box-shadow: 0 0 8px 3px rgba(255,130,55,0.7), 0 0 20px 8px rgba(190,40,28,0.4);
+      animation: noirCigBreathe 2.6s ease-in-out infinite;
+    }
+    .noir-ash-smoke {
+      position: absolute; left: 4%; bottom: 34%;
+      width: 34%; height: 62%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(205,203,196,0.6) 0%, rgba(205,203,196,0.28) 55%, transparent 80%);
+      filter: blur(4px);
+      opacity: 0;
+    }
+    [data-theme="noir"] .noir-ash-smoke-1 { animation: noirCigSmoke 3.4s 0s linear infinite; }
+    [data-theme="noir"] .noir-ash-smoke-2 { animation: noirCigSmoke2 3.4s 1.7s linear infinite; }
+
+    /* Pirate Ship — a real storm-at-sea deck video (assets/img/themes/pirate/pirate-ship-loop.mp4: watermark
+       removed via ffmpeg delogo, crossfade-looped at an empirically matched frame pair since
+       the footage is organic storm motion with no natural exact-repeat point, audio stripped
+       since it plays muted anyway). The wrapper is a plain fixed full-viewport box — it
+       carries NO sway animation of its own (an earlier version rocked the whole background
+       via shipSway; per feedback the footage already rocks by itself, so CSS sway now lives
+       only on the card grids below) and no scroll-linked darkening (the old --psb-depth
+       ::after wash is gone for the same "the footage already carries the mood" reason). The
+       actual <video> is mounted/unmounted by js/theme.js (same lifecycle Firefly's grass
+       strip uses) and fills the box via object-fit:cover. */
+    .pirate-ship-bg {
+      position: fixed; inset: 0;
+      z-index: 0; pointer-events: none; display: none;
+      overflow: hidden;
+    }
+    [data-theme="pirate"] .pirate-ship-bg { display: block; }
+    .pirate-ship-video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: block;
+    }
+
+    /* Lantern glows — five pulsing warm halos pinned over the lanterns visible in the
+       footage itself. Each lantern's position was measured from the video's actual pixels
+       (amber-cluster detection over an extracted frame, not eyeballed) in the video's native
+       1280x720 coordinates, then mapped through the same cover-fit scale/offset math the
+       video renders with (updatePirateCreatureLayout in theme.js — the same technique
+       updateSakuraLanternGlow uses for Sakura's photo) so each halo genuinely tracks its
+       lantern at any viewport size. Durations/delays deliberately differ per glow so the
+       five never pulse in lockstep — they read as independent flames, not a synchronized
+       light show. mix-blend-mode:screen brightens the footage under the halo rather than
+       painting a flat disc over it. */
+    .pirate-lantern-glow {
+      /* z-index:1 is load-bearing: the <video> is appended AFTER these divs and is itself
+         positioned, so without it the video paints over the glows and they never show. */
+      position: absolute; z-index: 1; border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,200,105,0.55) 0%, rgba(255,170,70,0.22) 45%, transparent 72%);
+      mix-blend-mode: screen;
+      animation: pirateLanternPulse 3.6s ease-in-out infinite;
+    }
+    [data-theme="pirate"] .pirate-lantern-glow:nth-child(2) { animation-duration: 3.1s; animation-delay: -0.7s; }
+    [data-theme="pirate"] .pirate-lantern-glow:nth-child(3) { animation-duration: 4.2s; animation-delay: -2.1s; }
+    [data-theme="pirate"] .pirate-lantern-glow:nth-child(4) { animation-duration: 3.7s; animation-delay: -1.4s; }
+    [data-theme="pirate"] .pirate-lantern-glow:nth-child(5) { animation-duration: 3.3s; animation-delay: -2.8s; }
+    [data-theme="pirate"] .pirate-lantern-glow:nth-child(6) { animation-duration: 4.0s; animation-delay: -0.3s; }
+    @keyframes pirateLanternPulse {
+      0%, 100% { opacity: 0.5;  transform: scale(0.9); }
+      50%      { opacity: 0.95; transform: scale(1.15); }
+    }
+
+    /* Parrot — Motion v4: fully rAF-driven (see flyParrotFrame in theme.js), not CSS
+       keyframes. v3's split-axis keyframes (still in history) still read as hitching because
+       every CSS % keyframe forces a timing-function boundary — a joint the eye catches as a
+       flicker in acceleration even when position/velocity stay continuous. Continuous sine
+       composites have no joints at all, so there's nothing left to hitch.
+       Anchored to the logo like Halloween's bats (see BAT_* in js/seasonal/halloween.js):
+       position:fixed with a per-frame `- scrollY` term, using a Y baseline captured once from
+       the logo's own bounding rect. That makes him scroll away together with the header
+       instead of hovering at a fixed viewport band forever once you've scrolled past it.
+       Inline SVG (assets/img/creatures/parrot.svg, injected by loadPirateParrotSvgTemplate/
+       ensurePirateParrotSvg in theme.js), its baked-in SMIL wing-flap left untouched;
+       overflow:visible on the svg because the flap swings the wings outside the cropped
+       viewBox at their peak — clipping them there is what read as "wings getting cut off". */
+    .pirate-parrot {
+      /* position:fixed + z-index:3, NOT inside .pirate-ship-bg: the wrapper is a fixed
+         z-index:0 stacking context, so a parrot inside it could never paint above the
+         header/logo (z-index:2). As a viewport-fixed sibling one tier above the header
+         he flies in FRONT of the logo. */
+      position: fixed; pointer-events: none; z-index: 3;
+      opacity: 0; display: none; left: 0; top: 0;
+    }
+    .pirate-parrot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    /* opacity:1, not <1 — this element has no fade in/out to cover for anymore (that was the
+       old CSS keyframes' job), so any opacity under 1 here was pure unwanted translucency. */
+    [data-theme="pirate"] .pirate-parrot.flying { display: block; opacity: 1; }
+
+    /* Darker, not transparent: brightness alone (no saturation cut) keeps the reds rich
+       instead of washing them toward gray. Pushed darker again per feedback that he still
+       read as faint against the busy dark-storm artwork — a drop-shadow silhouette now backs
+       him too, so he reads as a solid dark shape regardless of what's directly behind him,
+       rather than relying on color contrast against a background that varies scene to scene. */
+    [data-theme="pirate"] .pirate-parrot svg {
+      filter: brightness(0.38) contrast(1.3) drop-shadow(0 0 6px rgba(0,0,0,0.85));
+    }
+
+    /* Card sway v2 — per feedback ("I want them to sway as individual components", not the
+       grids moving as one rigid group): the bob now animates EACH card. Two conflicts had to
+       be designed around:
+       1) js/ui-effects.js's CARD 3D TILT writes an inline `transform` onto .card/.watch-card
+          on mousemove, and an inline style beats any CSS animation of `transform` on the same
+          element (this is exactly why v1 animated the grids). The bob therefore animates the
+          independent `translate`/`rotate` CSS properties instead — per spec those apply
+          UNDERNEATH `transform` (order: translate, rotate, scale, then transform), so the
+          hover-tilt and the :hover translateY just layer on top mid-bob with no pop.
+       2) .card-animate/.watch-animate's entrance (cardFadeUp) holds its final opacity via
+          `forwards`, and `animation` is a single property — overriding it with only the bob
+          would leave those cards parked at opacity:0 forever, and per the animations spec a
+          dropped-then-reappearing animation-name RESTARTS from 0% (see noir's wiper-hover
+          comment for the full account). So cardFadeUp is restated in the same animation list.
+       Per-card animation-delay/-duration pairs (first value = cardFadeUp's original stagger,
+       second = the bob's phase offset and period) give every card its own phase AND period, so
+       they ride the swell independently instead of in lockstep. */
+    [data-theme="pirate"] .card-animate,
+    [data-theme="pirate"] .watch-animate {
+      animation: cardFadeUp 2s cubic-bezier(0.16,1,0.3,1) forwards,
+                 pirateCardBob var(--ship-sway-duration, 8s) ease-in-out infinite;
+    }
+    [data-theme="pirate"] .card-animate:nth-child(1)  { animation-delay: 0.05s, -2.1s; animation-duration: 2s, 7.4s; }
+    [data-theme="pirate"] .card-animate:nth-child(2)  { animation-delay: 0.12s, -4.3s; animation-duration: 2s, 8.2s; }
+    [data-theme="pirate"] .card-animate:nth-child(3)  { animation-delay: 0.19s, -1.2s; animation-duration: 2s, 7.8s; }
+    [data-theme="pirate"] .card-animate:nth-child(4)  { animation-delay: 0.26s, -5.6s; animation-duration: 2s, 8.6s; }
+    [data-theme="pirate"] .watch-animate:nth-child(1) { animation-delay: 0.33s, -3.1s; animation-duration: 2s, 8.0s; }
+    [data-theme="pirate"] .watch-animate:nth-child(2) { animation-delay: 0.40s, -6.2s; animation-duration: 2s, 7.6s; }
+    [data-theme="pirate"] .watch-animate:nth-child(3) { animation-delay: 0.47s, -0.9s; animation-duration: 2s, 8.4s; }
+    /* Carousel tiles (.req-card, injected by requests.js) have no entrance animation of their
+       own, so they take the bob directly; cycling four delay/duration variants over nth-child
+       keeps neighbors out of phase without a rule per tile. */
+    [data-theme="pirate"] .carousel-track .req-card { animation: pirateCardBob var(--ship-sway-duration, 8s) ease-in-out infinite; }
+    [data-theme="pirate"] .carousel-track .req-card:nth-child(4n+1) { animation-delay: -1.7s; animation-duration: 7.5s; }
+    [data-theme="pirate"] .carousel-track .req-card:nth-child(4n+2) { animation-delay: -4.9s; animation-duration: 8.3s; }
+    [data-theme="pirate"] .carousel-track .req-card:nth-child(4n+3) { animation-delay: -3.2s; animation-duration: 7.9s; }
+    [data-theme="pirate"] .carousel-track .req-card:nth-child(4n)   { animation-delay: -6.4s; animation-duration: 8.7s; }
+    /* Same stormy amplitude the group sway had (±1.2deg roll + ±5px heave, asymmetric trough
+       so it reads as a swell rather than a metronome), just applied per card. */
+    @keyframes pirateCardBob {
+      0%   { translate: 0 0;    rotate: 0deg; }
+      25%  { translate: 0 -5px; rotate: -1.2deg; }
+      50%  { translate: 0 1px;  rotate: 0.1deg; }
+      75%  { translate: 0 5px;  rotate: 1.1deg; }
+      100% { translate: 0 0;    rotate: 0deg; }
+    }
+
+    /* Film Noir — .theme-fx retired for this theme (the old stoplight red/yellow/green
+       lights, and the two .noir-light-* sibling divs that carried them, are gone): the
+       street VIDEO backdrop brings its own splash of color, the blinking "Eat at Joes"
+       neon, preserved at full brightness in the encode. */
+
+    /* Film Noir — rain, v2: falling STREET rain rather than the old trickling-down-glass
+       drops, per "more realistic rain effects that match direction of filmNoir rain". The
+       footage's own rain falls tilted ~8deg off vertical toward screen-right (measured from
+       extracted frames: streaks run upper-left → lower-right), so every streak here carries
+       the same rotate(-8deg) tilt AND drifts right as it falls by the matching horizontal
+       component (~17vh over a full ~125vh drop — tan(8deg) ≈ 0.14), reading as one weather
+       system with the footage instead of a second rain layer at a different angle.
+       --rain-wobble (per-streak, nth-child rules below) is now a small per-streak variation
+       ON that shared drift rather than a full wobble of its own. Each streak is one element,
+       same convention as Royal's gold dust / Volcanic's embers. */
+    .noir-rain { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="noir"] .noir-rain { display: block; }
+    .noir-rain-streak {
+      position: absolute;
+      top: -15%;
+      width: 1.5px;
+      height: 110px;
+      background: linear-gradient(to bottom, transparent, rgba(205,210,220,0.5) 40%, rgba(225,230,240,0.75));
+      filter: blur(0.3px);
+      animation: noirRainFall linear infinite;
+    }
+    /* A depth tier, same near-sharp/far-soft cue as Frost's snow: every third streak is
+       thinner, shorter, blurrier, and dimmer — distant rain behind the near sheets. */
+    [data-theme="noir"] .noir-rain-streak:nth-child(3n) {
+      width: 1px; height: 70px; filter: blur(0.8px); opacity: 0.55;
+    }
+    @keyframes noirRainFall {
+      0%   { transform: translate(0, 0) rotate(-8deg); opacity: 0; }
+      8%   { opacity: 0.85; }
+      92%  { opacity: 0.85; }
+      100% { transform: translate(calc(17vh + var(--rain-wobble, 0px)), 128vh) rotate(-8deg); opacity: 0; }
+    }
+    [data-theme="noir"] .noir-rain-streak:nth-child(1)  { left: 1%;  --rain-wobble: -5px; animation-duration: 0.9s; animation-delay: -0.2s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(2)  { left: 6%;  --rain-wobble: 4px;  animation-duration: 1.2s; animation-delay: -1.0s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(3)  { left: 11%; --rain-wobble: -3px; animation-duration: 0.8s; animation-delay: -0.5s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(4)  { left: 16%; --rain-wobble: 5px;  animation-duration: 1.1s; animation-delay: -1.3s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(5)  { left: 21%; --rain-wobble: -4px; animation-duration: 0.9s; animation-delay: -0.7s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(6)  { left: 26%; --rain-wobble: 3px;  animation-duration: 1.2s; animation-delay: -1.6s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(7)  { left: 31%; --rain-wobble: -5px; animation-duration: 0.8s; animation-delay: -0.3s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(8)  { left: 36%; --rain-wobble: 4px;  animation-duration: 1.1s; animation-delay: -0.9s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(9)  { left: 41%; --rain-wobble: -3px; animation-duration: 0.9s; animation-delay: -1.2s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(10) { left: 46%; --rain-wobble: 4px;  animation-duration: 1.1s; animation-delay: -0.6s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(11) { left: 51%; --rain-wobble: -5px; animation-duration: 0.9s; animation-delay: -1.7s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(12) { left: 56%; --rain-wobble: 3px;  animation-duration: 1.2s; animation-delay: -0.1s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(13) { left: 61%; --rain-wobble: -4px; animation-duration: 0.8s; animation-delay: -0.8s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(14) { left: 66%; --rain-wobble: 5px;  animation-duration: 1.1s; animation-delay: -1.4s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(15) { left: 71%; --rain-wobble: -3px; animation-duration: 0.9s; animation-delay: -1.9s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(16) { left: 76%; --rain-wobble: 4px;  animation-duration: 1.1s; animation-delay: -1.1s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(17) { left: 81%; --rain-wobble: -4px; animation-duration: 1.0s; animation-delay: -0.4s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(18) { left: 85%; --rain-wobble: 3px;  animation-duration: 1.3s; animation-delay: -1.2s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(19) { left: 89%; --rain-wobble: -4px; animation-duration: 0.9s; animation-delay: -0.8s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(20) { left: 92%; --rain-wobble: 5px;  animation-duration: 1.1s; animation-delay: -1.7s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(21) { left: 95%; --rain-wobble: -3px; animation-duration: 0.9s; animation-delay: -0.2s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(22) { left: 97%; --rain-wobble: 4px;  animation-duration: 1.1s; animation-delay: -1.5s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(23) { left: 99%; --rain-wobble: -5px; animation-duration: 0.8s; animation-delay: -0.6s; }
+    [data-theme="noir"] .noir-rain-streak:nth-child(24) { left: 3%;  --rain-wobble: 4px;  animation-duration: 1.2s; animation-delay: -1.8s; }
+
+    /* Film Noir — a lightning flash timed to the Passerby's appearance (triggerNoirLightning
+       in theme.js, called a couple seconds after he starts crossing so he's already faded
+       in). A plain full-viewport white wash rather than an actual bolt shape — he's already
+       committed to pure black (.noir-passerby's brightness(0) filter), so "light him up"
+       reads better as a bright flash silhouetting him from behind than as literally
+       brightening his own pixels, which brightness(0) can't do anyway. Sits behind him in
+       both DOM order and the shared z-index:0 tier so he's drawn on top of it. JS toggles
+       the .flash class; the animation itself isn't `infinite`, so it just plays once and
+       stops, safe to re-trigger by re-adding the class. */
+    .noir-lightning { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: 0; background: #fff; display: none; }
+    [data-theme="noir"] .noir-lightning { display: block; }
+    [data-theme="noir"] .noir-lightning.flash {
+      animation: noirLightningFlash 2.6s ease-out;
+    }
+    /* Was 0.9s total with the visible flash itself over by ~20% (0.18s) in, then just idling
+       at 0 for the rest — a real flash-bang-then-nothing. Now holds bright noticeably longer
+       (a real double-flash, still, but the second peak sustains rather than cutting) and the
+       tail is a genuinely slow fade (35%→100%, ~1.7s of this 2.6s) instead of an instant cut
+       to black, per an explicit "light him up longer with slower fade" request. */
+    @keyframes noirLightningFlash {
+      0%   { opacity: 0; }
+      4%   { opacity: 0.85; }
+      10%  { opacity: 0.25; }
+      18%  { opacity: 0.8; }
+      35%  { opacity: 0.65; }
+      100% { opacity: 0; }
+    }
+
+    /* Film Noir — "The Passerby": a rare, much larger figure crossing behind the blinds. The
+       first HUMAN rare sighting in this file (every other one — yeti, ninja, anglerfish,
+       squid, Walker — is an animal). Inline SVG (assets/img/creatures/detective.svg, injected by
+       loadNoirPasserbySvgTemplate()/rotatePasserbyAppearance() in theme.js) — a first attempt
+       at this used the SVG with JS retiming its baked-in SMIL walk-cycle to match crossing
+       speed, which read as too bouncy, so a plain GIF (fixed, un-retimed frame timing) was
+       swapped in instead — but the GIF's source frame is only 150×150px, and stretched to loom
+       this large that's a 10-16x upscale, well past where even good interpolation stays crisp,
+       reading as visibly blocky. Back to the SVG now, but this time leaving its own `dur=`
+       timing completely untouched instead of rescaling it to the crossing duration — the
+       retiming (not the walk-cycle itself) was what read as bouncy, so the fix is to just not
+       touch it, not to avoid SMIL entirely. Vector, so it scales to any size with zero
+       upscale artifacts. Sized to loom large and close: `height: 157vh` with `top: 28vh` puts
+       the head well above the vertical midpoint (so he visibly fills most of it) while the
+       waist lands past the viewport's bottom edge, cropped by the window itself rather than
+       neatly contained in it, per an explicit "he should go off the bottom, that's the point"
+       request. The source is a square (viewBox 0 0 1080 1080) with the actual figure occupying
+       only its central ~30% width, so `width` is deliberately narrower than `height`; unlike
+       the <img> version, an inline <svg> has no object-fit/object-position, so the injected
+       root <svg> gets `preserveAspectRatio="xMidYMin slice"` instead (set in JS) — "slice"
+       scales to fill the box and crops overflow exactly like object-fit:cover, "xMidYMin"
+       centers horizontally and anchors to the top exactly like object-position:50% 0%.
+       overflow:hidden on the container is the belt-and-suspenders backstop. Filter still
+       crushes it to a true black silhouette (the source paths carry their own fill colors, not
+       currentColor). */
+    /* Sizing/position v2: no longer the looming 157vh behind-the-blinds silhouette — he now
+       walks IN the street of the video backdrop, so top/height/width are set live in px by
+       updateNoirStreetLayout() (theme.js), mapping the footage's street ground line and a
+       person-height through the same cover-fit math the video renders with (identical
+       technique to the sakura ninja's lantern anchoring), re-run on resize/wake so he stays
+       planted when the mobile URL bar re-zooms the video. Filter brightened from the old
+       brightness(0) full-black crush per explicit feedback ("brighten him up so you can now
+       make out features but still dark"): grayscale keeps him monochrome in the color-locked
+       scene, ~0.55 brightness leaves coat/hat/face shapes legible while still reading as a
+       figure in shadow, and the blur dropped 2px → 0.6px since at street scale (a few hundred
+       px, not 157vh) 2px smeared him featureless anyway. */
+    .noir-passerby {
+      position: fixed;
+      left: 0;
+      top: 60vh;      /* JS overrides with a stable px from the video's street line */
+      height: 240px;  /* JS overrides, scene-scaled */
+      width: 74px;    /* JS overrides, scene-scaled */
+      overflow: hidden;
+      --np-duration: 30s;   /* JS derives from viewport width so crossing speed stays constant on any screen size */
+      --np-off: 260px;      /* JS sets to the element's own width + margin: the off-screen entry/exit buffer */
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      display: none;
+      filter: grayscale(1) brightness(0.55) contrast(1.08) blur(0.6px);
+    }
+    [data-theme="noir"] .noir-passerby { display: block; }
+    .noir-passerby svg { display: block; width: 100%; height: 100%; }
+    [data-theme="noir"] .noir-passerby.walk-l2r {
+      animation: noirPasserbyWalkL2R var(--np-duration, 30s) linear forwards;
+    }
+    [data-theme="noir"] .noir-passerby.walk-r2l {
+      animation: noirPasserbyWalkR2L var(--np-duration, 30s) linear forwards;
+    }
+    /* Off-screen offsets use --np-off (JS: element width + margin) since the element's
+       rendered width is scene-scaled now, not a fixed vh.
+
+       The detective's UNFLIPPED artwork already faces right (confirmed by rendering the raw
+       SVG alone — the profile's nose bump and the shoe's pointed toe both sit on the right
+       side of the silhouette), the opposite of what the original clip-path silhouette faced,
+       so the flip assignment below is inverted from the usual wandererWalkL2R/R2L pattern:
+       walking L2R (rightward) needs NO flip, walking R2L (leftward) needs scaleX(-1).
+
+       Also note `scaleX(-1) translateX(T)` does NOT shift the element by T on screen — the
+       scale negates whatever the translate already did (translate applies first, then the
+       flip mirrors that result around the transform-origin), so the NET on-screen shift is
+       -T. Every translateX value in the R2L keyframe below is deliberately the negation of
+       the on-screen position it actually produces; verified empirically via
+       getBoundingClientRect, not just worked out on paper. */
+    @keyframes noirPasserbyWalkL2R {
+      0%   { transform: translateX(calc(-1 * var(--np-off, 260px))); opacity: 0; }
+      8%   { opacity: 0.92; }
+      92%  { opacity: 0.92; }
+      100% { transform: translateX(calc(100vw + var(--np-off, 260px))); opacity: 0; }
+    }
+    @keyframes noirPasserbyWalkR2L {
+      0%   { transform: scaleX(-1) translateX(calc(-100vw - var(--np-off, 260px))); opacity: 0; }
+      8%   { opacity: 0.92; }
+      92%  { opacity: 0.92; }
+      100% { transform: scaleX(-1) translateX(var(--np-off, 260px)); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      [data-theme="cyberpunk"] .theme-fx, [data-theme="cyberpunk"] .theme-fx::before, [data-theme="cyberpunk"] .theme-fx::after,
+      [data-theme="cyberpunk"] .card::before, [data-theme="cyberpunk"] .watch-card::before,
+      [data-theme="cyberpunk"] .card::after, [data-theme="cyberpunk"] .watch-card::after,
+      [data-theme="cyberpunk"] .divider-label,
+      [data-theme="synthwave"] .theme-fx, [data-theme="synthwave"] .synth-grid > i,
+      [data-theme="synthwave"] .divider-label, [data-theme="synthwave"] .synth-laser,
+      [data-theme="synthwave"] .card:hover::before, [data-theme="synthwave"] .watch-card:hover::before,
+      [data-theme="synthwave"] .card:hover::after, [data-theme="synthwave"] .watch-card:hover::after,
+      [data-theme="nord"] .theme-fx, [data-theme="nord"] .theme-fx::before, [data-theme="nord"] .theme-fx::after,
+      [data-theme="nord"] .card::before, [data-theme="nord"] .watch-card::before,
+      [data-theme="nord"] .dl-text, [data-theme="nord"] .dl-text::before,
+      [data-theme="nord"] .watch-label, [data-theme="nord"] .watch-label::before,
+      [data-theme="nord"] .card-label, [data-theme="nord"] .card-label::before,
+      [data-theme="nord"] .greeting, [data-theme="nord"] .greeting::before,
+      [data-theme="dracula"] .dracula-fog > i, [data-theme="dracula"] .theme-fx, [data-theme="dracula"] .theme-fx::before, [data-theme="dracula"] .theme-fx::after, [data-theme="dracula"] .torch-glow, [data-theme="dracula"] .torch-ember,
+      [data-theme="solarized"] .theme-fx, [data-theme="solarized"] .theme-fx::before,
+      [data-theme="solarized"] .card::before, [data-theme="solarized"] .watch-card::before,
+      [data-theme="solarized"] .solar-glyph,
+      [data-theme="solarized"] .dl-text::after, [data-theme="solarized"] .greeting::after,
+      [data-theme="matrix"] .theme-fx, [data-theme="matrix"] .matrix-col, [data-theme="matrix"] .mc-glyph, [data-theme="matrix"] .mc-line,
+      [data-theme="matrix"] .card::before, [data-theme="matrix"] .watch-card::before,
+      [data-theme="matrix"] .card::after, [data-theme="matrix"] .watch-card::after,
+      [data-theme="abyss"] .theme-fx, [data-theme="abyss"] .theme-fx::after, [data-theme="abyss"] .sea-monster, [data-theme="abyss"] .sm-sprite, [data-theme="abyss"] .deep-squid,
+      [data-theme="abyss"] .abyss-bubble,
+      [data-theme="abyss"] .dl-text, [data-theme="abyss"] .dl-text::before, [data-theme="abyss"] .greeting, [data-theme="abyss"] .greeting::before,
+      [data-theme="abyss"] .card::before, [data-theme="abyss"] .watch-card::before,
+      [data-theme="galaxy"] .theme-fx, [data-theme="galaxy"] .theme-fx::before, [data-theme="galaxy"] .theme-fx::after, [data-theme="galaxy"] .galaxy-comet,
+      [data-theme="galaxy"] .galaxy-aurora,
+      [data-theme="galaxy"] .galaxy-milkyway,
+      [data-theme="galaxy"] .galaxy-hero-star, [data-theme="galaxy"] .galaxy-hero-star::after,
+      [data-theme="galaxy"] .dl-text::before, [data-theme="galaxy"] .greeting::before,
+      [data-theme="galaxy"] .card::before, [data-theme="galaxy"] .watch-card::before, [data-theme="galaxy"] .card::after, [data-theme="galaxy"] .watch-card::after,
+      [data-theme="frost"] .theme-fx, [data-theme="frost"] .theme-fx::before, [data-theme="frost"] .theme-fx::after,
+      [data-theme="frost"] .frost-snow-bg, [data-theme="frost"] .frost-snow-bg::before,
+      [data-theme="frost"] .frost-snow-bg-2, [data-theme="frost"] .frost-snow-bg-2::before,
+      [data-theme="frost"] .frost-snow-bg-3, [data-theme="frost"] .frost-blizzard,
+      [data-theme="frost"] .frost-wanderer, [data-theme="frost"] .fw-sprite,
+      [data-theme="volcanic"] .theme-fx, [data-theme="volcanic"] .theme-fx::after, [data-theme="volcanic"] .ember,
+      [data-theme="volcanic"] .dl-text, [data-theme="volcanic"] .magma-glow-band, [data-theme="volcanic"] .ember-spark-particle,
+      [data-theme="volcanic"] .card:hover::before, [data-theme="volcanic"] .watch-card:hover::before,
+      [data-theme="royal"] .theme-fx, [data-theme="royal"] .theme-fx::before, [data-theme="royal"] .theme-fx::after,
+      [data-theme="royal"] .royal-dust-field, [data-theme="royal"] .royal-dust,
+      [data-theme="royal"] .card::before, [data-theme="royal"] .watch-card::before,
+      [data-theme="retrocrt"] .theme-fx, [data-theme="retrocrt"] .theme-fx::before, [data-theme="retrocrt"] .theme-fx::after,
+      [data-theme="retrocrt"] .retro-glitch-overlay,
+      [data-theme="retrocrt"] .dl-text, [data-theme="retrocrt"] .greeting,
+      [data-theme="retrocrt"] .card::before, [data-theme="retrocrt"] .watch-card::before,
+      [data-theme="retrocrt"] .card::after, [data-theme="retrocrt"] .watch-card::after,
+      [data-theme="pixel"] .theme-fx, [data-theme="pixel"] .pixel-rain, [data-theme="pixel"] .pixel-drop,
+      [data-theme="pixel"] .pixel-walker, [data-theme="pixel"] .pm-sprite,
+      [data-theme="pixel"] .card::before, [data-theme="pixel"] .watch-card::before,
+      [data-theme="sakura"] .theme-fx, [data-theme="sakura"] .sakura-petals, [data-theme="sakura"] .petal,
+      [data-theme="sakura"] .sakura-ninja, [data-theme="sakura"] .ninja-sprite, [data-theme="sakura"] .dl-text::after, [data-theme="sakura"] .greeting::after, [data-theme="sakura"] .sakura-lantern-glow,
+      [data-theme="sakura"] .card::before, [data-theme="sakura"] .watch-card::before,
+      [data-theme="firefly"] .firefly-field, [data-theme="firefly"] .firefly,
+      [data-theme="firefly"] .cattail,
+      [data-theme="firefly"] .dl-text::before, [data-theme="firefly"] .dl-text::after,
+      [data-theme="firefly"] .watch-label::before, [data-theme="firefly"] .watch-label::after,
+      [data-theme="firefly"] .card-label::before, [data-theme="firefly"] .card-label::after,
+      [data-theme="firefly"] .greeting::before, [data-theme="firefly"] .greeting::after,
+      [data-theme="firefly"] .card::before, [data-theme="firefly"] .watch-card::before,
+      [data-theme="noir"] .noir-rain-streak, [data-theme="noir"] .noir-passerby,
+      [data-theme="noir"] .noir-lightning,
+      [data-theme="noir"] .noir-ash-ember, [data-theme="noir"] .noir-ash-smoke,
+      [data-theme="noir"] .card::before, [data-theme="noir"] .watch-card::before,
+      [data-theme="noir"] .card:hover, [data-theme="noir"] .watch-card:hover,
+      [data-theme="noir"] .noir-cig-tip, [data-theme="noir"] .noir-cig-tip::before, [data-theme="noir"] .noir-cig-tip::after,
+      [data-theme="pirate"] .pirate-lantern-glow,
+      [data-theme="pirate"] .carousel-track .req-card,
+      [data-theme="pirate"] .card::before, [data-theme="pirate"] .watch-card::before,
+      [data-theme="pirate"] .greeting,
+      [data-theme="pirate"] .pirate-skull.playing {
+        /* !important: Royal/Sakura/Firefly's ring animation runs continuously on the base
+           (non-hover) ::before, at the exact same selector/specificity this rule uses, but
+           defined later in the source (the card-extras section further down) — without
+           !important that later same-specificity rule would win the cascade regardless of
+           whether this media query matches, exactly like the transition rule below needs
+           it for the same reason. */
+        animation: none !important;
+      }
+      /* Pirate's per-card bob shares its animation LIST with cardFadeUp (see the card sway v2
+         comment) — blanket-zeroing animation there would also erase the entrance fade and
+         leave .card-animate/.watch-animate parked at opacity:0, so those two are deliberately
+         NOT in the list above; instead the fade is restated alone, dropping just the bob. */
+      [data-theme="pirate"] .card-animate,
+      [data-theme="pirate"] .watch-animate {
+        animation: cardFadeUp 2s cubic-bezier(0.16,1,0.3,1) forwards !important;
+      }
+      /* Frost's "frosting over", Royal's ring, Sakura's ring, and Firefly's ring are all a
+         `transition` on ::before (opacity), not an `animation` — the blanket
+         `animation: none` above doesn't touch a `transition`, so each needs its own rule
+         here to jump instantly instead of easing in/out. `!important` is needed (not just
+         used for tidiness) because each card-hover rule below sets its own `transition` at
+         equal specificity and later in the source, which would otherwise win the cascade
+         regardless of this media query's match state. Royal's .dl-text gold-shine sweep is
+         the same category (a `transition` on background-position, not an animation) so it
+         needs the same instant-jump treatment. */
+      [data-theme="frost"] .card::before, [data-theme="frost"] .watch-card::before,
+      [data-theme="royal"] .card::before, [data-theme="royal"] .watch-card::before,
+      [data-theme="royal"] .dl-text,
+      [data-theme="retrocrt"] .card::before, [data-theme="retrocrt"] .watch-card::before,
+      [data-theme="sakura"] .card::before, [data-theme="sakura"] .watch-card::before,
+      [data-theme="firefly"] .card::before, [data-theme="firefly"] .watch-card::before,
+      [data-theme="firefly"] .dl-text, [data-theme="firefly"] .watch-label, [data-theme="firefly"] .card-label, [data-theme="firefly"] .greeting,
+      [data-theme="nord"] .card::before, [data-theme="nord"] .watch-card::before,
+      [data-theme="solarized"] .card::before, [data-theme="solarized"] .watch-card::before,
+      [data-theme="abyss"] .card::before, [data-theme="abyss"] .watch-card::before,
+      [data-theme="volcanic"] .card::before, [data-theme="volcanic"] .watch-card::before,
+      [data-theme="noir"] .card::before, [data-theme="noir"] .watch-card::before,
+      [data-theme="noir"] .card::after, [data-theme="noir"] .watch-card::after,
+      [data-theme="noir"] .dl-text, [data-theme="noir"] .watch-label, [data-theme="noir"] .card-label, [data-theme="noir"] .greeting,
+      [data-theme="noir"] .noir-cig-tip {
+        transition: none !important;
+      }
+      /* Defensive: updateHeatMirageZone (theme.js) already checks prefers-reduced-motion before
+         ever adding any .heat-mirage-tN class, but this guarantees no distortion renders even in
+         a race between that check and a stylesheet/script load order edge case. */
+      [data-theme="volcanic"] .heat-mirage-t1,
+      [data-theme="volcanic"] .heat-mirage-t2,
+      [data-theme="volcanic"] .heat-mirage-t3,
+      [data-theme="volcanic"] .heat-mirage-t4,
+      [data-theme="volcanic"] .heat-mirage-t5 {
+        filter: none !important;
+      }
+      /* Nord's rune reveal (css/style.css:3783) still needs to work under reduced motion
+         — hovering should still reveal the readable text — just instantly, no glow-bloom
+         animation. The blanket `animation: none` above freezes every element at its base
+         (hidden/runic) keyframe state; these two rules jump straight to the fully-
+         revealed end state on hover instead. */
+      [data-theme="nord"] .divider-label:hover .dl-text,
+      [data-theme="nord"] .watch-label:hover,
+      [data-theme="nord"] .card-label:hover,
+      [data-theme="nord"] .greeting:hover {
+        color: var(--text-lo) !important;
+        text-shadow: none !important;
+      }
+      [data-theme="nord"] .divider-label:hover .dl-text::before,
+      [data-theme="nord"] .watch-label:hover::before,
+      [data-theme="nord"] .card-label:hover::before,
+      [data-theme="nord"] .greeting:hover::before {
+        opacity: 0 !important;
+      }
+    }
+

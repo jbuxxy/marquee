@@ -1,0 +1,467 @@
+    /* ── BOTTOM BAR ─────────────────────────────────────────────── */
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; z-index: 10; width: 100%;
+      background: var(--bg3); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border-top: 0.5px solid var(--border);
+      padding: 0.5rem calc(1.75rem + 5px);
+      display: flex; align-items: center; gap: 20px; margin-top: auto;
+    }
+    .bottom-link {
+      display: flex; align-items: center; gap: 8px;
+      text-decoration: none; opacity: 0.35; transition: opacity 0.2s;
+    }
+    .bottom-link:hover { opacity: 0.9; }
+    /* bottom-bar link image */ .bar-link-img { height: 26px; width: auto; }
+    .bottom-link-text { font-size: 0.625rem; color: var(--text-lo); letter-spacing: 0.08em; text-transform: uppercase; }
+    .bar-divider { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
+    .bar-spacer  { flex: 1; }
+
+    /* Theme toggle button — #theme-icon's own inline `color` (set per-theme in
+       js/theme.js's updateThemeIcon()) is what actually shows the active theme's palette
+       color; this is just the button chrome around it. Opacity raised from the other
+       footer icons' 0.45 baseline since a muted icon would wash out that per-theme color
+       into illegibility. */
+    .theme-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-dim); font-size: 16px;
+      opacity: 0.75; transition: opacity 0.2s;
+      padding: 4px; display: flex; align-items: center;
+    }
+    .theme-btn:hover { opacity: 1; }
+    /* Random mode: #theme-icon's inline color is cleared (js/theme.js) and this gradient
+       takes over instead, since no single palette color represents "could be any theme" —
+       background-clip:text paints the gradient through the icon FONT glyph the same way it
+       would through literal text. */
+    .theme-btn.theme-icon-random #theme-icon {
+      background: linear-gradient(90deg, #ff3b3b, #ffbe3b, #3bff6e, #3bc9ff, #a53bff, #ff3bd6, #ff3b3b);
+      background-size: 200% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: themeIconRainbow 5s linear infinite;
+    }
+    /* Noir is the sole always-grayscale exception (same rule as --gold/--purple/etc. and the
+       --status/--brand var families above) — when Random happens to roll Noir, the rotating
+       rainbow still needs to represent "could be any theme," so it keeps rotating rather than
+       just going flat gray, but its stops are swapped for Noir's own established gray tones
+       (reusing --orange/--gold/--green/--status-queued/--purple/--indigo's Noir values)
+       instead of hues. [data-theme="noir"] only matches while Random has actually landed on
+       Noir this roll — data-theme flips with every re-roll, .theme-icon-random doesn't. */
+    [data-theme="noir"] .theme-btn.theme-icon-random #theme-icon {
+      /* The `background` shorthand resets EVERY background-* longhand it doesn't mention
+         back to its initial value — including background-clip — so without restating
+         background-clip/color here too, this override would silently undo the base rule's
+         "clip: text" and paint a plain gray square behind the glyph instead of through it. */
+      background: linear-gradient(90deg, #625e54, #c8c4ba, #e8e4da, #c8c6c0, #8a8578, #a8a498, #625e54);
+      background-size: 200% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    @keyframes themeIconRainbow { to { background-position: -200% 0; } }
+    .anon-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-dim); font-size: 16px;
+      opacity: 0.45; transition: opacity 0.2s, color 0.3s;
+      padding: 4px; display: flex; align-items: center;
+    }
+    .anon-btn:hover { opacity: 0.9; color: var(--accent); }
+    .anon-btn.active { opacity: 0.9; color: var(--purple); }
+    .cmd-bar-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-dim); font-size: 16px;
+      opacity: 0.45; transition: opacity 0.2s, color 0.3s;
+      padding: 4px; display: flex; align-items: center;
+    }
+    .cmd-bar-btn:hover { opacity: 0.9; color: var(--accent); }
+
+    @media (max-width: 600px) {
+      .bottom-bar {
+        padding-left: calc(1rem + 5px);
+        padding-right: calc(1rem + 5px);
+        gap: 14px;
+      }
+      .bottom-link-text { display: none; }
+      .bar-divider { display: none; }
+      #last-refresh { display: none; }
+      /* bottom-bar link image */ .bar-link-img { height: 20px; }
+    }
+
+    @media (max-width: 600px) and (hover: none) {
+      .carousel-arrow-btn { display: none; }
+    }
+
+    /* In light theme boost visibility of bottom bar elements */
+    .theme-light-family .bottom-link { opacity: 0.75; }
+    .theme-light-family .bottom-link:hover { opacity: 1; }
+    .theme-light-family .bottom-bar .bottom-link,
+    .theme-light-family .bottom-bar .theme-btn,
+    .theme-light-family .bottom-bar .seasonal-btn,
+    .theme-light-family .bottom-bar .anon-btn,
+    .theme-light-family .bottom-bar .cmd-bar-btn,
+    .theme-light-family .bottom-bar .np-revive,
+    .theme-light-family .bottom-bar #last-refresh { filter: drop-shadow(0 1px 4px rgba(0,0,0,0.7)) drop-shadow(0 2px 8px rgba(0,0,0,0.4)); }
+
+
+    /* ── GUEST MODE — locked/disabled controls ──────────────────── */
+    html[data-guest="true"] #anon-btn,
+    html[data-guest="true"] #heatmap-btn,
+    html[data-guest="true"] #np-map-btn,
+    html[data-guest="true"] #np-expand-btn,
+    html[data-guest="true"] #insights-header,
+    html[data-guest="true"] #bar-guac,
+    html[data-guest="true"] #bar-homepage {
+      opacity: 0.35 !important; cursor: not-allowed !important; pointer-events: none;
+    }
+    html[data-guest="true"] #search-input { cursor: not-allowed; }
+    html[data-guest="true"] #search-input::placeholder { font-style: italic; }
+
+    /* Locked carousel/request cards — a deliberately generic placeholder, distinct from
+       .img-failed (a real load failure) so it reads as intentional, not broken. */
+    .carousel-item.locked, .req-card.locked {
+      cursor: default;
+    }
+    .carousel-item.locked .carousel-cover-placeholder,
+    .req-card.locked .req-card-placeholder {
+      display: flex !important;
+      background: repeating-linear-gradient(135deg, var(--border) 0px, var(--border) 8px, var(--border2) 8px, var(--border2) 16px);
+    }
+    .carousel-item.locked .carousel-title,
+    .req-card.locked .req-card-title { color: var(--text-ghost, var(--text-dim)); }
+    .carousel-item.locked .carousel-new-badge { opacity: 0.5; }
+
+    /* ── AUTH BADGE (top-right, "how am I currently signed in") ────── */
+    /* --auth-color is set per-provider by js/auth.js's applyAuthUI(): Plex gold, Jellyfin
+       blue, green for the server owner. Fixed brand-ish colors on purpose,
+       not theme-derived — same reasoning as .mq-plex-btn/.mq-jellyfin-btn staying
+       constant across all 17 themes so the platform identity reads consistently. */
+    #mq-auth-badge {
+      --auth-color: var(--accent);
+      position: fixed; top: 14px; right: 14px; z-index: 500;
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 20px;
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.03em;
+      color: var(--auth-color);
+      background: var(--bg3); border: 1px solid var(--border2);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+      pointer-events: none; /* purely informational, not a control */
+    }
+    #mq-auth-badge[hidden] { display: none; }
+    #mq-auth-badge::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+      background: var(--auth-color);
+      box-shadow: 0 0 6px var(--auth-color);
+    }
+    @media (max-width: 600px) {
+      #mq-auth-badge { top: 10px; right: 10px; font-size: 0.65rem; padding: 4px 10px; }
+    }
+
+    /* ── GUEST BANNER ────────────────────────────────────────────── */
+    #mq-guest-banner {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg2); border: 1px solid var(--border2);
+      border-radius: 10px; padding: 0.6rem 0.9rem;
+      /* .search-wrap below already adds its own 0.75rem margin-top, so a smaller
+         bottom value here still lands on a gap roughly equal to the top one — the
+         page-wide *{margin:0} reset means .sub (the tagline) contributes nothing
+         above this on its own. */
+      margin: 1.25rem auto 0.5rem;
+      max-width: 640px; font-size: 0.8rem; color: var(--text-lo);
+    }
+    #mq-guest-banner[hidden] { display: none; }
+    #mq-guest-banner i { color: var(--accent); flex-shrink: 0; }
+    #mq-guest-banner button {
+      /* Plex brand gold, matching .mq-plex-btn in the login modal below — this button
+         says "Sign in with Plex" specifically, so it should read as Plex's own color
+         rather than the site's generic accent. */
+      margin-left: auto; flex-shrink: 0; white-space: nowrap;
+      background: #e5a00d; color: #1a1000; border: none; border-radius: 7px;
+      padding: 0.35rem 0.75rem; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.03em; cursor: pointer; transition: opacity 0.15s;
+    }
+    #mq-guest-banner button:hover { opacity: 0.85; }
+
+    /* ── PLEX LOGIN MODAL ──────── */
+    #mq-login-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem; animation: domainFadeIn 0.25s ease;
+    }
+    #mq-login-overlay.hidden { display: none; }
+    #mq-login-modal {
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 14px;
+      max-width: 420px; width: 100%; padding: 1.75rem 1.75rem 1.5rem;
+      position: relative; text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06);
+      animation: domainSlideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+    }
+    #mq-login-close {
+      position: absolute; top: 0.9rem; right: 1rem;
+      background: none; border: none; cursor: pointer;
+      font-size: 1.2rem; color: var(--text-dim);
+      line-height: 1; padding: 4px 6px; border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+    }
+    #mq-login-close:hover { color: var(--text-hi); background: rgba(255,255,255,0.08); }
+    #mq-login-title {
+      margin: 0 0 0.65rem; font-size: 1.05rem; font-weight: 700;
+      color: var(--text-hi); display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    #mq-login-title i { color: #e5a00d; }
+    #mq-login-body {
+      margin: 0 0 1.1rem; font-size: 0.82rem; color: var(--text-lo); line-height: 1.55;
+    }
+    #mq-login-body.mq-modal-error { color: var(--offline); }
+    .mq-plex-btn {
+      display: block; width: 100%; margin-bottom: 0.6rem;
+      background: #e5a00d; color: #1a1000; border: none; border-radius: 8px;
+      padding: 0.65rem 1rem; font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s;
+    }
+    .mq-plex-btn:hover { opacity: 0.88; }
+    .mq-plex-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #mq-login-dismiss-btn {
+      display: block; width: 100%; background: none; border: none;
+      color: var(--text-dim); font-size: 0.78rem; cursor: pointer;
+      padding: 0.4rem; transition: color 0.15s;
+    }
+    #mq-login-dismiss-btn:hover { color: var(--text-lo); }
+
+    /* Secondary "switch provider" links shared by both views of the login modal */
+    .mq-login-alt-link {
+      display: block; width: 100%; background: none; border: none;
+      color: var(--text-dim); font-size: 0.78rem; cursor: pointer;
+      padding: 0.4rem; margin-bottom: 0.2rem; transition: color 0.15s;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
+    .mq-login-alt-link:hover { color: var(--text-lo); }
+
+    /* Jellyfin login form — same modal, alternate view. Jellyfin's own brand blue
+       distinguishes its button from Plex's gold .mq-plex-btn at a glance. */
+    #mq-jellyfin-title { margin: 0 0 0.65rem; font-size: 1.05rem; font-weight: 700; color: var(--text-hi); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    #mq-jellyfin-title i { color: #00a4dc; }
+    #mq-jellyfin-body { margin: 0 0 1.1rem; font-size: 0.82rem; color: var(--text-lo); line-height: 1.55; }
+    .mq-jellyfin-input {
+      display: block; width: 100%; box-sizing: border-box; margin-bottom: 0.6rem;
+      background: var(--bg2); border: 1px solid var(--border2); border-radius: 8px;
+      color: var(--text-hi); font-size: 0.85rem; padding: 0.55rem 0.75rem;
+      font-family: var(--sans, inherit);
+    }
+    .mq-jellyfin-input:focus { outline: none; border-color: #00a4dc; }
+    #mq-jellyfin-error { min-height: 1.1em; margin: 0 0 0.6rem; font-size: 0.75rem; color: var(--offline); }
+    .mq-jellyfin-btn {
+      display: block; width: 100%; margin-bottom: 0.6rem;
+      background: #00a4dc; color: #ffffff; border: none; border-radius: 8px;
+      padding: 0.65rem 1rem; font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s;
+    }
+    .mq-jellyfin-btn:hover { opacity: 0.88; }
+    .mq-jellyfin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── OWNER AUTHENTICATOR-CODE MODAL ───────────────────────────────────── */
+    #mq-owner-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem; animation: domainFadeIn 0.25s ease;
+    }
+    #mq-owner-overlay.hidden { display: none; }
+    #mq-owner-modal {
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 14px;
+      max-width: 280px; width: 100%; padding: 1.5rem;
+      position: relative; text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06);
+      animation: domainSlideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+    }
+    #mq-owner-close {
+      position: absolute; top: 0.7rem; right: 0.8rem;
+      background: none; border: none; cursor: pointer;
+      font-size: 1.1rem; color: var(--text-dim); line-height: 1;
+      padding: 4px 6px; border-radius: 6px; transition: color 0.15s, background 0.15s;
+    }
+    #mq-owner-close:hover { color: var(--text-hi); background: rgba(255,255,255,0.08); }
+    #mq-owner-title { margin: 0 0 0.9rem; font-size: 0.9rem; font-weight: 700; color: var(--text-hi); }
+    #mq-owner-input {
+      width: 100%; text-align: center; letter-spacing: 0.5em; text-indent: 0.5em;
+      font-family: var(--mono); font-size: 1.3rem; color: var(--text-hi);
+      background: var(--bg2); border: 1px solid var(--border2); border-radius: 8px;
+      padding: 0.5rem 0.25rem; box-sizing: border-box;
+    }
+    #mq-owner-input:focus { outline: none; border-color: var(--accent); }
+    #mq-owner-error { min-height: 1.1em; margin: 0.6rem 0 0; font-size: 0.75rem; color: var(--offline); }
+
+    /* ── LOGOUT CONFIRMATION  ─────── */
+    #mq-logout-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem; animation: domainFadeIn 0.25s ease;
+    }
+    #mq-logout-overlay.hidden { display: none; }
+    #mq-logout-modal {
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 14px;
+      max-width: 320px; width: 100%; padding: 1.5rem;
+      text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06);
+      animation: domainSlideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+    }
+    #mq-logout-title { margin: 0 0 0.65rem; font-size: 1.0rem; font-weight: 700; color: var(--text-hi); }
+    #mq-logout-body  { margin: 0 0 1.1rem; font-size: 0.82rem; color: var(--text-lo); line-height: 1.55; }
+    .mq-logout-btn {
+      display: block; width: 100%; margin-bottom: 0.6rem;
+      background: var(--offline); color: #fff; border: none; border-radius: 8px;
+      padding: 0.65rem 1rem; font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s;
+    }
+    .mq-logout-btn:hover { opacity: 0.88; }
+    #mq-logout-cancel-btn {
+      display: block; width: 100%; background: none; border: none;
+      color: var(--text-dim); font-size: 0.78rem; cursor: pointer;
+      padding: 0.4rem; transition: color 0.15s;
+    }
+    #mq-logout-cancel-btn:hover { color: var(--text-lo); }
+
+    /* ── REQUEST CONFIRMATION (same overlay/card pattern as above) ──────────────────
+       Plain modal for non-auto-approve sessions (js/feature/recommendations.js) —
+       replaced an earlier two-tap inline confirm that didn't work well on mobile. */
+    #rec-confirm-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem; animation: domainFadeIn 0.25s ease;
+    }
+    #rec-confirm-overlay.hidden { display: none; }
+    #rec-confirm-modal {
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 14px;
+      max-width: 320px; width: 100%; padding: 1.5rem;
+      text-align: center;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06);
+      animation: domainSlideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+    }
+    #rec-confirm-title { margin: 0 0 0.65rem; font-size: 1.0rem; font-weight: 700; color: var(--text-hi); }
+    #rec-confirm-body  { margin: 0 0 0.6rem; font-size: 0.82rem; color: var(--text-lo); line-height: 1.55; }
+    #rec-confirm-error { min-height: 1.1em; margin: 0 0 0.6rem; font-size: 0.78rem; color: var(--offline); }
+    #rec-confirm-error:empty { display: none; }
+    #rec-confirm-btn {
+      display: block; width: 100%; margin-bottom: 0.6rem;
+      background: var(--accent); color: #000; border: none; border-radius: 8px;
+      padding: 0.65rem 1rem; font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s;
+    }
+    #rec-confirm-btn:hover { opacity: 0.88; }
+    #rec-confirm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #rec-confirm-cancel-btn {
+      display: block; width: 100%; background: none; border: none;
+      color: var(--text-dim); font-size: 0.78rem; cursor: pointer;
+      padding: 0.4rem; transition: color 0.15s;
+    }
+    #rec-confirm-cancel-btn:hover { color: var(--text-lo); }
+
+    /* ── SEERR AUTO-APPROVE REQUEST PICKER (same overlay/card pattern as above) ────── */
+    #seerr-picker-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 1rem; animation: domainFadeIn 0.25s ease;
+    }
+    #seerr-picker-overlay.hidden { display: none; }
+    #seerr-picker-modal {
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 14px;
+      max-width: 340px; width: 100%; padding: 1.5rem;
+      position: relative; text-align: left;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06);
+      animation: domainSlideUp 0.28s cubic-bezier(0.16,1,0.3,1);
+    }
+    #seerr-picker-close {
+      position: absolute; top: 0.7rem; right: 0.8rem;
+      background: none; border: none; cursor: pointer;
+      font-size: 1.1rem; color: var(--text-dim); line-height: 1;
+      padding: 4px 6px; border-radius: 6px; transition: color 0.15s, background 0.15s;
+    }
+    #seerr-picker-close:hover { color: var(--text-hi); background: rgba(255,255,255,0.08); }
+    #seerr-picker-title { margin: 0 0 1rem; font-size: 1.0rem; font-weight: 700; color: var(--text-hi); }
+    #seerr-picker-loading { font-size: 0.82rem; color: var(--text-lo); }
+    #seerr-picker-loading[hidden] { display: none; }
+    .seerr-picker-label {
+      display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--text-lo); margin-bottom: 0.8rem;
+    }
+    .seerr-picker-label select {
+      display: block; width: 100%; margin-top: 0.3rem; box-sizing: border-box;
+      font-family: inherit; font-size: 0.85rem; text-transform: none; letter-spacing: normal;
+      color: var(--text-hi); background: var(--bg2); border: 1px solid var(--border2);
+      border-radius: 8px; padding: 0.45rem 0.6rem; cursor: pointer;
+    }
+    .seerr-picker-label select:focus { outline: none; border-color: var(--accent); }
+    /* .seerr-picker-label's own `display: block` above has the same specificity as the
+       UA stylesheet's [hidden]{display:none} and loads later, so it wins by cascade
+       order and silently defeats `hidden` on #seerr-picker-lang-wrap without this. */
+    .seerr-picker-label[hidden] { display: none; }
+    /* "Also request 4K" — same hidden-until-eligible row as the language profile
+       select above (js/feature/seerr-request-picker.js only reveals it when this
+       session actually has 4K auto-approve permission for the media type). */
+    .seerr-picker-checkbox-label {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.78rem; color: var(--text-lo); margin-bottom: 1rem; cursor: pointer;
+    }
+    .seerr-picker-checkbox-label[hidden] { display: none; }
+    .seerr-picker-checkbox-label input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; accent-color: var(--accent); }
+    #seerr-picker-error {
+      min-height: 1.1em; margin: 0 0 0.8rem; font-size: 0.78rem; color: var(--offline);
+    }
+    #seerr-picker-error:empty { display: none; }
+    #seerr-picker-submit-btn {
+      display: block; width: 100%; margin-bottom: 0.6rem;
+      background: var(--accent); color: #000; border: none; border-radius: 8px;
+      padding: 0.65rem 1rem; font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.02em; cursor: pointer; transition: opacity 0.15s;
+    }
+    #seerr-picker-submit-btn:hover { opacity: 0.88; }
+    #seerr-picker-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    #seerr-picker-cancel-btn {
+      display: block; width: 100%; background: none; border: none;
+      color: var(--text-dim); font-size: 0.78rem; cursor: pointer;
+      padding: 0.4rem; transition: color 0.15s;
+    }
+    #seerr-picker-cancel-btn:hover { color: var(--text-lo); }
+
+    /* ── Signed-in indicator (bottom bar) — purely informational now (icon + username);
+       sign-in/sign-out lives in #mq-corner-action below. */
+    #mq-signed-in[hidden], #mq-signed-in-divider[hidden] { display: none; }
+    #mq-signed-in { display: flex; align-items: center; gap: 6px; opacity: 0.55; }
+    #mq-signed-in i.ti-user-check { color: var(--online); }
+    /* Text-only info line — not useful on a narrow bar, and the sign-out action itself
+       (#mq-corner-action) stays visible regardless, so guests/owners on mobile still have
+       a way to sign out even with this hidden. */
+    @media (max-width: 600px) {
+      #mq-signed-in, #mq-signed-in-divider { display: none; }
+    }
+
+    /* Shared bottom-bar slot: sign-in for guests, sign-out once signed in (see
+       applyAuthUI() in js/feature/auth.js), at the same low-key opacity as the other
+       bar icons. */
+    #mq-corner-action {
+      background: none; border: none; font-size: 15px; color: var(--text-lo);
+      opacity: 0.45; cursor: pointer; user-select: none; padding: 4px;
+      display: flex; align-items: center;
+      transition: opacity 0.2s, color 0.3s;
+      /* Taps register immediately instead of waiting out double-tap-to-zoom. */
+      touch-action: manipulation;
+    }
+    #mq-corner-action:hover { opacity: 0.9; color: var(--accent); }
+    #mq-corner-action.is-logout {
+      cursor: pointer; opacity: 0.7; color: var(--offline);
+    }
+    #mq-corner-action.is-logout:hover { opacity: 1; }
+
+    /* ── KEYBOARD SHORTCUT TOAST ────────────────────────────────── */
+    #kbd-toast {
+      position: fixed; bottom: 60px; right: 1.5rem;
+      background: rgba(10,10,18,0.95);
+      border: 0.5px solid var(--border2);
+      border-radius: 8px; padding: 8px 14px;
+      font-size: 0.6875rem; color: var(--text-lo);
+      z-index: 200; opacity: 0; pointer-events: none;
+      transition: opacity 0.3s;
+      font-family: var(--mono);
+    }
+    #kbd-toast.show { opacity: 1; }
+

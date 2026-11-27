@@ -1,0 +1,437 @@
+    /* ═══════════════════════════════════════════════════════════════
+       CSS CUSTOM PROPERTIES — theme tokens
+       Dark theme is default; 6 more swap via [data-theme="..."]: light,
+       cyberpunk, synthwave, nord, dracula, solarized. Each theme sets the
+       11 neutral tokens (bg/border/text-*) plus its own signature accent
+       (--theme-accent-rgb, used by the scrollbar/glow/particles — see
+       js/app.js's THEME_PARTICLES for the matching particle palette).
+       Platform-brand colors (--accent/--gold/--purple/--green/--orange
+       used for request-card categories) are NOT themed here on purpose —
+       they're recognition marks, not decor, and stay identical across all
+       7 themes. The watch-cards' own Plex/Jellyfin/ABS/music/audiobook
+       colors are a separate set (--plex-rgb/--jellyfin-rgb/--abs-rgb/
+       --music-rgb/--audiobook-rgb below) that DO vary per theme — kept in
+       sync with js/nowplaying.js's PLATFORM_PALETTES table by
+       applyPlatformPaletteForTheme(). Anything that shows one of these
+       colors (marquee icons, map popups, progress rings/dots) should
+       reference these vars (see streamAccentCSSColor()/streamAccentCSSVar()
+       in nowplaying.js) rather than baking in a resolved rgb() literal, so
+       already-rendered elements repaint instantly on theme switch instead
+       of waiting for their next natural re-render.
+    ═══════════════════════════════════════════════════════════════ */
+    /* Registers --bg/--text-md as actual <color>-typed custom properties instead of
+       opaque strings — without this, `body`'s `background: var(--bg)` / `color:
+       var(--text-md)` (transition: background 0.4s, color 0.4s, below) rely on each
+       browser correctly detecting "the resolved color changed" when the SOURCE of the
+       variable swaps to a different [data-theme] rule, not just when the same rule's
+       value changes inline. Chrome handles that correctly either way; Safari has a real,
+       reported history of not reliably picking up the new value in this exact scenario,
+       which reads as the background silently staying stuck on the previous theme's color
+       forever (not just a skipped transition) until something else forces a repaint.
+       `@property` makes the variable itself a proper animatable value in the CSS engine,
+       which every current browser (including Safari 16.4+) transitions correctly. */
+    @property --bg { syntax: '<color>'; inherits: true; initial-value: #08080d; }
+    @property --text-md { syntax: '<color>'; inherits: true; initial-value: #d8d8e8; }
+    :root {
+      --bg:          #08080d;
+      --bg2:         rgba(13,13,21,0.72);
+      --bg3:         rgba(10,10,16,0.92);
+      --border:      #1e1e2c;
+      --border2:     #2c2c42;
+      --text-hi:     #e0e0f0;
+      --text-md:     #d8d8e8;
+      --text-lo:     #8c8ca3;
+      --text-dim:    #55556e;
+      --text-mute:   #32324a;
+      --text-ghost:  #252538;
+      /* Derived, not a literal: --accent follows each theme's signature color
+         (--theme-accent-rgb, defined by every [data-theme] block below), so every
+         var(--accent) consumer recolors per theme automatically. The old doctrine —
+         accent stays global Plex blue everywhere for brand consistency — was reversed
+         piece by piece (greeting, insights, tabs, pills, chevrons, logo X) and then
+         wholesale. Themes may still override --accent for special cases; none do today.
+         var() resolves at the consuming element, so the per-theme override wins. */
+      --accent:      rgb(var(--theme-accent-rgb, 41,171,226));
+      --gold:        #e5a00d;
+      --purple:      #cb86ff;
+      --green:       #83c02a;
+      --orange:      #e58325;
+      --amber:       #ffcc33;
+      --indigo:      #5c7cfa;
+      --online:      #22c55e;
+      --offline:     #ef4444;
+      --mono:        "SF Mono", "Fira Code", "Consolas", monospace;
+      --theme-accent-rgb: 41,171,226;
+      --plex-rgb:      229,160,13;
+      --jellyfin-rgb:  41,171,226;
+      --abs-rgb:       203,134,255;
+      --music-rgb:     131,192,42;
+      --audiobook-rgb: 203,134,255;
+      /* Paused-stream gray, fixed (not per-theme like the *-rgb vars above) — matches
+         nowplaying.js's PAUSED_RGB, so the marquee/expanded-row/map colors agree. */
+      --paused-rgb:    140,140,163;
+      --brand-plex:      #e5a00d;
+      --brand-abs:       #cb86ff;
+      --brand-jellyfin:  #00a4dc;
+      --status-requested: #e5a00d;
+      --status-confirmed: #6ec3ff;
+      --status-queued:    #2f5fdb;
+      --status-available: #83c02a;
+      --glow-alpha:  0.1;
+      --scan-op:     0.015;
+      --noise-op:    0.028;
+    }
+
+    [data-theme="light"] {
+      --bg:        #f0f0f8;
+      --bg2:       rgba(255,255,255,0.82);
+      --bg3:       rgba(240,240,248,0.95);
+      --border:    #d0d0e0;
+      --border2:   #b0b0c8;
+      --text-hi:   #111128;
+      --text-md:   #2a2a44;
+      --text-lo:   #555570;
+      --text-dim:  #7070a0;
+      --text-mute: #9090b8;
+      --text-ghost:#b8b8d0;
+      --theme-accent-rgb: 41,171,226;
+      --glow-alpha: 0.188;
+      --scan-op:   0.025;
+      --noise-op:  0.018;
+    }
+
+    [data-theme="cyberpunk"] {
+      --bg:        #0a0014;
+      --bg2:       rgba(20,8,32,0.75);
+      --bg3:       rgba(15,5,25,0.93);
+      --border:    #2a1040;
+      --border2:   #3d1a5c;
+      --text-hi:   #f5ecff;
+      --text-md:   #d9c8f0;
+      --text-lo:   #9d7ab8;
+      --text-dim:  #6b4a85;
+      --text-mute: #4a2f60;
+      --text-ghost:#341f45;
+      --theme-accent-rgb: 255,0,170;
+      --glow-alpha: 0.14;
+      --scan-op:   0.02;
+      --noise-op:  0.03;
+    }
+
+    [data-theme="synthwave"] {
+      --bg:        #1a1025;
+      --bg2:       rgba(36,21,51,0.75);
+      --bg3:       rgba(28,16,40,0.94);
+      --border:    #382a52;
+      --border2:   #4d3a70;
+      --text-hi:   #f5ecff;
+      --text-md:   #ddd0f0;
+      --text-lo:   #a894c4;
+      --text-dim:  #7a6499;
+      --text-mute: #574a70;
+      --text-ghost:#3d3452;
+      --theme-accent-rgb: 255,110,199;
+      --glow-alpha: 0.16;
+      --scan-op:   0.022;
+      --noise-op:  0.025;
+    }
+
+    [data-theme="nord"] {
+      --bg:        #2e3440;
+      --bg2:       rgba(59,66,82,0.75);
+      --bg3:       rgba(46,52,64,0.93);
+      --border:    #434c5e;
+      --border2:   #4c566a;
+      --text-hi:   #eceff4;
+      --text-md:   #e5e9f0;
+      --text-lo:   #b8c0d0;
+      --text-dim:  #7a8494;
+      --text-mute: #5c6577;
+      --text-ghost:#434c5e;
+      --theme-accent-rgb: 136,192,208;
+      --glow-alpha: 0.12;
+      --scan-op:   0.012;
+      --noise-op:  0.02;
+    }
+
+    [data-theme="dracula"] {
+      /* Moved off the classic "Dracula editor" palette (grey-slate bg + mint-green
+         accent) — read as a code theme, not a vampire. Now deep castle-stone purple
+         for the base, blood crimson as the signature accent everywhere --theme-
+         accent-rgb drives (scrollbar/glow), imperial purple kept only as a fog tint. */
+      --bg:        #160e19;
+      --bg2:       rgba(46,24,48,0.75);
+      --bg3:       rgba(30,16,34,0.93);
+      --border:    #3d2438;
+      --border2:   #55304f;
+      --text-hi:   #f5e8ea;
+      --text-md:   #ddc9cf;
+      --text-lo:   #a9899b;
+      --text-dim:  #705868;
+      --text-mute: #4a3a48;
+      --text-ghost:#362b38;
+      --theme-accent-rgb: 176,26,50;
+      --glow-alpha: 0.15;
+      --scan-op:   0.018;
+      --noise-op:  0.03;
+    }
+
+    [data-theme="solarized"] {
+      --bg:        #fdf6e3;
+      --bg2:       rgba(238,232,213,0.82);
+      --bg3:       rgba(253,246,227,0.95);
+      --border:    #eee8d5;
+      --border2:   #d3c6a6;
+      --text-hi:   #073642;
+      --text-md:   #22323a;
+      --text-lo:   #586e75;
+      --text-dim:  #839496;
+      --text-mute: #93a1a1;
+      --text-ghost:#b8c4c4;
+      --theme-accent-rgb: 42,161,152;
+      --glow-alpha: 0.16;
+      --scan-op:   0.02;
+      --noise-op:  0.015;
+    }
+
+    [data-theme="matrix"] {
+      --bg:#030a05; --bg2:rgba(6,20,10,0.75); --bg3:rgba(4,14,8,0.93);
+      --border:#0e2a16; --border2:#164023;
+      --text-hi:#e4ffe9; --text-md:#b8f0c4; --text-lo:#6b9e78; --text-dim:#3f6b49; --text-mute:#294a30; --text-ghost:#1a2e1e;
+      --theme-accent-rgb: 0,255,65; --glow-alpha:0.15; --scan-op:0.02; --noise-op:0.025;
+    }
+    [data-theme="abyss"] {
+      --bg:#04141c; --bg2:rgba(8,32,42,0.75); --bg3:rgba(5,20,28,0.93);
+      --border:#0d3644; --border2:#155166;
+      --text-hi:#d8f8f6; --text-md:#b9e8e6; --text-lo:#6fa8ac; --text-dim:#3f747c; --text-mute:#2a4e56; --text-ghost:#1a3339;
+      --theme-accent-rgb: 45,235,196; --glow-alpha:0.15; --scan-op:0.016; --noise-op:0.02;
+    }
+    [data-theme="galaxy"] {
+      --bg:#06040d; --bg2:rgba(18,12,32,0.75); --bg3:rgba(10,8,20,0.93);
+      --border:#241c3a; --border2:#362a52;
+      --text-hi:#f0eaff; --text-md:#d8ccf0; --text-lo:#9884b8; --text-dim:#6a5890; --text-mute:#453a60; --text-ghost:#2c2640;
+      --theme-accent-rgb: 175,90,255; --glow-alpha:0.14; --scan-op:0.014; --noise-op:0.02;
+    }
+    [data-theme="frost"] {
+      /* Darkened from the original near-white #e6f2fa/rgba(255,255,255,0.82) — pure-white
+         snow and pure-white "frosting over" both need real headroom below the background
+         to read at all; tinting the snow instead of darkening the bg (an earlier attempt)
+         just traded one low-contrast white-on-white problem for a duller one. This still
+         reads as a clearly light "overcast sky" theme, just with room for white to pop. */
+      --bg:#c2d9ea; --bg2:rgba(222,238,248,0.88); --bg3:rgba(200,224,240,0.95);
+      --border:#cfe4f0; --border2:#a9cbe0;
+      --text-hi:#0d2b3e; --text-md:#274a5e; --text-lo:#587e93; --text-dim:#83a4b8; --text-mute:#a8c4d4; --text-ghost:#c7dce8;
+      --theme-accent-rgb: 74,190,240; --glow-alpha:0.15; --scan-op:0.02; --noise-op:0.016;
+    }
+    [data-theme="volcanic"] {
+      --bg:#100604; --bg2:rgba(28,12,8,0.75); --bg3:rgba(18,8,6,0.93);
+      --border:#3a160c; --border2:#5c2412;
+      --text-hi:#ffe9dd; --text-md:#f0c9b8; --text-lo:#b8836a; --text-dim:#8a5640; --text-mute:#5c3628; --text-ghost:#3a241c;
+      --theme-accent-rgb: 255,86,34; --glow-alpha:0.17; --scan-op:0.018; --noise-op:0.026;
+    }
+    [data-theme="royal"] {
+      --bg:#150a28; --bg2:rgba(40,20,60,0.75); --bg3:rgba(24,12,40,0.93);
+      --border:#3a1f5c; --border2:#4f2c78;
+      --text-hi:#f8ecc8; --text-md:#e8d4a0; --text-lo:#b89860; --text-dim:#8a6c46; --text-mute:#5c4a34; --text-ghost:#3a3226;
+      --theme-accent-rgb: 224,180,70; --glow-alpha:0.15; --scan-op:0.015; --noise-op:0.018;
+    }
+    [data-theme="retrocrt"] {
+      --bg:#f8ecf2; --bg2:rgba(255,255,255,0.82); --bg3:rgba(250,238,245,0.95);
+      --border:#e8c9dc; --border2:#d9a8c8;
+      --text-hi:#2a1030; --text-md:#4a2050; --text-lo:#7a5480; --text-dim:#a488a8; --text-mute:#c4a8c0; --text-ghost:#ddc4d8;
+      --theme-accent-rgb: 0,194,168; --glow-alpha:0.14; --scan-op:0.022; --noise-op:0.02;
+    }
+    /* Pixel — NES/arcade-cabinet palette: deep charcoal-navy, arcade-red accent. The only
+       theme whose ambient effect moves in stepped (non-eased) frames and whose posters are
+       deliberately shown at reduced resolution — see .pixel-rain/.pixel-drop below and the
+       image-rendering:pixelated rule near .carousel-cover. */
+    [data-theme="pixel"] {
+      --bg:#0b0e1a; --bg2:rgba(20,24,42,0.75); --bg3:rgba(12,15,26,0.93);
+      --border:#232a44; --border2:#34406a;
+      --text-hi:#f2f0e6; --text-md:#c9c6ba; --text-lo:#8b8a9a; --text-dim:#5c5c72; --text-mute:#3d3d52; --text-ghost:#262638;
+      --theme-accent-rgb: 255,51,85; --glow-alpha:0.16; --scan-op:0.02; --noise-op:0.03;
+    }
+    /* Sakura — a dusk/night cherry-blossom scene, not a pastel-daylight one, so it sits at
+       the same atmospheric-quality tier as Dracula/Matrix/Abyss rather than the lighter
+       pastel themes. */
+    [data-theme="sakura"] {
+      --bg:#1a1220; --bg2:rgba(42,26,46,0.75); --bg3:rgba(28,18,32,0.93);
+      --border:#3a2440; --border2:#523258;
+      --text-hi:#ffe8f0; --text-md:#f0c8dc; --text-lo:#b890a8; --text-dim:#8a6478; --text-mute:#5c4250; --text-ghost:#3a2c38;
+      --theme-accent-rgb: 255,158,190; --glow-alpha:0.15; --scan-op:0.016; --noise-op:0.022;
+      /* Shared petal silhouette (a teardrop body narrowing to a stem-point at top, widening
+         through the middle, tapering to a small notch at the bottom) — a single source of
+         truth so .petal (falling background particles) and .dl-text::after (the header-
+         hover petal-drift accent) always draw the exact same shape. */
+      --petal-clip: polygon(50% 0%, 78% 10%, 100% 40%, 88% 74%, 62% 100%, 50% 86%, 38% 100%, 12% 74%, 0% 40%, 22% 10%);
+    }
+    /* Firefly Night — a dark warm meadow at night, glowing fireflies as the focal point. */
+    [data-theme="firefly"] {
+      --bg:#0a1408; --bg2:rgba(18,32,14,0.75); --bg3:rgba(12,22,9,0.93);
+      --border:#1e3016; --border2:#2c4620;
+      --text-hi:#eaffd8; --text-md:#cfe8b0; --text-lo:#8fae74; --text-dim:#617a4c; --text-mute:#3e5030; --text-ghost:#28351f;
+      --theme-accent-rgb: 210,255,120; --glow-alpha:0.15; --scan-op:0.018; --noise-op:0.024;
+    }
+    /* Film Noir — 1940s black-and-white detective drama: near-black, warm paper-white
+       highlights, muted grays, with exactly one saturated color let through (a deep
+       "danger red") — the classic noir color-grading trick of monochrome with a single
+       colored object. Heavier film-grain (--noise-op) than every other theme on purpose,
+       since visible grain is iconic for this genre rather than an incidental texture. */
+    [data-theme="noir"] {
+      --bg:#0a0a0a; --bg2:rgba(26,26,26,0.75); --bg3:rgba(16,16,16,0.93);
+      --border:#2a2a2a; --border2:#3d3d3d;
+      --text-hi:#f2f0ea; --text-md:#c8c4ba; --text-lo:#8a8578; --text-dim:#625e54; --text-mute:#423f38; --text-ghost:#2b2925;
+      /* Deliberately NOT red — the whole theme is meant to stay black/white/gray, with color
+         reserved for exactly two things: the stoplight ([data-theme="noir"] .theme-fx) and
+         the cigarette-ember hover (.noir-cig-tip), both hardcoded rgb literals rather than
+         this variable. Everything else that reads this var (scrollbar, .glow, the card hover
+         ring, the header/label hover flash) should stay monochrome, so this is a warm
+         off-white pulled from the theme's own --text-md instead of an accent hue. --accent
+         needs no override here anymore: :root derives it from this variable. */
+      --theme-accent-rgb: 200,196,186; --glow-alpha:0.15; --scan-op:0.03; --noise-op:0.05;
+    }
+    /* Pirate Ship — a real storm-at-sea deck video (assets/img/themes/pirate/pirate-ship-loop.mp4, see
+       .pirate-ship-bg/.pirate-ship-video below). Palette v2 (per feedback that v1 didn't
+       match): the first video palette was sampled as overall frame averages, which skewed
+       TEAL/green — but the footage itself is actually a BLUE-slate storm (clouds/sea run
+       #2b3d4d→#6b8aa0, no green in them) with rich orange-amber lanterns (#e8a834→#f5c96b),
+       not teal with tan-gold. So the neutrals below are cool blue-slates matched to the sky/
+       sea band and the accent is the lanterns' actual amber, so page chrome and footage read
+       as one scene. */
+    [data-theme="pirate"] {
+      --bg:#0e141d; --bg2:rgba(19,27,39,0.75); --bg3:rgba(12,18,27,0.93);
+      --border:#2c3a4c; --border2:#41546c;
+      --text-hi:#edf1f6; --text-md:#c5cfda; --text-lo:#8b9aac; --text-dim:#61707f; --text-mute:#414c59; --text-ghost:#272e37;
+      --theme-accent-rgb: 232,176,84; --glow-alpha:0.16; --scan-op:0.02; --noise-op:0.035;
+      /* Default period for the per-card bob (pirateCardBob) — individual cards override
+         duration/phase per nth-child so they sway independently. */
+      --ship-sway-duration: 8s;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100vh; }
+
+    /* ── SCROLLBAR ─────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(var(--theme-accent-rgb), 0.22);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(var(--theme-accent-rgb), 0.5); }
+    ::-webkit-scrollbar-corner { background: transparent; }
+    * { scrollbar-width: thin; scrollbar-color: rgba(var(--theme-accent-rgb), 0.22) transparent; }
+    .theme-light-family ::-webkit-scrollbar-thumb { background: rgba(var(--theme-accent-rgb), 0.35); }
+    .theme-light-family ::-webkit-scrollbar-thumb:hover { background: rgba(var(--theme-accent-rgb), 0.65); }
+    .theme-light-family * { scrollbar-color: rgba(var(--theme-accent-rgb), 0.35) transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow-x: hidden;
+      overscroll-behavior-y: none;
+      transition: background 0.4s, color 0.4s;
+    }
+
+    /* ── PAGE LOAD PROGRESS BAR ─────────────────────────────────── */
+    #progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--purple));
+      z-index: 999;
+      width: 100%;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.3s ease, opacity 0.5s ease;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* ── BACKGROUND LAYERS ─────────────────────────────────────── */
+    .hex-bg {
+      position: fixed; inset: 0;
+      opacity: 0.032;
+      background-image: url("data:image/svg+xml,%3Csvg width='60' height='52' viewBox='0 0 60 52' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0 L60 17.3 L60 34.7 L30 52 L0 34.7 L0 17.3Z' fill='none' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E");
+      background-size: 60px 52px;
+      pointer-events: none; z-index: 0;
+    }
+    .theme-light-family .hex-bg { opacity: 0.06; background-image: url("data:image/svg+xml,%3Csvg width='60' height='52' viewBox='0 0 60 52' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0 L60 17.3 L60 34.7 L30 52 L0 34.7 L0 17.3Z' fill='none' stroke='%23000000' stroke-width='1.5'/%3E%3C/svg%3E"); }
+    /* The 5 "flashy" themes drop the shared hex-grid + particle canvas entirely in
+       favor of their own bold signature .theme-fx effect below — dark/light keep
+       both exactly as before. */
+    [data-theme="cyberpunk"] .hex-bg, [data-theme="synthwave"] .hex-bg,
+    [data-theme="nord"] .hex-bg, [data-theme="dracula"] .hex-bg,
+    [data-theme="solarized"] .hex-bg, [data-theme="matrix"] .hex-bg,
+    [data-theme="abyss"] .hex-bg, [data-theme="galaxy"] .hex-bg,
+    [data-theme="frost"] .hex-bg, [data-theme="volcanic"] .hex-bg,
+    [data-theme="royal"] .hex-bg, [data-theme="retrocrt"] .hex-bg,
+    [data-theme="pixel"] .hex-bg, [data-theme="sakura"] .hex-bg, [data-theme="firefly"] .hex-bg,
+    [data-theme="noir"] .hex-bg,
+    [data-theme="cyberpunk"] #particles, [data-theme="synthwave"] #particles,
+    [data-theme="nord"] #particles, [data-theme="dracula"] #particles,
+    [data-theme="solarized"] #particles, [data-theme="matrix"] #particles,
+    [data-theme="abyss"] #particles, [data-theme="galaxy"] #particles,
+    [data-theme="frost"] #particles, [data-theme="volcanic"] #particles,
+    [data-theme="royal"] #particles, [data-theme="retrocrt"] #particles,
+    [data-theme="pixel"] #particles, [data-theme="sakura"] #particles, [data-theme="firefly"] #particles,
+    [data-theme="noir"] #particles {
+      display: none;
+    }
+
+    .glow {
+      position: fixed; top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 700px; height: 400px;
+      background: radial-gradient(ellipse at center, rgba(var(--theme-accent-rgb), var(--glow-alpha)) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* Scanline overlay — subtle CRT feel */
+    .scanlines {
+      position: fixed; inset: 0;
+      opacity: var(--scan-op);
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,1) 2px, rgba(0,0,0,1) 4px);
+      pointer-events: none; z-index: 0;
+    }
+
+    .noise {
+      position: fixed; inset: 0;
+      opacity: var(--noise-op);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-repeat: repeat; background-size: 256px 256px;
+      pointer-events: none; z-index: 0;
+    }
+
+    #particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+    /* Per-theme signature background effect — off by default, each theme opts in below.
+       Dark/light stay untouched (no rule = no visual change, same as before this existed).
+       ::before/::after give each theme up to 2 extra independently-animated full-viewport
+       layers off the same single div, without any new markup (same trick as .np-tv::before
+       elsewhere in this codebase). */
+    .theme-fx { position: fixed; inset: 0; opacity: 0; pointer-events: none; z-index: 0; }
+    .theme-fx::before, .theme-fx::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
+
+
+    /* ── CARD GLASS ────────────────────────────────────────────────────
+       Frosted-glass cards (backdrop-filter) are re-blurred every frame that anything
+       behind them animates. Only dark/light have a static backdrop (their particle
+       field is sparse dots), so only they keep the blur; every theme with an animated
+       ambient layer gets a more opaque card surface in its own colors instead
+       (--bg2 mixed 60% toward the opaque --bg ≈ 0.9 alpha). */
+    :root {
+      --card-glass: none;
+      --card-surface: color-mix(in srgb, var(--bg2), var(--bg) 60%);
+    }
+    :root:not([data-theme]), :root[data-theme="dark"], :root[data-theme="light"] {
+      --card-glass: blur(12px) saturate(1.4);
+      --card-surface: var(--bg2);
+    }
+
+/* The hidden attribute always wins over component display rules. */
+[hidden] { display: none !important; }

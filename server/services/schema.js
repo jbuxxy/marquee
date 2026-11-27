@@ -73,15 +73,13 @@ const FIELDS = [
 
   { path: 'services.trakt.clientId', env: 'TRAKT_CLIENT_ID', secret: true },
 
-  { path: 'services.rmab.url', env: 'RMAB_URL', secret: false },
-  { path: 'services.rmab.apiToken', env: 'RMAB_API_TOKEN', secret: true },
+  // Llibro: audiobook requests and recommendations (its API key is in Llibro's
+  // Settings → General).
+  { path: 'services.llibro.url', env: 'LLIBRO_URL', secret: false },
+  { path: 'services.llibro.apiKey', env: 'LLIBRO_API_KEY', secret: true },
+  { path: 'services.llibro.publicUrl', env: 'LLIBRO_PUBLIC_URL', secret: false },
 
-  // No SERVICE_DEFS entry on purpose — Redis has no browser-facing routes or
-  // service card, it's a write-through backup for visitor sessions
-  // (server/auth/visitorSession.js), entirely optional. Configured-ness is
-  // checked directly against these two fields, not via isServiceConfigured.
-  { path: 'services.redis.url', env: 'REDIS_URL', secret: false },
-  { path: 'services.redis.password', env: 'REDIS_PASSWORD', secret: true },
+  { path: 'services.lastfm.apiKey', env: 'LASTFM_API_KEY', secret: true },
 
   // Plex OAuth's PIN flow (visitor login) needs a stable client identifier
   // across a whole login attempt. No default/env requirement — auto-generated
@@ -111,7 +109,8 @@ const SERVICE_DEFS = [
   { key: 'jellystat', label: 'Jellystat', fields: ['url', 'apiKey'] },
   { key: 'tmdb', label: 'TMDB', fields: ['readToken'] },
   { key: 'trakt', label: 'Trakt', fields: ['clientId'] },
-  { key: 'rmab', label: 'ReadMeABook', fields: ['url', 'apiToken'] },
+  { key: 'llibro', label: 'Llibro', fields: ['url', 'apiKey'] },
+  { key: 'lastfm', label: 'Last.fm', fields: ['apiKey'] },
 ];
 
 const REQUIRED_GROUPS = {

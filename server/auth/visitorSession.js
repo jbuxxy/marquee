@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { CONFIG_DIR, configStore } = require('../config');
+const { CONFIG_DIR } = require('../config');
 const { cookieFromRequest } = require('../lib/cookies');
 const { buildSetCookie } = require('./session');
 const logger = require('../lib/logger');
@@ -16,7 +16,7 @@ const logger = require('../lib/logger');
 const SECRET_PATH = path.join(CONFIG_DIR, 'visitor-session-secret');
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days, sliding — visitor login is opt-in/low-friction, a longer window than admin's 24h is appropriate
 const SESSION_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000; // absolute cap, however active the session
-const TOUCH_INTERVAL_MS = 60 * 60 * 1000; // slide the expiry (and write Redis) at most hourly
+const TOUCH_INTERVAL_MS = 60 * 60 * 1000; // slide the expiry (and write the database) at most hourly
 const REVERIFY_INTERVAL_MS = 24 * 60 * 60 * 1000; // re-check the upstream token daily
 const SESSION_COOKIE = 'marquee_visitor';
 const CSRF_COOKIE = 'marquee_visitor_csrf';
@@ -36,86 +36,36 @@ function loadOrCreateSecret() {
 
 const SESSION_SECRET = loadOrCreateSecret();
 
-// id -> { provider: 'plex'|'jellyfin', username, plexToken?, plexAccountId?,
-//         jellyfinToken?, jellyfinUserId?, expiresAt }. The in-memory Map
-// stays the source of truth for every synchronous read on this process;
-// Redis (below) is purely an optional write-through backup so a container
-// restart/redeploy doesn't sign every visitor out. Unset, behavior is
-// unchanged from before: in-memory only, lost on restart.
+// id -> { provider, username, plexToken?, plexAccountId?, jellyfinToken?, jellyfinUserId?,
+//         owner?, createdAt, touchedAt, verifiedAt, expiresAt }.
 const sessions = new Map();
 
-const REDIS_SESSION_PREFIX = 'marquee:visitor-session:';
-let redis = null;
-let redisMissingWarned = false;
+// Sessions are written through to the database (server/lib/store.js: SQLite by default,
+// Postgres with DATABASE_URL) so a restart or redeploy doesn't sign everyone out. The
+// in-memory Map stays the source of truth for every synchronous read; writes to the
+// database are fire-and-forget and never block a request.
+const store = require('../lib/store');
 
-function getRedisClient() {
-  if (redis) return redis;
-  const cfg = configStore.resolved().services?.redis;
-  if (!cfg?.url) return null;
-  let Redis;
-  try {
-    Redis = require('ioredis');
-  } catch {
-    if (!redisMissingWarned) logger.warn('REDIS_URL is set but the ioredis package is missing; visitor sessions stay in memory only');
-    redisMissingWarned = true;
-    return null;
-  }
-  redis = new Redis(cfg.url, {
-    password: cfg.password || undefined,
-    // Never let a Redis hiccup take marquee down — sessions still work
-    // in-memory (just won't survive a restart until Redis is reachable
-    // again), and ioredis retries forever on its own.
-    retryStrategy: (times) => Math.min(times * 500, 10000),
-    lazyConnect: false,
-  });
-  redis.on('error', (err) => logger.warn('redis error:', err.message));
-  return redis;
-}
-
-// Fire-and-forget write-through — session reads/writes elsewhere stay
-// synchronous against the in-memory Map; Redis is purely a backup, never the
-// source of truth for a request already in flight.
 function persistSession(id, session) {
-  const client = getRedisClient();
-  if (!client) return;
-  const ttlMs = session.expiresAt - Date.now();
-  if (ttlMs <= 0) return;
-  client.set(REDIS_SESSION_PREFIX + id, JSON.stringify({ ...session, verifying: undefined }), 'PX', ttlMs)
-    .catch((err) => logger.warn('redis session persist failed:', err.message));
+  if (!store.storeKind()) return;
+  if (session.expiresAt <= Date.now()) return;
+  store.putSession(id, 'visitor', { ...session, verifying: undefined }, session.expiresAt)
+    .catch((err) => logger.warn('session persist failed:', err.message));
 }
 
 function deletePersistedSession(id) {
-  const client = getRedisClient();
-  if (!client) return;
-  client.del(REDIS_SESSION_PREFIX + id).catch((err) => logger.warn('redis session delete failed:', err.message));
+  if (!store.storeKind()) return;
+  store.deleteSession(id).catch((err) => logger.warn('session delete failed:', err.message));
 }
 
-// Rehydrates the in-memory Map from Redis at startup, before the server
-// accepts requests — called once from server/index.js. A no-op if Redis
-// isn't configured.
-async function loadSessionsFromRedis() {
-  const client = getRedisClient();
-  if (!client) return;
+// Restores signed-in visitors at startup (server/index.js), before requests are served.
+async function loadSessionsFromStore() {
   try {
-    const keys = await client.keys(REDIS_SESSION_PREFIX + '*');
-    if (!keys.length) return;
-    const values = await client.mget(keys);
-    let restored = 0;
-    keys.forEach((key, i) => {
-      if (!values[i]) return;
-      try {
-        const session = JSON.parse(values[i]);
-        if (session.expiresAt > Date.now()) {
-          sessions.set(key.slice(REDIS_SESSION_PREFIX.length), session);
-          restored++;
-        }
-      } catch {
-        // corrupt entry — skip it
-      }
-    });
-    logger.log(`restored ${restored} visitor session(s) from redis`);
+    const rows = await store.loadSessions('visitor');
+    for (const { id, data } of rows) sessions.set(id, data);
+    if (rows.length) logger.log(`restored ${rows.length} visitor session(s)`);
   } catch (err) {
-    logger.warn('loading visitor sessions from redis failed (starting with none):', err.message);
+    logger.warn('could not restore visitor sessions:', err.message);
   }
 }
 
@@ -159,7 +109,7 @@ function liveSession(token) {
   return { id, session };
 }
 
-// Read-only lookup: no expiry slide, no Redis write. Used by the SSE broadcaster, which
+// Read-only lookup: no expiry slide, no database write. Used by the SSE broadcaster, which
 // re-checks every subscriber on every update.
 function peekVisitorSession(token) {
   const hit = liveSession(token);
@@ -230,7 +180,7 @@ module.exports = {
   CSRF_COOKIE,
   SESSION_TTL_MS,
   createVisitorSession,
-  loadSessionsFromRedis,
+  loadSessionsFromStore,
   getVisitorSessionFromToken,
   peekVisitorSession,
   setUpstreamVerifier,

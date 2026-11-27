@@ -1,180 +1,727 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
+
 <head>
   <meta charset="UTF-8">
-  <!-- Applies the stored theme before first paint so there's no flash of
-       the wrong theme while js/theme.js is still loading. -->
-  <script src="js/theme-init.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Marquee</title>
-  <link rel="icon" id="favicon-link" href="/branding/favicon">
-  <meta name="description" content="Your self-hosted media hub.">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/themes.css">
-  <link rel="stylesheet" href="css/cards.css">
-  <link rel="stylesheet" href="css/nowplaying.css">
-  <link rel="stylesheet" href="css/search.css">
-  <link rel="stylesheet" href="css/heatmap.css">
-  <link rel="stylesheet" href="css/map.css">
-  <link rel="stylesheet" href="css/effects.css">
-  <link rel="stylesheet" href="css/seasonal.css">
-  <link rel="stylesheet" href="css/auth.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <!--MQ:CONFIG-->
+  <script src="js/core/prepaint.js"></script>
+  <title><!--MQ:SITE_NAME--></title>
+  <link rel="icon" href="/branding/favicon">
+  <link rel="apple-touch-icon" href="public/brand/marquee-mark-512.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="<!--MQ:SITE_NAME-->">
+  <meta name="theme-color" content="#18181c">
+  <meta name="description" content="<!--MQ:TAGLINE-->">
+  <meta property="og:title" content="<!--MQ:SITE_NAME-->">
+  <meta property="og:description" content="<!--MQ:TAGLINE-->">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css"
+    integrity="sha384-ccZHbezhtZWmNy0cg8odL0D/jFU5k5HIls9y78Qd6lWor7rpvFIZtK0fTFG4z456" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css"
+    integrity="sha384-HphS8cQyN+eYiJ5PMbzShG6qZdRtvHPVLPkYb8JwMkmNgaIxrFVDhQe3jIbq3EZ2" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/base-tokens.css?v=3">
+  <link rel="stylesheet" href="css/theme-fx-neon.css?v=3">
+  <link rel="stylesheet" href="css/theme-fx-ocean-cosmic.css?v=1">
+  <link rel="stylesheet" href="css/theme-fx-elemental.css?v=2">
+  <link rel="stylesheet" href="css/theme-fx-narrative.css?v=3">
+  <link rel="stylesheet" href="css/layout.css?v=13">
+  <link rel="stylesheet" href="css/layout-nowplaying.css?v=3">
+  <link rel="stylesheet" href="css/layout-divider-headers.css?v=2">
+  <link rel="stylesheet" href="css/cards-request.css?v=3">
+  <link rel="stylesheet" href="css/cards-watch-theme-fx.css?v=4">
+  <link rel="stylesheet" href="css/cards-carousel.css?v=5">
+  <link rel="stylesheet" href="css/effects-modals.css?v=6">
+  <link rel="stylesheet" href="css/effects.css?v=7">
+  <link rel="stylesheet" href="css/overlays.css?v=4">
+  <link rel="stylesheet" href="css/map.css?v=4">
 </head>
+
 <body>
   <div id="progress-bar"></div>
-  <canvas id="particles" aria-hidden="true"></canvas>
+  <!-- Auth indicator — tiny top-right badge, colored per platform (set in js/feature/auth.js's
+       applyAuthUI): Plex gold, Jellyfin blue, green for the server owner.
+       Hidden entirely for guests — purely informational, not a control. -->
+  <div id="mq-auth-badge" hidden aria-hidden="true"></div>
 
-  <header class="site-header">
-    <div class="header-hero">
-      <div class="logo-wrap">
-        <img id="site-logo" class="logo" src="/branding/logo" alt="logo">
-        <div id="xmas-countdown"></div>
+  <!-- Volcanic only: 5 heat-mirage distortion filters (feTurbulence + feDisplacementMap, each
+       animated via SMIL <animate> on the turbulence's baseFrequency), one per intensity tier —
+       referenced via plain `filter: url(#volcanicHeatMirageN)` directly on real page-content
+       elements (see .heat-mirage-t1..t5 in style.css and updateHeatMirageZone in theme.js).
+       Confirmed working on desktop Chromium; confirmed NOT rendering on iOS Safari due to a
+       longstanding WebKit bug in feDisplacementMap itself (wrong color-space handling, WebKit bug
+       105929) — a CSS-only rotate/scale wobble was tried as a cross-platform-safe replacement,
+       but reverted back to this at the user's request since it looked better on desktop, even
+       knowing iOS stays unaffected either way. 0x0/hidden — this SVG exists purely to hold the
+       filter definitions, nothing in it is meant to render directly. baseFrequency is low (large,
+       slow-rolling waves) and scale values are gentle (max ~9.5px) — punchier versions of both
+       were tried and dialed back for looking too strong and for making the seam between two
+       independently-filtered adjacent elements too obvious. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="volcanicHeatMirage1" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.012" numOctaves="1" seed="7" result="turb">
+        <animate attributeName="baseFrequency" values="0.004 0.012;0.006 0.015;0.003 0.010;0.004 0.012" dur="9s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="turb" scale="1.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="volcanicHeatMirage2" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.012" numOctaves="1" seed="7" result="turb">
+        <animate attributeName="baseFrequency" values="0.004 0.012;0.006 0.015;0.003 0.010;0.004 0.012" dur="9s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="turb" scale="3" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="volcanicHeatMirage3" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.012" numOctaves="1" seed="7" result="turb">
+        <animate attributeName="baseFrequency" values="0.004 0.012;0.006 0.015;0.003 0.010;0.004 0.012" dur="9s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="turb" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="volcanicHeatMirage4" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.012" numOctaves="1" seed="7" result="turb">
+        <animate attributeName="baseFrequency" values="0.004 0.012;0.006 0.015;0.003 0.010;0.004 0.012" dur="9s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="turb" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="volcanicHeatMirage5" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.004 0.012" numOctaves="1" seed="7" result="turb">
+        <animate attributeName="baseFrequency" values="0.004 0.012;0.006 0.015;0.003 0.010;0.004 0.012" dur="9s" repeatCount="indefinite"/>
+      </feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="turb" scale="9.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+
+  <!-- BACKGROUND LAYERS -->
+  <!-- Sakura only: the pond photo as a real fixed element rather than a CSS
+       `background-attachment: fixed` background. That CSS property is unreliable on
+       mobile WebKit (detaches/greys out mid-scroll) regardless of whether it's set on
+       body or html — an actual position:fixed element, like .hex-bg/.theme-fx below,
+       is what mobile browsers actually composite correctly during scroll. -->
+  <!-- Sakura only: night-festival video background (mountSakuraVideo in theme.js injects
+       the <video> while the theme is active, same lifecycle as the pirate ship's). The
+       glow divs are pulsing warm halos pinned over the lanterns visible in the footage
+       itself — positioned/sized live in JS (updateSakuraLanternGlow) via the video's
+       cover-fit math; 7 covers the landscape cut's lantern count, portrait uses 4 and JS
+       hides the extras. -->
+  <div class="sakura-bg" aria-hidden="true">
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+    <div class="sakura-lantern-glow" aria-hidden="true"></div>
+  </div>
+  <!-- Sakura only: a rare wandering ninja (see .sakura-ninja in style.css) — glimpsed
+       crossing the background every 75-120s+. Placed right after .sakura-bg (the video
+       tier) so he paints above the footage but below page content. -->
+  <div class="sakura-ninja" aria-hidden="true">
+    <i class="nj-scale">
+      <i class="ninja-sprite"></i>
+    </i>
+  </div>
+  <div class="hex-bg"></div>
+  <div class="glow"></div>
+  <div class="scanlines"></div>
+  <div class="noise"></div>
+  <!-- Extra per-theme signature effect (outrun sun for synthwave, aurora sweep for nord,
+       twinkling stars for dracula, neon flicker for cyberpunk, sunlight glow for solarized
+       — see .theme-fx in style.css). Invisible by default — each [data-theme="..."] block
+       below opts itself in. (Noir's old stoplight lights lived here too, retired along with
+       the flat-black background when the street VIDEO — which has its own blinking "Eat at
+       Joes" neon — replaced it.) -->
+  <!-- Dracula fog layers (css/theme-fx-neon.css): separate elements so the drift is a
+       compositor transform rather than a full-screen background repaint every frame.
+       Placed before .theme-fx so they stay underneath its vignette/torch-glow layers. -->
+  <div class="dracula-fog" aria-hidden="true"><i class="df-mist"></i><i class="df-mid"></i><i class="df-red"></i><i class="df-purple"></i></div>
+  <div class="theme-fx"></div>
+  <!-- Synthwave perspective grid (css/theme-fx-neon.css): the tilted wrapper stays put and
+       clips; the grid inside slides one tile per loop with a compositor transform. -->
+  <div class="synth-grid" aria-hidden="true"><i></i></div>
+  <!-- Royal Gold only: 16 independently-sized/timed gold-dust motes (see .royal-dust in
+       style.css), same "each its own element" approach as the Volcanic embers/Frost snow,
+       replacing an earlier version that baked sparkle dots into one shared tiled
+       background (every dot moved in lockstep). No JS needed — purely CSS-driven. -->
+  <div class="royal-dust-field" aria-hidden="true">
+    <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span> <span class="royal-dust"></span>
+  </div>
+  <!-- Retro CRT only: a rare (every 5min), brief "channel glitch" burst — RGB-banded
+       color overlay + backdrop-filter (contrast/saturate/hue-rotate, NOT an SVG url()
+       filter, so it doesn't hit the feDisplacementMap WebKit bug from the volcanic heat-
+       mirage saga) sliced into shifting horizontal bands via clip-path, so it reads as
+       hitting the real page content underneath rather than floating on top. Same
+       rare-event-via-long-steps()-cycle technique as this theme's own retroRollFlicker and
+       Cyberpunk's pre-fire card glitch, just scoped to the whole viewport instead of one
+       card. See .retro-glitch-overlay in style.css. -->
+  <div class="retro-glitch-overlay" aria-hidden="true"></div>
+  <!-- Matrix only: 18 independently-timed falling glyph columns (see .matrix-col in
+       style.css), each its own element so each can fall at its own speed. Each column
+       holds two children — .mc-glyph (the "0"/"1" texture) and .mc-line (the plain
+       gradient streak) — only one visible at a time. The last 9 are desktop-only
+       (hidden below the 900px breakpoint) — extra density for wide viewports where the
+       original 9 stretch out and start looking sparse; mobile keeps the original 9. -->
+  <div class="matrix-rain" aria-hidden="true"></div>
+  <!-- Deep Ocean only: a shadowy anglerfish that slowly swims across the background
+       every ~50s, at a random size/depth (see .sea-monster in style.css). A single
+       sprite-strip layer (assets/img/creatures/angler-swim.webp, 89 frames, dark silhouette
+       with the lure bulb's glow baked into each frame) stepped via background-position.
+       Hidden on every other theme. -->
+  <div class="sea-monster" aria-hidden="true">
+    <div class="sm-scale">
+      <i class="sm-sprite"></i>
+    </div>
+  </div>
+  <!-- Deep Ocean only: a startling foreground jump-scare — a vampire squid that rises
+       up from the bottom edge every ~55s, randomly mirrored, then sinks back down (see
+       .deep-squid in style.css). Unlike the anglerfish/wanderer this sits at a high
+       z-index IN FRONT of the card UI, and plays assets/img/creatures/squid.gif directly (its
+       own frames already animate the tendrils/pulse — no cross-screen movement needed,
+       so there's no sprite-strip conversion here, just the raw GIF as a background-image).
+       Hidden on every other theme. -->
+  <div class="deep-squid" aria-hidden="true"></div>
+  <!-- Galaxy only: two comets (see .galaxy-comet in style.css), each its own rotated
+       element so the tail actually reads as diagonal instead of a flattened gradient. -->
+  <div class="galaxy-comet galaxy-comet-1" aria-hidden="true"></div>
+  <div class="galaxy-comet galaxy-comet-2" aria-hidden="true"></div>
+  <!-- Synthwave only: 3 horizon lasers (see .synth-laser in style.css), thin glowing beams
+       sweeping the sun/grid horizon band on staggered timers. -->
+  <div class="synth-laser synth-laser-1" aria-hidden="true"></div>
+  <div class="synth-laser synth-laser-2" aria-hidden="true"></div>
+  <div class="synth-laser synth-laser-3" aria-hidden="true"></div>
+  <!-- Frost only: a yeti that trudges across the background every ~65s+, at a random
+       size/distance (see .frost-wanderer in style.css). A single sprite-strip layer
+       (assets/img/creatures/yeti-walk.webp, 50 frames) stepped via background-position — the
+       walk cycle's bob/stride is baked into the source frames. Hidden on every other
+       theme.
+       Placed BEFORE the snow layers below on purpose — .frost-wanderer and
+       .frost-snow-bg/-2/-3 all share z-index:0, so within that tier paint order follows
+       DOM order (later = on top). He used to come after the snow layers, which put him
+       IN FRONT of all the background snow instead of behind it, breaking the "walking
+       through the blizzard" illusion — the background snow needs to visibly fall in
+       front of him. -->
+  <div class="frost-wanderer" aria-hidden="true">
+    <div class="fw-scale">
+      <i class="fw-sprite"></i>
+    </div>
+  </div>
+  <!-- Frost only: 6 tiled snow layers (see css/theme-fx-ocean-cosmic.css) — frost-snow-bg (self+::before),
+       frost-snow-bg-2 (self+::before), and frost-snow-bg-3 make up the heavy, dense
+       background (5 layers total, opposite directions, varying speed); frost-blizzard is
+       the ONE light foreground layer, fewer/bigger/brighter dots, so page content stays
+       easy to read despite the dense background. No child markup needed — each layer
+       paints its dots via CSS background-image, not individual DOM particles. -->
+  <div class="frost-snow-bg" aria-hidden="true"></div>
+  <div class="frost-snow-bg-2" aria-hidden="true"></div>
+  <div class="frost-snow-bg-3" aria-hidden="true"></div>
+  <div class="frost-blizzard" aria-hidden="true"></div>
+  <!-- Pixel only: an pixel robot who walks along the footer toolbar every ~45s+ (see
+       .pixel-walker in style.css). A 3-frame walk-cycle sprite strip
+       (one of assets/img/creatures/pixel-hero-*.png, random per walk) stepped via background-position, same technique as
+       the yeti above — just anchored to .bottom-bar's height instead of a background
+       ground line, and in front of it (z-index:11) instead of behind the card grid. -->
+  <div class="pixel-walker" aria-hidden="true">
+    <i class="pm-sprite"></i>
+  </div>
+  <!-- Galaxy only: a dense diagonal star-strip (see .galaxy-milkyway in style.css),
+       sitting behind the aurora wash below for a Milky-Way-band look. -->
+  <div class="galaxy-milkyway" aria-hidden="true"></div>
+  <!-- Galaxy only: slow-flowing aurora-style nebula wash (see .galaxy-aurora in
+       style.css), layered behind the nebula/stars for extra atmosphere. -->
+  <div class="galaxy-aurora galaxy-aurora-1" aria-hidden="true"></div>
+  <div class="galaxy-aurora galaxy-aurora-2" aria-hidden="true"></div>
+  <!-- Galaxy only: 3 standout "hero" stars planted in the empty corners (see
+       .galaxy-hero-star in style.css), each its own element so it can pulse on its own
+       independent timing instead of blending into the tiled ambient twinkle layers. -->
+  <div class="galaxy-hero-star galaxy-hero-star-1" aria-hidden="true"></div>
+  <div class="galaxy-hero-star galaxy-hero-star-2" aria-hidden="true"></div>
+  <div class="galaxy-hero-star galaxy-hero-star-3" aria-hidden="true"></div>
+  <!-- Dracula only: two flickering wall-torches (see .dracula-torch in style.css)
+       flanking the top corners. assets/img/themes/dracula/torch.gif supplies the animated flame itself
+       (replaces the old hand-built CSS flame shapes); .torch-img's filter darkens/
+       desaturates it so it doesn't read as a bright flat cartoon icon, .torch-glow adds
+       a warm ambient bloom, and the 3 embers still rise from the flame tip same as
+       before. -->
+  <div class="dracula-torch dracula-torch-1" aria-hidden="true">
+    <span class="torch-glow"></span>
+    <span class="torch-img-wrap"><img class="torch-img" src="assets/img/themes/dracula/torch.gif" alt=""></span>
+    <span class="torch-ember torch-ember-1"></span>
+    <span class="torch-ember torch-ember-2"></span>
+    <span class="torch-ember torch-ember-3"></span>
+  </div>
+  <div class="dracula-torch dracula-torch-2" aria-hidden="true">
+    <span class="torch-glow"></span>
+    <span class="torch-img-wrap"><img class="torch-img" src="assets/img/themes/dracula/torch.gif" alt=""></span>
+    <span class="torch-ember torch-ember-1"></span>
+    <span class="torch-ember torch-ember-2"></span>
+    <span class="torch-ember torch-ember-3"></span>
+  </div>
+  <!-- Volcanic only: no literal volcano/mountain — just a warm magma-glow band confined to
+       roughly the bottom 26% of the viewport (.magma-glow-band, css/theme-fx-elemental.css, purely a visual
+       tint, no distortion of its own). The actual heat-mirage ripple is applied directly to real
+       page content — every .page-wrapper direct child (header, search bar, dividers, card grids),
+       not just cards — via one of 5 intensity-tier classes (.heat-mirage-t1..t5, see style.css's
+       card-hover section and updateHeatMirageZone in theme.js), strongest at the very bottom of
+       the viewport and fading to nothing by ~25% up, whenever that content scrolls into the zone
+       — no separate overlay element needed. Also 17 independently-sized/timed ambient embers
+       (.ember, see style.css), same "each its own element" approach as the matrix rain columns so
+       they never read as a repeating grid or blink in unison. Embers occasionally spark into 2-3
+       small fragments (.ember-spark-particle, dynamically created — see initEmberSparks in
+       theme.js). -->
+  <div class="magma-glow-band" aria-hidden="true"></div>
+  <div class="volcano-embers" aria-hidden="true"></div>
+  <!-- Solarized only: 10 independently-sized/timed drifting code-glyph characters (see
+       .solar-glyph in style.css), same "each its own element" approach as the volcanic
+       embers above, but rising much slower/fainter — ambient code-editor dust, not fire. -->
+  <div class="solar-dust" aria-hidden="true">
+    <span class="solar-glyph">{</span><span class="solar-glyph">}</span><span class="solar-glyph">(</span>
+    <span class="solar-glyph">)</span><span class="solar-glyph">;</span><span class="solar-glyph">=</span>
+    <span class="solar-glyph">&lt;</span><span class="solar-glyph">&gt;</span><span class="solar-glyph">#</span>
+    <span class="solar-glyph">$</span>
+  </div>
+  <!-- Deep Ocean only: 12 independently-sized/timed rising bubbles (see .abyss-bubble in
+       style.css), same "each its own element" approach as the volcanic embers, but
+       swaying gently upward instead of tumbling — replaces the old tiled-background
+       bubble scroll, which moved as one rigid block. -->
+  <div class="abyss-bubbles" aria-hidden="true"></div>
+  <!-- Pixel only: 18 independently-sized/timed falling pixel blocks (see .pixel-drop in
+       style.css), same "each its own element" approach as the volcanic embers. -->
+  <div class="pixel-rain" aria-hidden="true"></div>
+  <!-- Sakura only: 22 independently-sized/timed falling petals (see .petal in
+       style.css), same "each its own element" approach as the volcanic embers. -->
+  <div class="sakura-petals" aria-hidden="true"></div>
+  <!-- Firefly Night only: 12 independently-positioned/timed fireflies (see .firefly in
+       style.css), each wandering its own small 2D loop with an irregular blink. -->
+  <div class="firefly-field" aria-hidden="true"></div>
+  <!-- Firefly Night only: dark waving grass along the bottom edge — a Lottie asset
+       (assets/img/themes/firefly/firefly-grass.lottie) tiled edge-to-edge by mountFireflyGrass() in
+       js/ui/theme.js, which populates/clears this wrapper as the theme is switched
+       in/out (see .firefly-grass / .firefly-grass-tile in style.css). -->
+  <div class="firefly-grass" aria-hidden="true"></div>
+  <!-- Firefly Night only: 7 independently-sized/timed cattails swaying above the grass
+       (see .cattail in style.css), plus 9 more that only show on desktop widths
+       (:nth-child(n+8), min-width:900px) so cattail spacing stays consistent instead of
+       stretching out sparse on a wide screen — same pattern as Matrix's extra rain
+       columns. -->
+  <div class="firefly-cattails" aria-hidden="true"></div>
+  <!-- Film Noir only, in explicit back-to-front layering order (per request: filmNoir
+       video, passerby, rain, window): the rainy-street VIDEO backdrop, the lightning
+       flash, the Passerby walking IN that street, the rain overlay (angled to match the
+       footage's own rain), and finally the office WINDOW cutout (real alpha panes, its own
+       z-index:1 tier like the old CSS blinds it replaces) with the desk ashtray sitting on
+       top of it. DOM order drives stacking for the shared z-index:0 tier. -->
+  <!-- Street video (assets/img/themes/noir/filmnoir-loop.*) — mounted/unmounted by theme.js like the
+       pirate/sakura backgrounds; darkened in the encode EXCEPT the blinking "Eat at Joes"
+       neon (alphamerge-masked so the sign keeps full brightness). -->
+  <div class="noir-bg" aria-hidden="true"></div>
+  <!-- A lightning flash behind the Passerby (see triggerNoirLightning in theme.js,
+       .noir-lightning in style.css) — sits behind him in the DOM/z-index so he silhouettes
+       against the flash rather than getting covered by it. -->
+  <div class="noir-lightning" aria-hidden="true"></div>
+  <!-- "The Passerby" — a rare figure that crosses the street in the video on a long random
+       interval (see rotatePasserbyAppearance/scheduleNextPasserby in theme.js,
+       .noir-passerby in style.css; sized/grounded to the footage's street by
+       updateNoirStreetLayout). Empty container — theme.js injects a clone of
+       assets/img/creatures/detective.svg into it (loadNoirPasserbySvgTemplate/rotatePasserbyAppearance),
+       leaving the SVG's own baked-in SMIL walk-cycle timing completely untouched (an earlier
+       pass JS-retimed it to match crossing speed, which read as too bouncy; a GIF swap after
+       that fixed the bounce but introduced visible upscale pixelation at this size — going
+       back to the SVG, minus the retiming, gets a crisp vector with its original smooth gait). -->
+  <div class="noir-passerby" aria-hidden="true"></div>
+  <!-- 24 independently-timed FALLING rain streaks (see .noir-rain-streak in style.css),
+       angled to match the direction of the rain already in the street footage, same
+       per-instance-tuning convention as Matrix's .matrix-col / Firefly's .firefly. -->
+  <div class="noir-rain" aria-hidden="true"></div>
+  <!-- The office window (assets/img/themes/noir/noir-window.png / -vertical.png — user-supplied art with
+       the fake checkerboard "transparency" converted to REAL alpha, so the street video shows
+       through the panes between the slats). z-index:1, one tier above the street/passerby/rain
+       pool, same slot the old CSS-gradient blinds occupied. -->
+  <div class="noir-window" aria-hidden="true"></div>
+  <!-- Ashtray + lit cigarette resting on the window art's desk (positioned onto the desk via
+       the window image's own cover math — updateNoirStreetLayout in theme.js). Ember pulse +
+       rising smoke reuse the greeting hover cigarette's palette/keyframes. -->
+  <div class="noir-ashtray" aria-hidden="true">
+    <div class="noir-ash-smoke noir-ash-smoke-1"></div>
+    <div class="noir-ash-smoke noir-ash-smoke-2"></div>
+    <div class="noir-ash-cig"><i class="noir-ash-ember"></i></div>
+    <div class="noir-ash-dish"></div>
+  </div>
+
+  <!-- Pirate Ship only — a real storm-at-sea deck video background. The <video> itself is
+       NOT static markup: js/ui/theme.js mounts/unmounts it into this wrapper only while this
+       theme is active (same lifecycle Firefly's Lottie grass uses), so it isn't silently
+       decoding/playing while some other theme is showing. The wrapper carries NO sway
+       animation of its own — the footage already rocks; only the card grids sway via CSS.
+
+       The five .pirate-lantern-glow divs are pulsing warm halos pinned over the
+       lanterns visible in the footage itself — their positions were measured from the video's
+       actual pixels and are mapped through the same cover-fit scale/offset math the video
+       renders with, so they track the lanterns at any viewport size. -->
+  <div class="pirate-ship-bg" aria-hidden="true">
+    <div class="pirate-lantern-glow" aria-hidden="true"></div>
+    <div class="pirate-lantern-glow" aria-hidden="true"></div>
+    <div class="pirate-lantern-glow" aria-hidden="true"></div>
+    <div class="pirate-lantern-glow" aria-hidden="true"></div>
+    <div class="pirate-lantern-glow" aria-hidden="true"></div>
+  </div>
+  <!-- Parrot sits OUTSIDE .pirate-ship-bg on purpose: the wrapper is a fixed z-index:0
+       stacking context, so anything inside it can never paint above the header/logo
+       (z-index:2). As a viewport-fixed sibling with its own higher z-index he flies in
+       FRONT of the logo. Position is computed live, frame-by-frame, by flyParrot in
+       theme.js (anchored to the logo's position, edge-to-edge horizontal crossing). -->
+  <div class="pirate-parrot" aria-hidden="true"></div>
+
+  <canvas id="particles"></canvas>
+
+  <!-- NOW PLAYING BAR -->
+  <div class="now-playing-bar" id="now-playing-bar">
+    <div class="np-header">
+      <div class="np-drag-handle" aria-hidden="true">
+        <svg viewBox="0 0 6 20" width="6" height="20">
+          <circle cx="1.5" cy="1.5"  r="1" fill="currentColor"/>
+          <circle cx="1.5" cy="5"    r="1" fill="currentColor"/>
+          <circle cx="1.5" cy="8.5"  r="1" fill="currentColor"/>
+          <circle cx="1.5" cy="12"   r="1" fill="currentColor"/>
+          <circle cx="1.5" cy="15.5" r="1" fill="currentColor"/>
+          <circle cx="1.5" cy="19"   r="1" fill="currentColor"/>
+          <circle cx="4.5" cy="1.5"  r="1" fill="currentColor"/>
+          <circle cx="4.5" cy="5"    r="1" fill="currentColor"/>
+          <circle cx="4.5" cy="8.5"  r="1" fill="currentColor"/>
+          <circle cx="4.5" cy="12"   r="1" fill="currentColor"/>
+          <circle cx="4.5" cy="15.5" r="1" fill="currentColor"/>
+          <circle cx="4.5" cy="19"   r="1" fill="currentColor"/>
+        </svg>
       </div>
-      <!-- Screen-reader title; the logo image is the visible brand mark. -->
-      <h1 id="site-title" class="sr-only">Marquee</h1>
-      <p class="greeting" id="greeting"></p>
+      <div class="np-live">
+        <div class="np-dot"></div>
+        <span class="np-label">Live</span>
+      </div>
+      <div class="np-header-spacer"></div>
+      <button class="np-map-btn" id="np-map-btn" aria-label="Live map" title="Live map">
+        <i class="ti ti-world"></i>
+      </button>
+      <button class="np-expand-btn" id="np-expand-btn" data-action="toggleNpExpand" aria-label="Expand details" title="Expand details">
+        <i class="ti ti-chevron-up"></i>
+      </button>
+      <button class="np-close-tab" id="np-close-tab" data-action="dismissNowPlaying" aria-label="Dismiss" title="Dismiss">✕</button>
+    </div>
+    <div class="np-body" id="np-body">
+      <!-- Streams OTHER than whichever is showing in the compact bar — the only
+           part of this whole widget that ever grows/shrinks. Sits above
+           .np-bar-content/.np-expand-current (the current entry's own slot, just
+           below) so opening/closing reads as those other entries expanding up from
+           / collapsing down into the current entry, which itself never moves. -->
+      <div class="np-expand-panel" id="np-expand-panel" aria-hidden="true">
+        <div class="np-expand-inner" id="np-expand-inner"></div>
+      </div>
+      <div class="np-bar-content" id="np-bar-content">
+        <!-- Padding lives on this inner wrapper, not .np-bar-content itself — a
+             max-height-animated element can't actually reach a true 0px if it also
+             carries its own padding (padding sets a hard floor on rendered height
+             regardless of max-height, even with box-sizing:border-box), and having
+             it also transition (0 while expanded, back to normal while collapsing)
+             made accurately measuring the "collapse to compact height" target
+             impossible — any read while that transition was live reflected whatever
+             padding happened to be interpolated to at that instant, not its final
+             value. Keeping padding fixed on this child sidesteps both problems. -->
+        <div class="np-bar-content-inner" id="np-bar-content-inner">
+          <div class="np-icon" id="np-icon"></div>
+          <img class="np-thumb" id="np-thumb" src="" alt="" style="display:none" data-img-fallback="hide">
+          <div class="np-ticker" id="np-ticker"></div>
+          <div class="np-dots" id="np-dots" aria-hidden="true"></div>
+          <div class="np-progress-sliver" id="np-progress-sliver" aria-hidden="true">
+            <div class="np-progress-sliver-fill" id="np-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+      <!-- The currently-shown entry, in expanded-row style — mutually exclusive with
+           .np-bar-content (only one is ever non-zero height), swapped instantly (see
+           npSetHeightInstant in nowplaying.js), never animated. Padding lives on the
+           inner wrapper for the same reason as .np-bar-content-inner above. -->
+      <div class="np-expand-current" id="np-expand-current">
+        <div class="np-expand-current-inner" id="np-expand-current-inner"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE MAP PANEL (anchored bottom-center, slides up when open) -->
+  <div id="np-map-panel" aria-hidden="true">
+    <div id="np-map-header">
+      <div class="np-map-mode-wrap">
+        <button class="np-map-mode-btn active" data-mode="geo"><i class="ti ti-map-pin"></i> Geo</button>
+        <button class="np-map-mode-btn" data-mode="network"><i class="ti ti-chart-network"></i> Network</button>
+      </div>
+      <span id="np-map-status" class="np-map-status"></span>
+      <button class="np-map-close-btn" id="np-map-close" aria-label="Close map">✕</button>
+    </div>
+    <div id="np-map-container"></div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="page-wrapper">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="logo-area">
+        <div class="logo-wrap">
+          <img class="logo-img" id="logo-img" src="/branding/logo-dark" alt="<!--MQ:SITE_NAME-->"
+            data-img-fallback="logo">
+        </div>
+        <div id="xmas-countdown" style="display:none"></div>
+        <!-- Pirate theme only — anchored to .logo-area (position:relative, shrink-wrapped
+             around the wordmark image) so it sits right on the bottom-right corner of the
+             wordmark's final X, per explicit placement feedback. Clicking plays the audio
+             clip (js/ui/effects.js). -->
+        <button class="pirate-skull" id="pirate-skull" type="button" aria-label="Dead men tell no tales" title="Dead men tell no tales">
+          <i class="ti ti-skull" aria-hidden="true"></i>
+        </button>
+        <audio id="pirate-skull-audio" src="assets/audio/pirate-skull.mp3" preload="none"></audio>
+      </div>
+      <p class="greeting" id="greeting">Welcome.</p>
       <div class="clock-line">
         <span id="live-clock">--:-- --</span>
         <div class="clock-sep"></div>
         <span id="live-date"></span>
       </div>
       <div class="header-accent-line"></div>
-      <p class="header-sub" id="header-tagline">Your self-hosted media hub</p>
+      <p class="sub"><!--MQ:TAGLINE--></p>
     </div>
-    <nav class="header-nav">
-      <button class="secondary" id="heatmap-btn" aria-label="Activity heatmap" title="Activity heatmap" hidden>Activity</button>
-      <button class="secondary" id="seasonal-btn" aria-label="Seasonal flair" title="Seasonal flair" hidden>&#127881;</button>
-      <button class="secondary" id="cmd-bar-btn" aria-label="Command palette" title="Command palette (?)">Commands</button>
-      <button class="secondary" id="shortcuts-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Shift+?)" data-action="openShortcuts">?</button>
-      <button class="secondary" id="theme-toggle">Toggle theme</button>
-      <div id="visitor-auth-slot" hidden>
-        <span id="visitor-auth-badge" hidden></span>
-        <button class="secondary" id="visitor-signin-btn" hidden>Sign in</button>
-        <button class="secondary" id="visitor-signout-btn" hidden>Sign out</button>
-      </div>
-      <a href="/admin"><button class="secondary">Admin</button></a>
-    </nav>
-  </header>
 
-  <!-- VISITOR SIGN-IN (Plex OAuth / Jellyfin login — only shown once at least one media
-       server is configured; unauthenticated visitors still see the full public dashboard,
-       signing in just personalizes recommendations/requests) -->
-  <div id="visitor-login-overlay" role="dialog" aria-modal="true" aria-label="Sign in">
-    <div id="visitor-login-modal">
-      <div class="hm-header">
-        <span class="hm-title">Sign in</span>
-        <button class="hm-close" id="visitor-login-close" aria-label="Close">&#10005;</button>
-      </div>
-      <div id="visitor-login-plex-view">
-        <p id="visitor-login-body" class="visitor-login-copy">Sign in with your Plex account to unlock personalized recommendations and requests.</p>
-        <button class="secondary" id="visitor-login-plex-btn">Sign in with Plex</button>
-        <button class="visitor-link-btn" id="visitor-login-jellyfin-link" hidden>Sign in with Jellyfin instead</button>
-      </div>
-      <div id="visitor-login-jellyfin-view" hidden>
-        <p class="visitor-login-copy">Sign in with your Jellyfin account.</p>
-        <input id="visitor-jellyfin-username" type="text" autocomplete="username" placeholder="Username">
-        <input id="visitor-jellyfin-password" type="password" autocomplete="current-password" placeholder="Password">
-        <div id="visitor-jellyfin-error" class="visitor-login-error"></div>
-        <button class="secondary" id="visitor-jellyfin-submit-btn">Sign in</button>
-        <button class="visitor-link-btn" id="visitor-login-use-plex-link" hidden>Use Plex instead</button>
-      </div>
+    <!-- GUEST-MODE BANNER -->
+    <div id="mq-guest-banner" hidden>
+      <i class="ti ti-eye-off" aria-hidden="true"></i>
+      <span>You're viewing a limited, anonymized preview.</span>
+      <button id="mq-banner-login-btn">Sign in with Plex</button>
     </div>
-  </div>
 
-  <!-- COMMAND PALETTE -->
-  <div id="cmd-overlay" role="dialog" aria-modal="true" aria-label="Command palette" aria-hidden="true">
-    <div id="cmd-modal">
-      <div id="cmd-input-wrap">
-        <input id="cmd-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command…">
-        <kbd id="cmd-hint">Esc</kbd>
-      </div>
-      <div id="cmd-results"></div>
-    </div>
-  </div>
-
-  <!-- KEYBOARD SHORTCUTS -->
-  <div id="shortcuts-overlay" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" aria-hidden="true">
-    <div id="shortcuts-modal">
-      <div id="shortcuts-header">
-        <span>Keyboard Shortcuts</span>
-        <button id="shortcuts-close" aria-label="Close">&#10005;</button>
-      </div>
-      <div id="shortcuts-body"></div>
-    </div>
-  </div>
-
-  <!-- NOW CASTING FULLSCREEN -->
-  <div id="casting-overlay" aria-hidden="true">
-    <div id="casting-bg"></div>
-    <div id="casting-content">
-      <div id="casting-label">Now Casting</div>
-      <img id="casting-poster" src="" alt="" data-img-fallback="hide">
-      <div id="casting-title"></div>
-      <div id="casting-meta"></div>
-      <div id="casting-dots"></div>
-    </div>
-    <button id="casting-close" aria-label="Exit casting mode">&#10005; Exit <kbd>Esc</kbd></button>
-  </div>
-
-  <!-- LIVE MAP PANEL -->
-  <button class="secondary" id="np-map-btn" aria-label="Live map" title="Live map" hidden style="position:fixed;right:16px;bottom:16px;z-index:400;">Map</button>
-  <div id="np-map-panel" aria-hidden="true">
-    <div id="np-map-header">
-      <div class="np-map-mode-wrap">
-        <button class="np-map-mode-btn active" data-mode="geo">Geo</button>
-        <button class="np-map-mode-btn" data-mode="network">Network</button>
-        <button class="np-network-style-btn" id="np-network-style-btn" title="Cycle network visual style (orbit/radar/matrix)">Orbit</button>
-      </div>
-      <span id="np-map-status" class="np-map-status"></span>
-      <button class="np-map-close-btn" id="np-map-close" aria-label="Close map">&#10005;</button>
-    </div>
-    <div id="np-map-container"></div>
-  </div>
-
-  <!-- SEERR AUTO-APPROVE REQUEST PICKER (shown instead of a plain confirm for visitors
-       who can auto-approve their own requests) -->
-  <div id="seerr-picker-overlay" role="dialog" aria-modal="true" aria-label="Request">
-    <div id="seerr-picker-modal">
-      <div class="hm-header">
-        <span class="hm-title" id="seerr-picker-title">Request</span>
-        <button class="hm-close" id="seerr-picker-close" aria-label="Close">&#10005;</button>
-      </div>
-      <div id="seerr-picker-loading">Loading…</div>
-      <div id="seerr-picker-form" hidden>
-        <label class="seerr-picker-label">Quality Profile</label>
-        <select id="seerr-picker-profile"></select>
-        <label class="seerr-picker-label">Root Folder</label>
-        <select id="seerr-picker-rootfolder"></select>
-        <div id="seerr-picker-lang-wrap" hidden>
-          <label class="seerr-picker-label">Language Profile</label>
-          <select id="seerr-picker-lang"></select>
+    <!-- SEARCH BAR (inline collapsible) -->
+    <div class="search-wrap collapsed" id="search-wrap">
+      <div class="search-input-area" id="search-input-area">
+        <i class="ti ti-search search-icon" aria-hidden="true"></i>
+        <input class="search-input" id="search-input" type="search" autocomplete="off" spellcheck="false"
+          placeholder="Search movies, TV, music, audiobooks…" aria-label="Search library">
+        <button class="search-collapse-btn" id="search-collapse-btn" aria-label="Close search">✕</button>
+        <div class="search-pill-face" data-action="expandSearch" title="Search library (/)">
+          <i class="ti ti-search"></i>
+          <span>SEARCH</span>
+          <span class="search-pill-hint">press /</span>
+          <i class="ti ti-chevron-down hint-chevron"></i>
         </div>
-        <div id="seerr-picker-4k-wrap" class="seerr-picker-checkbox-row" hidden>
-          <label><input type="checkbox" id="seerr-picker-4k-checkbox"> Also request in 4K</label>
+      </div>
+      <div class="search-results" id="search-results"></div>
+    </div>
+
+    <!-- REQUEST SECTION -->
+    <div class="divider" style="margin-top:0.75rem">
+      <div class="divider-line"></div>
+      <div class="divider-label"><span class="dl-text dl-comet-1" data-rune="ᚱᛖᚲᚢᛖᛊᛏ">Request</span></div>
+      <div class="divider-line"></div>
+    </div>
+    <div class="cards-grid" id="request-grid"><!--MQ:REQUEST_CARDS-->
+    </div>
+    <!-- WATCH & LISTEN -->
+    <div class="divider">
+      <div class="divider-line"></div>
+      <div class="divider-label"><span class="dl-text dl-comet-2" data-rune="ᚹᚨᛏᚲᚺ &amp; ᛚᛁᛊᛏᛖᚾ">Watch &amp; Listen</span></div>
+      <div class="divider-line"></div>
+    </div>
+    <div class="ekg-wrap">
+      <canvas id="ekg-canvas" aria-hidden="true"></canvas>
+      <button id="ekg-mode-btn" title="Toggle waveform mode" aria-label="Toggle waveform mode">
+        <i class="ti ti-wave-sine" id="ekg-mode-icon"></i>
+      </button>
+    </div>
+    <div class="watch-grid" id="watch-grid"><!--MQ:WATCH_CARDS-->
+    </div>
+    <!-- TAUTULLI ACTIVITY INSIGHTS (collapsed by default) -->
+    <div id="insights-wrap" style="display:none">
+      <button class="insights-header" id="insights-header" aria-expanded="false">
+        <i class="ti ti-activity insights-icon"></i>
+        <span class="insights-label">Activity Insights</span>
+        <span class="insights-preview">Last 7 Days</span>
+        <i class="ti ti-chevron-down insights-caret" id="insights-caret"></i>
+      </button>
+      <div class="insights-body" id="insights-body">
+        <div class="stats-chips" id="stats-chips"></div>
+      </div>
+    </div>
+
+    <!-- RECENTLY ADDED -->
+    <div class="divider" id="carousel-divider">
+      <div class="divider-line"></div>
+      <div class="divider-label divider-label-toggle" data-section="carousel-section"
+           data-action="toggleCarouselSection" data-arg="carousel-section" role="button" aria-label="Toggle Recently Added">
+        <span class="dl-text dl-comet-3" data-rune="ᚱᛖᚲᛖᚾᛏᛚᛁ ᚨᛞᛞᛖᛞ">Recently Added</span> <i class="ti ti-chevron-up divider-chevron"></i>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+    <div class="carousel-section" id="carousel-section">
+      <div class="carousel-header">
+        <div class="carousel-tabs" id="carousel-tabs">
+          <button class="carousel-tab active-movies" data-cat="movies" data-action="switchCarousel" data-arg="movies">Movies</button>
+          <button class="carousel-tab" data-cat="tv"     data-action="switchCarousel" data-arg="tv">TV Shows</button>
+          <button class="carousel-tab" data-cat="music"  data-action="switchCarousel" data-arg="music">Music</button>
+          <button class="carousel-tab" data-cat="books"  data-action="switchCarousel" data-arg="books">Audiobooks</button>
         </div>
-        <div id="seerr-picker-error" class="visitor-login-error"></div>
-        <div class="seerr-picker-actions">
-          <button class="secondary" id="seerr-picker-cancel-btn">Cancel</button>
-          <button class="secondary" id="seerr-picker-submit-btn">Request</button>
+        <div class="carousel-nav" id="carousel-nav">
+          <button class="carousel-arrow-btn" data-action="scrollCarousel" data-arg="-1" aria-label="Scroll left">‹</button>
+          <button class="carousel-arrow-btn" data-action="scrollCarousel" data-arg="1"  aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="carousel-body">
+        <div class="carousel-track-wrap h-scroll-fade">
+          <div class="carousel-track" id="carousel-track" tabindex="0"></div>
         </div>
       </div>
     </div>
-  </div>
+
+    <!-- COMING SOON (populated by JS) -->
+    <div class="divider" id="upcoming-divider" style="display:none">
+      <div class="divider-line"></div>
+      <div class="divider-label divider-label-toggle" data-section="upcoming-wrap"
+           data-action="toggleCarouselSection" data-arg="upcoming-wrap" role="button" aria-label="Toggle Coming Soon">
+        <span class="dl-text dl-comet-6" data-rune="ᚲᛟᛗᛁᚾᚷ ᛊᛟᛟᚾ">Coming Soon</span> <i class="ti ti-chevron-up divider-chevron"></i>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+    <div class="carousel-section" id="upcoming-wrap" style="display:none">
+      <div class="carousel-header">
+        <div class="carousel-nav" id="upcoming-nav">
+          <button class="carousel-arrow-btn" data-action="scrollUpcomingTrack" data-arg="-1" aria-label="Scroll left">‹</button>
+          <button class="carousel-arrow-btn" data-action="scrollUpcomingTrack" data-arg="1"  aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="carousel-body">
+        <div class="req-track-outer h-scroll-fade">
+          <div class="req-track-wrap" id="upcoming-track-wrap" tabindex="0">
+            <div class="req-track" id="upcoming-strip"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REQUEST STATUS -->
+    <div class="divider" id="req-divider">
+      <div class="divider-line"></div>
+      <div class="divider-label divider-label-toggle" data-section="req-section"
+           data-action="toggleCarouselSection" data-arg="req-section" role="button" aria-label="Toggle Recent Requests">
+        <span class="dl-text dl-comet-4" data-rune="ᚱᛖᚲᛖᚾᛏ ᚱᛖᚲᚢᛖᛊᛏᛊ">Recent Requests</span> <i class="ti ti-chevron-up divider-chevron"></i>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+    <div id="req-section">
+      <div class="carousel-header">
+        <div class="carousel-tabs" id="req-tabs">
+          <button class="carousel-tab active" data-filter="all"       data-action="filterReqTab" data-pass-el data-arg="all">All</button>
+          <button class="carousel-tab"        data-filter="requested" data-action="filterReqTab" data-pass-el data-arg="requested">Requested</button>
+          <button class="carousel-tab"        data-filter="queued"    data-action="filterReqTab" data-pass-el data-arg="queued">Queued</button>
+          <button class="carousel-tab"        data-filter="available" data-action="filterReqTab" data-pass-el data-arg="available">Available</button>
+        </div>
+        <div class="carousel-nav" id="req-nav">
+          <button class="carousel-arrow-btn" data-action="scrollReqTrack" data-arg="-1" aria-label="Scroll left">‹</button>
+          <button class="carousel-arrow-btn" data-action="scrollReqTrack" data-arg="1"  aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="carousel-body">
+        <div class="req-track-outer h-scroll-fade">
+          <div class="req-track-wrap" id="req-track-wrap" tabindex="0">
+            <div id="requests-container" class="req-track">
+              <!-- Filled by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECOMMENDATIONS (guest-visible with locked placeholder cards, like every other
+         carousel — visibility/pill-availability owned by js/feature/recommendations.js) -->
+    <div class="divider" id="recommendations-divider">
+      <div class="divider-line"></div>
+      <div class="divider-label divider-label-toggle" data-section="recommendations-section"
+           data-action="toggleCarouselSection" data-arg="recommendations-section" role="button" aria-label="Toggle New Recommendations">
+        <span class="dl-text dl-comet-5" data-rune="ᚾᛖᚹ ᚱᛖᚲᛟᛗᛗᛖᚾᛞᚨᛏᛁᛟᚾᛊ">New Recommendations</span> <i class="ti ti-chevron-up divider-chevron"></i>
+      </div>
+      <div class="divider-line"></div>
+    </div>
+    <div class="carousel-section" id="recommendations-section">
+      <div class="carousel-header">
+        <div class="carousel-tabs" id="rec-tabs">
+          <button class="carousel-tab active-movies" data-rec="movies" data-action="switchRecPill" data-arg="movies">Movies</button>
+          <button class="carousel-tab" data-rec="tv" data-action="switchRecPill" data-arg="tv">TV</button>
+          <button class="carousel-tab" data-rec="music" data-action="switchRecPill" data-arg="music">Music</button>
+          <button class="carousel-tab" data-rec="audiobooks" data-action="switchRecPill" data-arg="audiobooks">Audiobooks</button>
+        </div>
+        <div class="carousel-nav" id="rec-nav">
+          <button class="carousel-arrow-btn" data-action="scrollRecTrack" data-arg="-1" aria-label="Scroll left">‹</button>
+          <button class="carousel-arrow-btn" data-action="scrollRecTrack" data-arg="1"  aria-label="Scroll right">›</button>
+        </div>
+      </div>
+      <div class="rec-based-on" id="rec-based-on" hidden></div>
+      <div class="carousel-body">
+        <div class="carousel-track-wrap h-scroll-fade">
+          <div class="carousel-track" id="rec-track" tabindex="0"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESOURCE DOCK -->
+    <div class="resource-dock watch-animate" id="resource-dock" style="margin-top:0.75rem;"><!--MQ:RESOURCE_DOCK-->
+    </div>
+  </div><!-- /page-wrapper -->
+
+  <!-- BOTTOM BAR -->
+  <footer class="bottom-bar">
+    <!--MQ:BOTTOM_LINKS-->
+    <div class="bar-spacer"></div>
+    <button class="np-revive" id="np-revive-btn" data-action="reviveNowPlaying" title="Show live streams">
+      <div class="np-dot"></div>
+      <span class="np-label">Live</span>
+    </button>
+    <div class="bar-divider"></div>
+    <button class="anon-btn" id="anon-btn" aria-label="Toggle anonymous names" title="Anonymize usernames on live bar">
+      <i class="ti ti-ghost"></i>
+    </button>
+    <div class="bar-divider"></div>
+    <button class="heatmap-btn" id="heatmap-btn" aria-label="Activity heatmap" title="Activity heatmap">
+      <i class="ti ti-chart-dots-3"></i>
+    </button>
+    <div class="bar-divider"></div>
+    <button class="seasonal-btn" id="seasonal-btn" aria-label="Seasonal flair" title="Seasonal flair">
+      <i class="ti ti-sparkles"></i>
+    </button>
+    <div class="bar-divider"></div>
+    <button class="theme-btn" id="theme-btn" aria-label="Change theme" title="Change theme">
+      <i class="ti ti-palette" id="theme-icon"></i>
+    </button>
+    <div class="bar-divider"></div>
+    <button class="cmd-bar-btn" id="cmd-bar-btn" aria-label="Command palette" title="Command palette (?)">
+      <i class="ti ti-terminal-2"></i>
+    </button>
+    <div class="bar-divider" id="mq-signed-in-divider" hidden></div>
+    <div class="bottom-link" id="mq-signed-in" hidden title="Signed in with Plex">
+      <i class="ti ti-user-check"></i>
+      <span class="bottom-link-text">Signed in as <span data-username></span></span>
+    </div>
+    <div class="bar-divider"></div>
+    <span id="last-refresh" style="font-size:0.5625rem;color:var(--text-dim);letter-spacing:0.07em;text-transform:uppercase;font-family:var(--mono);"></span>
+    <!-- Shared slot: sign-in for guests, sign-out once signed in (js/feature/auth.js). -->
+    <button id="mq-corner-action" aria-label="Sign in" title="Sign in"><i class="ti ti-login"></i></button>
+  </footer>
+
+  <div id="kbd-toast"></div>
 
   <!-- HEATMAP MODAL -->
   <div id="heatmap-overlay" role="dialog" aria-modal="true" aria-label="Activity Heatmap">
     <div id="heatmap-modal">
       <div class="hm-header">
-        <span class="hm-title">Activity</span>
-        <button class="hm-close" id="hm-close-btn" aria-label="Close">&#10005;</button>
+        <span class="hm-title"><i class="ti ti-chart-dots-3"></i> &nbsp;Activity</span>
+        <button class="hm-close" id="hm-close-btn" aria-label="Close">✕</button>
       </div>
       <div class="hm-controls">
         <div class="hm-tabs">
           <button class="hm-tab active" data-hm-tab="calendar">Calendar</button>
           <button class="hm-tab" data-hm-tab="24h">24h Grid</button>
-          <button class="hm-tab" data-hm-tab="map" hidden>Geo Map</button>
+          <button class="hm-tab" data-hm-tab="map">Geo Map</button>
         </div>
         <div class="hm-presets" id="hm-presets">
           <button class="hm-preset active" data-days="30">30d</button>
@@ -183,7 +730,7 @@
           <button class="hm-preset" data-days="365">1yr</button>
         </div>
       </div>
-      <div id="hm-body"><div class="hm-loading">Loading…</div></div>
+      <div id="hm-body"><div class="hm-loading">Loading activity data…</div></div>
       <div class="hm-legend">
         <span>Less</span>
         <div class="hm-legend-cells">
@@ -197,170 +744,214 @@
         <div class="hm-palette-wrap">
           <span>More</span>
           <div class="hm-palette-row" id="hm-palette-row">
-            <button class="hm-pal-swatch active" data-palette="cyber" title="Cyber" style="background:linear-gradient(135deg,#29abe2,#cb86ff)"></button>
-            <button class="hm-pal-swatch" data-palette="ember" title="Ember" style="background:linear-gradient(135deg,#e5a00d,#ef4444)"></button>
-            <button class="hm-pal-swatch" data-palette="matrix" title="Matrix" style="background:linear-gradient(135deg,#22c55e,#83c02a)"></button>
-            <button class="hm-pal-swatch" data-palette="sakura" title="Sakura" style="background:linear-gradient(135deg,#ffb6c1,#ec4899)"></button>
-            <button class="hm-pal-swatch" data-palette="gold" title="Gold" style="background:linear-gradient(135deg,#f6be4e,#b46e00)"></button>
-            <button class="hm-pal-swatch" data-palette="ocean" title="Ocean" style="background:linear-gradient(135deg,#06b6d4,#059669)"></button>
-            <button class="hm-pal-swatch" data-palette="mono" title="Mono" style="background:linear-gradient(135deg,#555,#ddd)"></button>
-          </div>
+          <button class="hm-pal-swatch active" data-palette="cyber"  title="Cyber"  style="background:linear-gradient(135deg,#29abe2,#cb86ff)"></button>
+          <button class="hm-pal-swatch"        data-palette="ember"  title="Ember"  style="background:linear-gradient(135deg,#e5a00d,#ef4444)"></button>
+          <button class="hm-pal-swatch"        data-palette="matrix" title="Matrix" style="background:linear-gradient(135deg,#22c55e,#83c02a)"></button>
+          <button class="hm-pal-swatch"        data-palette="sakura" title="Sakura" style="background:linear-gradient(135deg,#ffb6c1,#ec4899)"></button>
+          <button class="hm-pal-swatch"        data-palette="gold"   title="Gold"   style="background:linear-gradient(135deg,#f6be4e,#b46e00)"></button>
+          <button class="hm-pal-swatch"        data-palette="ocean"  title="Ocean"  style="background:linear-gradient(135deg,#06b6d4,#059669)"></button>
+          <button class="hm-pal-swatch"        data-palette="mono"   title="Mono"   style="background:linear-gradient(135deg,#555,#ddd)"></button>
+        </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- NOW PLAYING BAR -->
-  <div class="now-playing-bar" id="now-playing-bar">
-    <div class="np-header">
-      <div class="np-drag-handle" aria-hidden="true">
-        <svg viewBox="0 0 6 20" width="6" height="20">
-          <circle cx="1.5" cy="1.5" r="1" fill="currentColor"/><circle cx="1.5" cy="5" r="1" fill="currentColor"/>
-          <circle cx="1.5" cy="8.5" r="1" fill="currentColor"/><circle cx="1.5" cy="12" r="1" fill="currentColor"/>
-          <circle cx="1.5" cy="15.5" r="1" fill="currentColor"/><circle cx="1.5" cy="19" r="1" fill="currentColor"/>
-          <circle cx="4.5" cy="1.5" r="1" fill="currentColor"/><circle cx="4.5" cy="5" r="1" fill="currentColor"/>
-          <circle cx="4.5" cy="8.5" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/>
-          <circle cx="4.5" cy="15.5" r="1" fill="currentColor"/><circle cx="4.5" cy="19" r="1" fill="currentColor"/>
-        </svg>
+  <!-- WAVEFORM DEBUG PANEL (Shift+E to toggle) -->
+  <div id="ekg-dbg" style="display:none;position:fixed;bottom:58px;left:8px;z-index:9999;background:rgba(14,14,20,0.92);border:1px solid rgba(41,171,226,0.3);border-radius:7px;padding:5px 10px;align-items:center;gap:10px;font-size:11px;color:var(--text-dim);backdrop-filter:blur(6px);">
+    <span style="color:var(--accent);font-weight:700;letter-spacing:.05em;">WAVE</span>
+    <label style="color:#e5a00d;display:flex;align-items:center;gap:4px;">PX
+      <select id="ekg-dbg-plex" style="background:rgba(0,0,0,0.5);color:var(--text);border:1px solid rgba(229,160,13,0.3);border-radius:3px;font-size:11px;padding:1px 4px;cursor:pointer;">
+        <option value="">auto</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option>
+      </select>
+    </label>
+    <label style="color:var(--accent);display:flex;align-items:center;gap:4px;">JF
+      <select id="ekg-dbg-jf" style="background:rgba(0,0,0,0.5);color:var(--text);border:1px solid rgba(41,171,226,0.3);border-radius:3px;font-size:11px;padding:1px 4px;cursor:pointer;">
+        <option value="">auto</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option>
+      </select>
+    </label>
+    <label style="color:var(--purple);display:flex;align-items:center;gap:4px;">AB
+      <select id="ekg-dbg-abs" style="background:rgba(0,0,0,0.5);color:var(--text);border:1px solid rgba(203,134,255,0.3);border-radius:3px;font-size:11px;padding:1px 4px;cursor:pointer;">
+        <option value="">auto</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- COMMAND PALETTE (? key) -->
+  <div id="cmd-overlay" role="dialog" aria-modal="true" aria-label="Command palette">
+    <div id="cmd-modal">
+      <div id="cmd-drag-handle" aria-hidden="true"></div>
+      <div id="cmd-input-wrap">
+        <i class="ti ti-terminal" id="cmd-icon"></i>
+        <input id="cmd-input" type="text" autocomplete="off" spellcheck="false"
+          placeholder="Type a command or action…">
+        <kbd id="cmd-hint">Esc</kbd>
+        <button id="cmd-close-btn" aria-label="Close">✕</button>
       </div>
-      <div class="np-live"><div class="np-dot"></div><span>Live</span></div>
-      <div class="np-header-spacer"></div>
-      <button class="np-anon-btn" id="np-anon-btn" aria-label="Anonymize usernames" title="Anonymize usernames" hidden><i class="np-icon-ghost">&#128123;</i></button>
-      <button class="np-expand-btn" id="np-expand-btn" data-action="toggleNpExpand" aria-label="Expand details">&#9650;</button>
-      <button class="np-close-tab" id="np-close-tab" data-action="dismissNowPlaying" aria-label="Dismiss">&#10005;</button>
+      <div id="cmd-results"></div>
     </div>
-    <div class="np-body" id="np-body">
-      <div class="np-bar-content" id="np-bar-content">
-        <div class="np-icon" id="np-icon"></div>
-        <img class="np-thumb" id="np-thumb" src="" alt="" style="display:none" data-img-fallback="hide">
-        <div class="np-ticker" id="np-ticker"></div>
-        <div class="np-dots" id="np-dots" aria-hidden="true"></div>
-        <div class="np-progress-sliver" id="np-progress-sliver" aria-hidden="true">
-          <div class="np-progress-sliver-fill" id="np-progress-fill"></div>
-        </div>
+  </div>
+
+  <!-- KEYBOARD SHORTCUTS OVERLAY (Shift+? or via command palette) -->
+  <div id="shortcuts-overlay" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" aria-hidden="true">
+    <div id="shortcuts-modal">
+      <div id="shortcuts-header">
+        <span><i class="ti ti-keyboard"></i> Keyboard Shortcuts</span>
+        <button id="shortcuts-close" aria-label="Close">✕</button>
       </div>
-      <div class="np-expand-panel" id="np-expand-panel" aria-hidden="true">
-        <div class="np-expand-inner" id="np-expand-inner"></div>
+      <div id="shortcuts-body"></div>
+    </div>
+  </div>
+
+  <!-- NOW CASTING FULLSCREEN OVERLAY (Shift+F on desktop, or via command palette) -->
+  <div id="casting-overlay" aria-hidden="true">
+    <div id="casting-bg"></div>
+    <div id="casting-content">
+      <div id="casting-label"><i class="ti ti-cast"></i> Now Casting</div>
+      <img id="casting-poster" src="" alt="" data-img-fallback="hide">
+      <div id="casting-title"></div>
+      <div id="casting-meta"></div>
+      <div id="casting-dots"></div>
+    </div>
+    <button id="casting-close" aria-label="Exit casting mode">✕ Exit <kbd>Esc</kbd></button>
+  </div>
+
+  <!-- LOGIN MODAL (Plex primary, Jellyfin fallback view) -->
+  <div id="mq-login-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mq-login-title">
+    <div id="mq-login-modal">
+      <button id="mq-login-close" aria-label="Close" title="Close">&#x2715;</button>
+      <div id="mq-login-plex-view">
+        <h2 id="mq-login-title"><i class="ti ti-brand-plex"></i> Sign in with Plex</h2>
+        <p id="mq-login-body">Sign in with the Plex account you use for this server to unlock live activity, search, and the activity map. Browsing without signing in still works — you'll just see an anonymized preview.</p>
+        <button id="mq-login-start-btn" class="mq-plex-btn">Sign in with Plex</button>
+        <button id="mq-login-jellyfin-link" class="mq-login-alt-link">Sign in with Jellyfin instead</button>
+        <button id="mq-login-dismiss-btn">Not now</button>
+      </div>
+      <div id="mq-login-jellyfin-view" hidden>
+        <h2 id="mq-jellyfin-title"><i class="ti ti-device-tv"></i> Sign in with Jellyfin</h2>
+        <p id="mq-jellyfin-body">Sign in with your Jellyfin account on this server — you'll see your Jellyfin library and activity.</p>
+        <input id="mq-jellyfin-username" type="text" autocomplete="username" placeholder="Username" class="mq-jellyfin-input">
+        <input id="mq-jellyfin-password" type="password" autocomplete="current-password" placeholder="Password" class="mq-jellyfin-input">
+        <p id="mq-jellyfin-error" role="alert"></p>
+        <button id="mq-jellyfin-submit-btn" class="mq-jellyfin-btn">Sign in</button>
+        <button id="mq-login-use-plex-link" class="mq-login-alt-link">Use Plex instead</button>
       </div>
     </div>
   </div>
-  <button class="np-revive" id="np-revive-btn" data-action="reviveNowPlaying" title="Show live streams">
-    <div class="np-dot"></div><span>Live</span>
-  </button>
 
-  <main>
-    <section class="dashboard-section waveform-section">
-      <div class="ekg-wrap">
-        <canvas id="ekg-canvas" aria-hidden="true"></canvas>
-        <button id="ekg-mode-btn" title="Toggle waveform mode" aria-label="Toggle waveform mode">
-          <i class="ti ti-wave-sine" id="ekg-mode-icon"></i>
-        </button>
+  <!-- OWNER AUTHENTICATOR-CODE MODAL (opened by the hidden trigger, see js/feature/auth.js) -->
+  <div id="mq-owner-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mq-owner-title">
+    <div id="mq-owner-modal">
+      <button id="mq-owner-close" aria-label="Close" title="Close">&#x2715;</button>
+      <h2 id="mq-owner-title">Enter code</h2>
+      <input id="mq-owner-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6"
+        autocomplete="one-time-code" placeholder="••••••" aria-label="6-digit code">
+      <p id="mq-owner-error" role="alert"></p>
+    </div>
+  </div>
+
+  <!-- LOGOUT CONFIRMATION -->
+  <div id="mq-logout-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mq-logout-title">
+    <div id="mq-logout-modal">
+      <h2 id="mq-logout-title">Sign out?</h2>
+      <p id="mq-logout-body">You'll go back to the anonymized guest preview until you sign in again.</p>
+      <button id="mq-logout-confirm-btn" class="mq-logout-btn">Sign out</button>
+      <button id="mq-logout-cancel-btn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- REQUEST CONFIRMATION (non-auto-approve sessions) — replaces the two-tap inline
+       confirm that used to live directly on the card's icon button; a modal reads much
+       more reliably on mobile than a precise double-tap on a 22px icon. -->
+  <div id="rec-confirm-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="rec-confirm-title">
+    <div id="rec-confirm-modal">
+      <h2 id="rec-confirm-title">Request</h2>
+      <p id="rec-confirm-body"></p>
+      <p id="rec-confirm-error" role="alert"></p>
+      <button id="rec-confirm-btn">Request</button>
+      <button id="rec-confirm-cancel-btn">Cancel</button>
+    </div>
+  </div>
+
+  <!-- SEERR AUTO-APPROVE REQUEST PICKER — sessions that can auto-approve their own
+       requests (js/feature/seerr-request-picker.js, resolveSeerrCapabilities in proxy.js)
+       get this instead of the plain two-tap confirm on a New Recommendations card. -->
+  <div id="seerr-picker-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="seerr-picker-title">
+    <div id="seerr-picker-modal">
+      <button id="seerr-picker-close" aria-label="Close" title="Close">&#x2715;</button>
+      <h2 id="seerr-picker-title">Request</h2>
+      <div id="seerr-picker-loading">Loading…</div>
+      <div id="seerr-picker-form" hidden>
+        <label class="seerr-picker-label">Quality Profile
+          <select id="seerr-picker-profile"></select>
+        </label>
+        <label class="seerr-picker-label">Root Folder
+          <select id="seerr-picker-rootfolder"></select>
+        </label>
+        <label class="seerr-picker-label" id="seerr-picker-lang-wrap" hidden>Language Profile
+          <select id="seerr-picker-lang"></select>
+        </label>
+        <label class="seerr-picker-checkbox-label" id="seerr-picker-4k-wrap" hidden>
+          <input type="checkbox" id="seerr-picker-4k-checkbox">
+          Also request 4K (default profile/folder)
+        </label>
+        <p id="seerr-picker-error" role="alert"></p>
+        <button id="seerr-picker-submit-btn">Request</button>
+        <button id="seerr-picker-cancel-btn">Cancel</button>
       </div>
-    </section>
+    </div>
+  </div>
 
-    <!-- SEARCH -->
-    <section class="dashboard-section" id="search-wrap">
-      <input class="search-input" id="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search movies, TV, music, audiobooks… (press /)">
-      <div class="search-results" id="search-results"></div>
-    </section>
-
-    <!-- REQUEST — Seerr + any admin-added custom link cards. Hidden entirely
-         if nothing of this kind is configured, not just left as an empty grid. -->
-    <section class="dashboard-section" id="requests-section-wrap" hidden>
-      <div class="section-divider"><span class="divider-line"></span><h2>Request</h2><span class="divider-line"></span></div>
-      <div id="requests-cards-root" class="cards-grid"></div>
-    </section>
-
-    <!-- WATCH & LISTEN — Plex/Jellyfin/AudioBookShelf. Same graceful-hide rule. -->
-    <section class="dashboard-section" id="watch-section-wrap" hidden>
-      <div class="section-divider"><span class="divider-line"></span><h2>Watch &amp; Listen</h2><span class="divider-line"></span></div>
-      <div id="watch-cards-root" class="cards-grid"></div>
-    </section>
-
-    <!-- ACTIVITY INSIGHTS (Tautulli) -->
-    <section class="dashboard-section" id="insights-wrap" hidden>
-      <button class="insights-header" id="insights-header" aria-expanded="false">
-        <span>Activity Insights</span>
-        <span id="insights-preview" class="insights-preview"></span>
-      </button>
-      <div class="insights-body">
-        <div class="stats-chips" id="stats-chips"></div>
-      </div>
-    </section>
-
-    <!-- NEW RECOMMENDATIONS (movies/tv + audiobooks — personalized, signed-in visitors only) -->
-    <section class="dashboard-section" id="rec-wrap" hidden>
-      <div class="section-divider"><span class="divider-line"></span><h2>New Recommendations</h2><span class="divider-line"></span></div>
-      <div class="carousel-header">
-        <div class="carousel-tabs" id="rec-pills"></div>
-        <div class="carousel-nav">
-          <button class="secondary" id="rec-arrow-left" aria-label="Scroll left">&lsaquo;</button>
-          <button class="secondary" id="rec-arrow-right" aria-label="Scroll right">&rsaquo;</button>
-        </div>
-      </div>
-      <p id="rec-based-on" class="rec-based-on"></p>
-      <div class="carousel-track" id="rec-track"></div>
-    </section>
-
-    <!-- RECENTLY ADDED -->
-    <section class="dashboard-section" id="carousel-section" hidden>
-      <div class="section-divider"><span class="divider-line"></span><h2>Recently Added</h2><span class="divider-line"></span></div>
-      <div class="carousel-header">
-        <div class="carousel-tabs" id="carousel-tabs"></div>
-        <div class="carousel-nav">
-          <button class="secondary" id="carousel-arrow-left" aria-label="Scroll left">&lsaquo;</button>
-          <button class="secondary" id="carousel-arrow-right" aria-label="Scroll right">&rsaquo;</button>
-        </div>
-      </div>
-      <div class="carousel-track" id="carousel-track"></div>
-    </section>
-
-    <!-- COMING SOON -->
-    <section class="dashboard-section" id="upcoming-wrap" hidden>
-      <div class="section-divider"><span class="divider-line"></span><h2>Coming Soon</h2><span class="divider-line"></span></div>
-      <div class="carousel-track" id="upcoming-strip"></div>
-    </section>
-
-    <!-- GUIDES (admin-uploaded PDFs + optional "need access" contact card) —
-         always the last section on the page. -->
-    <section class="dashboard-section" id="guides-wrap" hidden>
-      <div class="resource-dock" id="resource-dock"></div>
-    </section>
-
-  </main>
-
-  <footer id="bookmarks-bar" class="bookmarks-bar" hidden></footer>
-
-  <script src="js/util.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/header-clock.js"></script>
-  <script src="js/theme.js"></script>
-  <script src="js/watch-services.js"></script>
-  <script src="js/anon.js"></script>
-  <script src="js/deeplink.js"></script>
-  <script src="js/search-helpers.js"></script>
-  <script src="js/visitor-auth.js"></script>
-  <script src="js/cards.js"></script>
-  <script src="js/guides.js"></script>
-  <script src="js/bookmarks.js"></script>
-  <script src="js/nowplaying.js"></script>
-  <script src="js/waveform.js"></script>
-  <script src="js/carousel.js"></script>
-  <script src="js/search.js"></script>
-  <script src="js/service-status.js"></script>
-  <script src="js/requests.js"></script>
-  <script src="js/seerr-request-picker.js"></script>
-  <script src="js/recommendations.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/geo-utils.js"></script>
-  <script src="js/heatmap.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/map/geo.js"></script>
-  <script src="js/map/network.js"></script>
-  <script src="js/casting.js"></script>
-  <script src="js/shortcuts.js"></script>
-  <script src="js/command-palette.js"></script>
-  <script src="js/ui-effects.js"></script>
-  <script src="js/seasonal.js"></script>
+  <script src="js/core/config.js?v=2"></script>
+  <script src="js/util/helpers.js?v=9"></script>
+  <script src="js/util/svg-loader.js?v=1"></script>
+  <script src="js/feature/auth.js?v=5"></script>
+  <script src="js/util/geo-utils.js?v=1"></script>
+  <script src="js/feature/deeplink.js?v=1"></script>
+  <script src="js/feature/nowplaying.js?v=20"></script>
+  <script src="js/feature/np-accent.js?v=2"></script>
+  <script src="js/feature/activity-sources.js?v=1"></script>
+  <script src="js/feature/np-bar-render.js?v=5"></script>
+  <script src="js/feature/np-expand-panel.js?v=2"></script>
+  <script src="js/feature/np-dismiss-revive.js?v=1"></script>
+  <script src="js/feature/np-detail-modal.js?v=4"></script>
+  <script src="js/ui/seasonal.js?v=6"></script>
+  <script src="js/feature/search.js?v=5"></script>
+  <script src="js/ui/carousel/scroll.js?v=1"></script>
+  <script src="js/ui/carousel/media-detail.js?v=4"></script>
+  <script src="js/ui/carousel/recently-added.js?v=3"></script>
+  <script src="js/feature/recommendations.js?v=21"></script>
+  <script src="js/feature/seerr-request-picker.js?v=3"></script>
+  <script src="js/ui/theme-logo.js?v=2"></script>
+  <script src="js/ui/theme.js?v=105"></script>
+  <script src="js/ui/theme-ambient-video.js?v=1"></script>
+  <script src="js/themes/abyss.js?v=2"></script>
+  <script src="js/themes/frost.js?v=3"></script>
+  <script src="js/themes/sakura.js?v=2"></script>
+  <script src="js/themes/pixel.js?v=2"></script>
+  <script src="js/themes/nord.js?v=2"></script>
+  <script src="js/themes/solarized.js?v=1"></script>
+  <script src="js/themes/matrix.js?v=1"></script>
+  <script src="js/themes/galaxy.js?v=4"></script>
+  <script src="js/themes/volcanic.js?v=2"></script>
+  <script src="js/themes/firefly.js?v=1"></script>
+  <script src="js/themes/noir.js?v=2"></script>
+  <script src="js/themes/pirate.js?v=1"></script>
+  <script src="js/feature/service-status.js?v=10"></script>
+  <script src="js/feature/requests-cache.js?v=1"></script>
+  <script src="js/feature/requests.js?v=19"></script>
+  <script src="js/feature/upcoming-strip.js?v=7"></script>
+  <script src="js/feature/stats.js?v=2"></script>
+  <script src="js/ui/effects.js?v=4"></script>
+  <script src="js/ui/shortcuts.js?v=1"></script>
+  <script src="js/core/app.js?v=3"></script>
+  <script src="js/ui/waveform.js?v=4"></script>
+  <script src="js/ui/command-palette.js?v=1"></script>
+  <script src="js/feature/casting.js?v=2"></script>
+  <script src="js/feature/heatmap.js?v=4"></script>
+  <script src="js/feature/map.js?v=7"></script>
+  <script src="js/map/geo-math.js?v=1"></script>
+  <script src="js/map/geo.js?v=13"></script>
+  <script src="js/map/network.js?v=10"></script>
 </body>
 </html>

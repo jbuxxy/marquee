@@ -2,63 +2,76 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <script src="js/theme-init.js"></script>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Marquee — Setup</title>
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/themes.css">
-  <link rel="stylesheet" href="css/admin.css">
+  <script src="js/core/prepaint.js"></script>
+  <link rel="icon" href="/branding/favicon">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css"
+    integrity="sha384-ccZHbezhtZWmNy0cg8odL0D/jFU5k5HIls9y78Qd6lWor7rpvFIZtK0fTFG4z456" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css"
+    integrity="sha384-HphS8cQyN+eYiJ5PMbzShG6qZdRtvHPVLPkYb8JwMkmNgaIxrFVDhQe3jIbq3EZ2" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/base-tokens.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/layout-divider-headers.css">
+  <link rel="stylesheet" href="css/cards-carousel.css">
+  <link rel="stylesheet" href="css/admin/admin.css">
 </head>
-<body>
-  <header class="site-header">
-    <h1>Marquee setup</h1>
-    <div class="spacer"></div>
-    <button class="secondary" id="theme-toggle">Toggle theme</button>
-  </header>
+<body class="admin-body">
+  <div class="hex-bg" aria-hidden="true"></div>
+  <div class="page-wrapper admin-page">
+    <div class="header">
+      <div class="logo-area">
+        <div class="logo-wrap"><img class="logo-img" id="logo-img" src="/branding/logo-dark" alt="Marquee"></div>
+      </div>
+      <p class="greeting">Setup</p>
+      <div class="header-accent-line"></div>
+      <p class="sub">Connect your services to get started</p>
+    </div>
+    <main>
+      <section id="login-section">
+        <h2>1. Log in</h2>
+        <p>Use the admin password printed to the container logs on first boot (<code>docker logs &lt;container&gt;</code>).</p>
+        <form id="login-form">
+          <input type="password" id="login-password" placeholder="Admin password" required>
+          <button type="submit">Log in</button>
+        </form>
+        <p id="login-error" class="error-text"></p>
+      </section>
 
-  <main>
-    <section id="login-section">
-      <h2>1. Log in</h2>
-      <p>Use the admin password printed to the container logs on first boot (<code>docker logs &lt;container&gt;</code>).</p>
-      <form id="login-form">
-        <input type="password" id="login-password" placeholder="Admin password" required>
-        <button type="submit">Log in</button>
-      </form>
-      <p id="login-error" class="error-text"></p>
-    </section>
+      <section id="setup-section" class="settings-form" hidden>
+        <h2>2. Required connections</h2>
+        <p>Seerr, and at least one of Plex or Jellyfin, are required before the dashboard unlocks. Everything else can be added later from admin settings.</p>
+        <form id="setup-form">
+          <fieldset data-service="seerr">
+            <legend>Seerr <span class="badge unconfigured">required</span></legend>
+            <label>URL <input type="text" name="services.seerr.url" placeholder="https://seerr.example.com"></label>
+            <label>API key <input type="password" name="services.seerr.apiKey" placeholder="API key"></label>
+            <div class="field-row"><button type="button" class="secondary test-btn" data-test="seerr">Test connection</button><span class="test-result" id="test-result-seerr"></span></div>
+          </fieldset>
+          <fieldset data-service="plex">
+            <legend>Plex <span class="badge unconfigured">one of Plex/Jellyfin required</span></legend>
+            <label>URL <input type="text" name="services.plex.url" placeholder="http://plex.local:32400"></label>
+            <label>Token <input type="password" name="services.plex.token" placeholder="Plex token"></label>
+            <div class="field-row"><button type="button" class="secondary test-btn" data-test="plex">Test connection</button><span class="test-result" id="test-result-plex"></span></div>
+          </fieldset>
+          <fieldset data-service="jellyfin">
+            <legend>Jellyfin <span class="badge unconfigured">one of Plex/Jellyfin required</span></legend>
+            <label>URL <input type="text" name="services.jellyfin.url" placeholder="http://jellyfin.local:8096"></label>
+            <label>API key <input type="password" name="services.jellyfin.apiKey" placeholder="API key"></label>
+            <div class="field-row"><button type="button" class="secondary test-btn" data-test="jellyfin">Test connection</button><span class="test-result" id="test-result-jellyfin"></span></div>
+          </fieldset>
+          <button type="submit">Save and continue</button>
+        </form>
+        <p id="setup-error" class="error-text"></p>
+        <p id="setup-status" class="status-text"></p>
+      </section>
+    </main>
+  </div>
 
-    <section id="setup-section" class="settings-form" hidden>
-      <h2>2. Required connections</h2>
-      <p>Seerr, and at least one of Plex or Jellyfin, are required before the dashboard unlocks. Everything else can be added later from admin settings.</p>
-      <form id="setup-form">
-        <fieldset data-service="seerr">
-          <legend>Seerr <span class="badge unconfigured">required</span></legend>
-          <label>URL <input type="text" name="services.seerr.url" placeholder="https://seerr.example.com"></label>
-          <label>API key <input type="password" name="services.seerr.apiKey" placeholder="API key"></label>
-          <div class="field-row"><button type="button" class="secondary test-btn" data-test="seerr">Test connection</button><span class="test-result" id="test-result-seerr"></span></div>
-        </fieldset>
-        <fieldset data-service="plex">
-          <legend>Plex <span class="badge unconfigured">one of Plex/Jellyfin required</span></legend>
-          <label>URL <input type="text" name="services.plex.url" placeholder="http://plex.local:32400"></label>
-          <label>Token <input type="password" name="services.plex.token" placeholder="Plex token"></label>
-          <div class="field-row"><button type="button" class="secondary test-btn" data-test="plex">Test connection</button><span class="test-result" id="test-result-plex"></span></div>
-        </fieldset>
-        <fieldset data-service="jellyfin">
-          <legend>Jellyfin <span class="badge unconfigured">one of Plex/Jellyfin required</span></legend>
-          <label>URL <input type="text" name="services.jellyfin.url" placeholder="http://jellyfin.local:8096"></label>
-          <label>API key <input type="password" name="services.jellyfin.apiKey" placeholder="API key"></label>
-          <div class="field-row"><button type="button" class="secondary test-btn" data-test="jellyfin">Test connection</button><span class="test-result" id="test-result-jellyfin"></span></div>
-        </fieldset>
-        <button type="submit">Save and continue</button>
-      </form>
-      <p id="setup-error" class="error-text"></p>
-      <p id="setup-status" class="status-text"></p>
-    </section>
-  </main>
-
-  <script src="js/util.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/theme.js"></script>
-  <script src="js/setup-wizard.js"></script>
+  <script src="js/admin/util.js"></script>
+  <script src="js/admin/api.js"></script>
+  <script src="js/admin/setup-wizard.js"></script>
+  <script src="js/admin/brand.js"></script>
 </body>
 </html>

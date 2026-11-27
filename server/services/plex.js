@@ -36,17 +36,25 @@ async function handleSessions(req, res, params, cfg) {
   sendForViewer(req, res, data);
 }
 
-// Only forwards paths that already look like a Plex library resource —
-// library-prefixed, no "..", restricted charset — so this endpoint can't be
-// turned into an open relay for the rest of the Plex host.
-const SAFE_THUMB_PATH = /^\/library\/[A-Za-z0-9/_.-]+$/;
+// Artwork paths only (poster, art, show/season art, logos). A looser "anything under
+// /library/" check would also reach /library/parts/… — the media files themselves.
+const ART_PATH = /^\/library\/metadata\/\d+\/(?:thumb|art|parentThumb|grandparentThumb|grandparentArt|clearLogo)(?:\/\d+)?$/;
 
 async function handleThumb(req, res, params, cfg) {
   if (!requireVisitorAuth(req, res)) return;
   const { query } = parse(req.url, true);
   const thumbPath = query.path;
-  if (typeof thumbPath !== 'string' || thumbPath.includes('..') || !SAFE_THUMB_PATH.test(thumbPath)) {
+  if (typeof thumbPath !== 'string' || !ART_PATH.test(thumbPath)) {
     return sendJson(res, 400, { error: 'invalid thumb path' });
+  }
+  // Plex ignores width/height on the artwork path itself and returns the full-size
+  // original; real resizing goes through its photo transcoder, which takes the artwork
+  // path as an inner url. Thumbnails are a few KB instead of the full poster.
+  const dim = (v) => (typeof v === 'string' && /^\d{1,4}$/.test(v) ? Math.min(parseInt(v, 10), 2000) : null);
+  const w = dim(query.width), h = dim(query.height);
+  if (w || h) {
+    const qs = new URLSearchParams({ width: String(w || h), height: String(h || w), minSize: '1', upscale: '1', url: `${thumbPath}?X-Plex-Token=${cfg.token}` });
+    return forwardImage(res, withToken(cfg, `/photo/:/transcode?${qs}`));
   }
   await forwardImage(res, withToken(cfg, thumbPath));
 }

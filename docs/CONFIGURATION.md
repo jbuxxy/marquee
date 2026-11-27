@@ -29,7 +29,8 @@ wizard instead of showing a dashboard with nothing on it.
 | Jellystat URL / key | `JELLYSTAT_URL` / `JELLYSTAT_KEY` | Same activity insights + heatmap, sourced from Jellyfin playback history — Tautulli's counterpart for Jellyfin. If both Tautulli and Jellystat are configured, whichever tracks the preferred/primary media server (below) wins. |
 | TMDB read access token | `TMDB_READ_TOKEN` | Enriches now-playing/search detail with posters, ratings, overviews |
 | Trakt client ID | `TRAKT_CLIENT_ID` | Enriches the "Coming Soon" digital-release-dates strip (see below) — optional even when that feature is on |
-| ReadMeABook URL / token | `RMAB_URL` / `RMAB_API_TOKEN` | Audiobook recommendations: same-author picks from AudioBookShelf listening history, looked up in ReadMeABook. Needs ABS too. |
+| Llibro URL / API key | `LLIBRO_URL` / `LLIBRO_API_KEY` | Adds an Audiobooks request card, and audiobook recommendations from Llibro's feed (per Plex visitor where Llibro knows them, else the household's). The key is in Llibro → Settings → General. `LLIBRO_PUBLIC_URL` sets the card's link and where book cards open. |
+| Last.fm API key | `LASTFM_API_KEY` | Optional artist bios in music detail popups (genres come from MusicBrainz without a key) |
 
 These are entirely optional. Leaving them unset simply hides the
 corresponding card/feature — nothing else breaks.
@@ -134,21 +135,39 @@ Set from `/admin` → Display.
 |---|---|---|---|
 | Anonymize usernames | `ANONYMIZE_USERS` | `optional` (default) / `always` / `never` | `optional` masks usernames by default but lets each visitor's browser turn it off for themselves; `always`/`never` force the behavior and hide the toggle entirely |
 | Enable seasonal effects | `ENABLE_SEASONAL_EFFECTS` | `true` (default) / `false` | Calendar-driven holiday flair, with a manual override to a specific holiday or off |
-| Enable extra themes | `ENABLE_EXTRA_THEMES` | `true` (default) / `false` | When off, the theme picker only offers dark/light regardless of the full 15-theme list |
+| Enable extra themes | `ENABLE_EXTRA_THEMES` | `true` (default) / `false` | When off, the theme picker only offers Dark and Light |
 
-## Custom links
+## Apps
 
-Not an env var — set from `/admin` → Extra links. Add your own cards
-(rendered in the dashboard's services grid) or bookmark links (rendered in
-the footer) for anything marquee doesn't have a built-in integration for.
-Each entry is a label, URL, a placement (card or bookmark), and an icon +
-hex color chosen from the admin's MDI (Material Design Icons) picker or
-typed in manually. Card-placement links require both an icon and a color;
-bookmark links leave them optional.
+Set from `/admin` → Apps. Add any app or site (Mealie, Homepage, your own tools) and
+choose where it shows:
+
+| Placement | Shows as |
+|---|---|
+| Request row | A card next to Seerr, with a live status dot and an optional short description |
+| Watch & Listen row | A card next to Plex/Jellyfin/AudioBookShelf, with a status dot |
+| Bottom bar | A small link |
+| No card | Nothing on the page: for an app used only to open media (below) |
+
+The logo and color are filled in from the app's name or address, using
+[Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (full color) and
+[Simple Icons](https://simpleicons.org) (brand marks and colors). You can search for
+another logo, use the app's own site icon, use a Material Design icon (`mdi:name`), or
+pick any color. Marquee downloads each logo once and serves it itself. A card whose color
+is close to a built-in accent (gold `#e5a00d`, purple `#cb86ff`, green `#83c02a`, orange
+`#e58325`) takes on that accent's styling in every theme.
+
+**Open media with an app.** An app can take over audiobook and music links: every
+"open" link for an AudioBookShelf item (search, Recently Added, now playing) and for a
+Plex album or track then goes to that app instead of AudioBookShelf or Plexamp. Enter
+paths that are added to the app's address, with placeholders `{absItemId}`,
+`{plexAlbumId}` and `{plexItemId}`. For LlamaAmp: audiobooks `/books/abs/{absItemId}`,
+music `/albums/{plexAlbumId}`. If the app is installed as a PWA, Chrome, Edge and Android
+open these links in it (iOS opens them in Safari).
 
 ## Guides
 
-Not an env var — set from `/admin` → Extra links → Guides. Upload your own
+Not an env var — set from `/admin` → Apps → Guides. Upload your own
 PDF guides (streaming setup instructions, audio app walkthroughs, etc.) and
 they render as a row of pills below the services grid, each linking to its
 uploaded file. Absent entirely with no guides configured. A separate,
@@ -186,7 +205,7 @@ back to the shipped default.
 |---|---|
 | Site name | `SITE_NAME` |
 | Tagline (under the logo) | admin UI only |
-| Theme | `THEME` — any of the 15 theme ids (`dark`, `light`, `cyberpunk`, `synthwave`, `nord`, `dracula`, `solarized`, `matrix`, `abyss`, `galaxy`, `frost`, `volcanic`, `royal`, `retrocrt`, `autumn`) |
+| Theme | `THEME` — `dark` or `light`: the starting theme for guests and first visits. Signed-in visitors can pick any of the 19 themes (or Random) unless extra themes are turned off |
 
 ## Admin access & security
 
@@ -194,6 +213,7 @@ back to the shipped default.
 |---|---|---|
 | Admin password | `ADMIN_PASSWORD` | Hashed on first boot; if unset, marquee generates one and prints it once to `docker logs` |
 | Admin password hash | `ADMIN_PASSWORD_HASH` | Advanced: bring your own `scrypt$...` hash instead |
+| Owner authenticator secret | `OWNER_TOTP_SECRET` | Optional. Base32 TOTP secret for the owner's code sign-in; normally set up in `/admin` → Security instead |
 | Session signing secret | `SESSION_SECRET` | Auto-generated and persisted to `/config/session-secret` if unset |
 | Trust reverse proxy | `TRUST_PROXY` | Set to `true` only behind a reverse proxy that sets `X-Forwarded-Proto` and `X-Real-IP`. Over HTTPS, cookies then get the `Secure` flag and `__Host-` prefix, and login rate limits use the visitor's real IP instead of the proxy's |
 

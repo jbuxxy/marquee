@@ -5,20 +5,28 @@ const { serveStatic } = require('./static');
 const { handleHealth } = require('./routes/health');
 const registerRoutes = require('./routes/register');
 const { resolveAdminPasswordHash } = require('./auth/bootstrap');
-const { loadSessionsFromRedis } = require('./auth/visitorSession');
+const path = require('path');
+const store = require('./lib/store');
+const { configStore, CONFIG_DIR } = require('./config');
+const { loadSessionsFromStore } = require('./auth/visitorSession');
 const { startPush } = require('./lib/push');
 const logger = require('./lib/logger');
 
 const PORT = parseInt(process.env.PORT, 10) || 8080;
 
 async function main() {
+  // Database first (SQLite file in /config, or Postgres with DATABASE_URL): settings,
+  // apps and sign-ins all live there. Awaited so the first request sees them.
+  await store.initStore({ sqliteFile: path.join(CONFIG_DIR, 'marquee.db') });
+  await configStore.attachStore(store);
+  logger.log(`storage: ${store.storeKind()}`);
+  await require('./lib/apps').loadApps();
+  await loadSessionsFromStore();
   // Resolves (and, on a brand new instance, generates + logs) the admin
   // password before accepting any traffic, so it's visible in `docker logs`
   // immediately rather than only after someone tries to log in.
   await resolveAdminPasswordHash();
-  // A no-op if services.redis.url isn't set. Awaited so a restored session
-  // is available for the very first request, not just eventually.
-  await loadSessionsFromRedis();
+
 
   const router = new Router();
   router.get('/healthz', handleHealth);

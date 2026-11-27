@@ -1,0 +1,976 @@
+    /* ── DIVIDER ────────────────────────────────────────────────── */
+    .divider {
+      display: flex; align-items: center; gap: 12px;
+      margin: 1.75rem 0 1.1rem;
+    }
+    /* display:flex above is an author rule, which outranks the UA stylesheet's
+       [hidden]{display:none} — without this, toggleAttribute("hidden", true) sets the
+       attribute but the divider (and its "New Recommendations" label) stays visible. */
+    .divider[hidden] { display: none; }
+    /* Tighter gap between each pair of consecutive carousel sections (Recently Added ->
+       Coming Soon -> Recent Requests -> Recommendations) — otherwise the default 1.75rem
+       divider margin stacks with each section's own margin, ballooning into a huge gap
+       once they're collapsed. */
+    #carousel-section + .divider,
+    #upcoming-wrap + .divider,
+    #req-section + .divider { margin-top: 0.5rem; }
+    /* Tighter gap between each of these 4 headers and its own content below — same
+       reasoning as above, just closing the space on the other side of the divider. */
+    #carousel-divider, #upcoming-divider, #req-divider, #recommendations-divider {
+      margin-bottom: 0.5rem;
+    }
+    .divider-line { flex: 1; height: 0.5px; background: var(--border); position: relative; --divider-glow-rgb: var(--theme-accent-rgb, 41,171,226); }
+    .divider-line::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: rgba(var(--divider-glow-rgb), 0.4);
+      box-shadow: 0 0 8px rgba(var(--divider-glow-rgb), 0.35);
+      opacity: 0;
+      animation: dividerPulse 5s ease-in-out infinite;
+      animation-delay: inherit; /* js/ui/effects.js sets a random delay on the line */
+    }
+    .divider-line:last-child { animation-delay: 2.5s; }
+    /* dividerPulse now pulses in the theme accent, which for noir would be its warm
+       off-white — close, but this bespoke keyframe keeps the exact gray the "everything
+       but the stoplight/cigarette should be gray" request settled on. */
+    [data-theme="noir"] .divider-line { --divider-glow-rgb: 200,198,192; }
+    .divider-label {
+      font-size: 0.6875rem; letter-spacing: 0.13em;
+      text-transform: uppercase; color: var(--text-lo); white-space: nowrap;
+      font-family: var(--mono);
+      text-shadow: 0 0 18px rgba(var(--theme-accent-rgb, 41,171,226), 0.25);
+    }
+    /* Pixel theme's one deliberate font swap — a real 8-bit bitmap-style face on the
+       short, uppercase section labels only ("Request", "Watch & Listen", ...). Scoped
+       here rather than site-wide: Press Start 2P's glyphs are much wider than the
+       site's normal type, so it's safe on short nowrap labels but would wrap/overflow
+       badly on card titles, descriptions, or dynamic movie/show titles of arbitrary
+       length — smaller font-size and tighter letter-spacing than the default above to
+       compensate for the face's own built-in width and spacing. */
+    [data-theme="pixel"] .divider-label {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.5rem; letter-spacing: 0.04em;
+    }
+    /* Same "shrink to compensate for the face's own width" approach as .divider-label
+       above — 0.9rem→0.6rem keeps the tagline reading at roughly its normal footprint
+       instead of visibly growing just because the glyphs themselves are bulkier. */
+    /* The blue subheader under the logo (the dynamic "Halfway through."/"Good
+       afternoon." greeting), not .sub below it — same "shrink to compensate for the
+       face's own width" approach as .divider-label above (1.35rem→0.85rem keeps this at
+       roughly its normal footprint instead of visibly growing). */
+    [data-theme="pixel"] .greeting {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.85rem; letter-spacing: 0.04em;
+    }
+    /* Pills keep their existing fixed 4px/12px padding — a smaller font-size (not the
+       pill's normal 0.625rem) plus tighter letter-spacing (Press Start 2P already reads
+       wide without extra tracking) is what keeps "Movies"/"TV Shows"/etc. fitting in
+       roughly the same pill width instead of forcing them wider. */
+    [data-theme="pixel"] .carousel-tab {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.44rem; letter-spacing: 0.02em;
+    }
+    /* Same footprint-matching treatment extended to request-card / watch-card titles and
+       the resource-guide pill labels — descriptive/sub text below each stays the default
+       font. Press Start 2P's glyphs run especially wide, so these land smaller than the
+       other themes' equivalents, same as the divider/greeting/tab sizes above. */
+    [data-theme="pixel"] .req-card-title {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.33rem; letter-spacing: 0.02em;
+    }
+    [data-theme="pixel"] .carousel-title {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.33rem; letter-spacing: 0.02em;
+    }
+    [data-theme="pixel"] .watch-label {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.39rem; letter-spacing: 0.02em;
+    }
+    [data-theme="pixel"] .resource-pill-label {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.39rem; letter-spacing: 0.02em;
+    }
+    [data-theme="pixel"] .card-label {
+      font-family: "Press Start 2P", var(--mono);
+      font-size: 0.49rem; letter-spacing: 0.02em;
+    }
+
+    /* Every other flashy theme (dark/light stay on the default system font) gets its own
+       matching display font on the same slots as Pixel above — short-label/title text only,
+       never the longer descriptive/body text. Each face has a very different natural glyph
+       width at the same declared font-size (Michroma runs wide, Bebas Neue runs condensed,
+       etc.), so font-size here is individually scaled per theme per selector — measured via
+       rendered text width against the dark-theme baseline — so every theme's label/title
+       takes up roughly the same physical footprint rather than sharing one font-size number. */
+    [data-theme="cyberpunk"] .divider-label       { font-family: "Orbitron", var(--mono); font-size: 0.59rem; }
+    [data-theme="cyberpunk"] .greeting            { font-family: "Orbitron", var(--mono); font-size: 1.25rem; }
+    [data-theme="cyberpunk"] .carousel-tab        { font-family: "Orbitron", var(--mono); font-size: 0.52rem; }
+    [data-theme="cyberpunk"] .req-card-title      { font-family: "Orbitron", var(--mono); font-size: 0.55rem; }
+    [data-theme="cyberpunk"] .carousel-title      { font-family: "Orbitron", var(--mono); font-size: 0.55rem; }
+    [data-theme="cyberpunk"] .watch-label         { font-family: "Orbitron", var(--mono); font-size: 0.64rem; }
+    [data-theme="cyberpunk"] .resource-pill-label { font-family: "Orbitron", var(--mono); font-size: 0.63rem; }
+    [data-theme="cyberpunk"] .card-label          { font-family: "Orbitron", var(--mono); font-size: 0.76rem; }
+
+    /* Warm neon-sign glow on cyberpunk's section title/divider labels — "Request",
+       "Watch & Listen", "Recently Added", "Coming Soon", "Recent Requests", "New
+       Recommendations". Deliberately warm (amber/orange) against the theme's cool
+       pink/purple palette, like a mismatched neon
+       tube in an otherwise blue-lit alley. The flicker uses irregular, non-repeating-looking
+       keyframe percentages (a handful of quick double-blinks rather than one smooth pulse)
+       so it reads as a real neon sign's flicker rather than a clean fade animation. */
+    [data-theme="cyberpunk"] .divider-label {
+      text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00;
+      animation: cyberpunkNeonFlicker 6s linear infinite;
+    }
+    @keyframes cyberpunkNeonFlicker {
+      0%, 100% { opacity: 1; text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      3%  { opacity: 0.4; text-shadow: none; }
+      4%  { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      6%  { opacity: 0.55; text-shadow: 0 0 2px #ffcf7a; }
+      7%  { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      41% { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      42% { opacity: 0.35; text-shadow: none; }
+      43% { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      68% { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      69% { opacity: 0.5; text-shadow: 0 0 3px #ffcf7a; }
+      70% { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+      71% { opacity: 0.45; text-shadow: none; }
+      72% { opacity: 1;   text-shadow: 0 0 4px #ffcf7a, 0 0 10px #ff9d3d, 0 0 18px #ff6a1a, 0 0 32px #ff4d00; }
+    }
+
+    [data-theme="synthwave"] .divider-label       { font-family: "Righteous", var(--mono); font-size: 0.68rem; }
+    [data-theme="synthwave"] .greeting            { font-family: "Righteous", var(--mono); font-size: 1.35rem; }
+    [data-theme="synthwave"] .carousel-tab        { font-family: "Righteous", var(--mono); font-size: 0.6rem; }
+    [data-theme="synthwave"] .req-card-title      { font-family: "Righteous", var(--mono); font-size: 0.61rem; }
+    [data-theme="synthwave"] .carousel-title      { font-family: "Righteous", var(--mono); font-size: 0.61rem; }
+    [data-theme="synthwave"] .watch-label         { font-family: "Righteous", var(--mono); font-size: 0.72rem; }
+    [data-theme="synthwave"] .resource-pill-label { font-family: "Righteous", var(--mono); font-size: 0.69rem; }
+    [data-theme="synthwave"] .card-label          { font-family: "Righteous", var(--mono); font-size: 0.87rem; }
+
+    /* Chrome-text divider labels — a metallic gradient fill (white/steel banding, classic
+       polished-chrome look) via background-clip:text, with a slow shine sweep animating the
+       gradient position, plus a pink/cyan text-shadow underneath (renders fine even with
+       color:transparent) so it reads as chrome catching neon light rather than flat grey
+       text. `color`/`background`/`background-clip` are all `!important` here: `.divider-
+       label-toggle.rotated` (css/style.css:4599) sets its own `color` and `background`
+       (the collapsed-state pill fill) at the same specificity as this rule but later in
+       the file, and — subtly — the `background` shorthand itself implicitly resets
+       `background-clip` to its initial `border-box` as part of expanding to its longhands;
+       since that reset inherits this rule's own !important, the plain `background-clip:
+       text` line below would silently lose to it within this SAME rule unless it's also
+       marked !important. */
+    [data-theme="synthwave"] .divider-label {
+      background: linear-gradient(180deg,
+        #fefeff 0%, #d9e2f0 18%, #8f9bb8 38%, #fefeff 50%,
+        #aab4cf 64%, #fefeff 82%, #ccd3e6 100%) !important;
+      background-size: 100% 300% !important;
+      -webkit-background-clip: text !important; background-clip: text !important;
+      color: transparent !important;
+      text-shadow: 0 0 10px rgba(255,110,199,0.5), 0 0 20px rgba(77,238,234,0.3);
+      animation: synthChromeShine 6s ease-in-out infinite;
+    }
+    @keyframes synthChromeShine {
+      0%, 100% { background-position: 0 0%; }
+      50%      { background-position: 0 100%; }
+    }
+    /* The chevron icon inherits `color` from its parent (color is an inherited property) —
+       without this it would inherit the transparent fill above and vanish. */
+    [data-theme="synthwave"] .divider-chevron { color: var(--text-lo); }
+    /* Kept for explicitness even though var(--accent) now derives from --theme-accent-rgb
+       sitewide (:root) — this restores the chevron's accent color over synthwave's own
+       transparent-fill chrome treatment above. */
+    [data-theme="synthwave"] .divider-label-toggle.rotated .divider-chevron { color: rgb(var(--theme-accent-rgb)); }
+
+    /* Plain, always-legible Skranji — carousel tabs, request-card (movie/show) titles, and
+       resource-pill labels do NOT get the rune treatment below (only divider headers + the
+       top request/watch cards + the greeting do) — these need to stay readable at a
+       glance. */
+    [data-theme="nord"] .carousel-tab        { font-family: "Skranji", var(--mono); font-size: 0.654rem; }
+    [data-theme="nord"] .req-card-title      { font-family: "Skranji", var(--mono); font-size: 0.745rem; }
+    [data-theme="nord"] .carousel-title      { font-family: "Skranji", var(--mono); font-size: 0.745rem; }
+    [data-theme="nord"] .resource-pill-label { font-family: "Skranji", var(--mono); font-size: 0.825rem; }
+
+    /* Nord rune reveal — scoped to just divider headers ("Request"/"Watch & Listen"/
+       "Recently Added"/"Coming Soon"/"Recent Requests"/"New Recommendations" — including
+       the collapsible/toggle ones), the top request-card labels
+       ("Movies & TV"/"Audiobooks"/"Music"/"Recipes"), the watch-card labels ("Plex"/
+       "Jellyfin"/"AudioBookShelf"), and the greeting. Shows real Elder Futhark runes (Noto Sans Runic,
+       genuinely unreadable) by default, and hover magically reveals the plain-English
+       Skranji text underneath, then reverses back out on mouse-leave. Also plays once
+       automatically the moment the theme first applies — no JS trigger needed for that
+       part: the base rule's own `animation` starts fresh from 0% (a brief visible→hidden
+       flash) the instant `[data-theme="nord"] ...` first matches an element, whether
+       that's from an in-session theme switch OR a page load where Nord was already the
+       saved theme, since browsers play a freshly-matched animation from its start
+       regardless of why the match just started.
+
+       Technique: the REAL text (Skranji) sits in normal document flow so the box's own
+       size never changes — its `color` is transparent by default, so it's invisible but
+       still occupies its normal layout space. A `::before` pseudo-element, absolutely
+       positioned + centered over that same box, shows the transliterated rune string
+       (`content: attr(data-rune)`) in a normal visible color. `data-rune` is hardcoded in
+       index.html for the divider labels, computed once at load for the (static) card/
+       watch labels via initNordRuneReveal() in theme.js, and computed once per page load
+       for the greeting (randomized text) directly in its own IIFE in app.js. Divider
+       labels use a `.dl-text` wrapper around just the label text (not the chevron `<i>`,
+       which sits outside it as a sibling) so the rune overlay doesn't cover/obscure the
+       icon; card/watch labels and the greeting have no child icon, so the technique
+       applies straight to the element itself.
+
+       The reveal itself is a real keyframe animation (not a plain 2-point transition) so
+       the glow can BLOOM brighter mid-transition before settling — a flash of aurora
+       light "burning away" the runes to reveal the text beneath, rather than a flat
+       crossfade. Text-shadow returns to `none` at the fully-settled ends of both
+       directions (glow only during the actual transition) — a lingering blur-radius
+       glow at rest was making the small Skranji labels look permanently blurry rather
+       than crisp-with-a-flourish. Two animation PAIRS (rune-layer + real-text-layer),
+       each with a "Show" and "Hide" direction — CSS can't run one animation forwards then
+       backwards on hover-out, so hover swaps which named animation applies, same approach
+       used for Cyberpunk's font-haze earlier this session. */
+    @keyframes nordRuneHide {
+      0%   { opacity: 0; filter: blur(10px) drop-shadow(0 0 4px rgba(72,219,251,0.3)); }
+      45%  { opacity: 0.7; filter: blur(4px) drop-shadow(0 0 22px rgba(72,219,251,0.95)); }
+      100% { opacity: 1; filter: blur(0) drop-shadow(0 0 0 transparent); }
+    }
+    @keyframes nordRuneShow {
+      0%   { opacity: 1; filter: blur(0) drop-shadow(0 0 0 transparent); }
+      45%  { opacity: 0.7; filter: blur(4px) drop-shadow(0 0 22px rgba(72,219,251,0.95)); }
+      100% { opacity: 0; filter: blur(10px) drop-shadow(0 0 4px rgba(72,219,251,0.3)); }
+    }
+    @keyframes nordTextHide {
+      0%   { color: var(--text-lo); text-shadow: none; }
+      45%  { text-shadow: 0 0 26px rgba(190,92,255,0.95); }
+      100% { color: transparent; text-shadow: none; }
+    }
+    @keyframes nordTextShow {
+      0%   { color: transparent; text-shadow: none; }
+      45%  { text-shadow: 0 0 26px rgba(190,92,255,0.95); }
+      100% { color: var(--text-lo); text-shadow: none; }
+    }
+    [data-theme="nord"] .dl-text,
+    [data-theme="nord"] .watch-label,
+    [data-theme="nord"] .card-label,
+    [data-theme="nord"] .greeting {
+      /* Deliberately NO !important on color here: CSS animations cannot override an
+         !important normal declaration (important author rules outrank animations in the
+         cascade regardless of the animated rule's specificity/hover-state) — an earlier
+         version of this rule had !important (needed back when this treatment covered
+         .carousel-tab too, whose .active-movies/etc same-specificity color rules would
+         otherwise leak through) and it silently made the hover reveal do nothing: the
+         animation ran (confirmed via getComputedStyle().animationName) but `color` stayed
+         pinned at the !important transparent value the whole time. Now that scope is just
+         these 4 selectors — none of which have another same-specificity `color` rule
+         elsewhere — plain specificity (0,2,0) is already enough to win against the base
+         (0,1,0) non-nord rule, so !important isn't needed and the animation can actually
+         drive `color`. Keyframes reference var(--text-lo) directly (not through a custom-
+         property indirection) since all 4 selectors reveal to the same color now. */
+      position: relative; display: inline-block; text-align: center; white-space: nowrap;
+      font-family: "Skranji", var(--mono);
+      color: transparent;
+      text-shadow: none;
+      animation: nordTextHide 0.5s ease forwards;
+    }
+    [data-theme="nord"] .dl-text::before,
+    [data-theme="nord"] .watch-label::before,
+    [data-theme="nord"] .card-label::before,
+    [data-theme="nord"] .greeting::before {
+      content: attr(data-rune);
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-family: "Noto Sans Runic", var(--mono);
+      white-space: nowrap; overflow: hidden;
+      color: var(--text-lo);
+      pointer-events: none;
+      animation: nordRuneHide 0.5s ease forwards;
+    }
+    [data-theme="nord"] .dl-text              { font-size: 0.695rem; }
+    [data-theme="nord"] .dl-text::before      { font-size: 0.995rem; }
+    [data-theme="nord"] .watch-label              { font-size: 0.852rem; }
+    [data-theme="nord"] .watch-label::before      { font-size: 0.839rem; }
+    [data-theme="nord"] .card-label              { font-size: 0.993rem; }
+    [data-theme="nord"] .card-label::before      { font-size: 1.14rem; }
+    [data-theme="nord"] .greeting              { font-size: 1.403rem; }
+    [data-theme="nord"] .greeting::before      { font-size: 1.6rem; }
+    /* The shared rune-reveal rule above sets .greeting to `display: inline-block` (needed for
+       its own position:relative + ::before overlay). .dl-text/.watch-label/.card-label are
+       already inline text within their own row/label, so that's harmless there, but .greeting
+       is a block-level <p> sibling of .logo-area (itself inline-block) inside .header's plain
+       block flow — .header has no flex/grid, just text-align:center, so it was the greeting's
+       own block-level display forcing a line break that kept it under the logo. Turning it
+       inline-block put it on the SAME line as .logo-area instead, both centered together
+       side-by-side. Forcing block back (plus width:fit-content so it doesn't stretch full-width
+       and shift its own centered text) fixes it without touching the rune mechanism at all —
+       same fix noir's .greeting already needed for the identical reason. */
+    [data-theme="nord"] .greeting {
+      display: block;
+      width: fit-content;
+      margin-inline: auto;
+    }
+
+    [data-theme="nord"] .divider-label:hover .dl-text,
+    [data-theme="nord"] .watch-label:hover,
+    [data-theme="nord"] .card-label:hover,
+    [data-theme="nord"] .greeting:hover {
+      animation: nordTextShow 0.5s ease forwards;
+    }
+    [data-theme="nord"] .divider-label:hover .dl-text::before,
+    [data-theme="nord"] .watch-label:hover::before,
+    [data-theme="nord"] .card-label:hover::before,
+    [data-theme="nord"] .greeting:hover::before {
+      animation: nordRuneShow 0.5s ease forwards;
+    }
+
+    [data-theme="dracula"] .divider-label       { font-family: "Pirata One", var(--mono); font-size: 0.98rem; }
+    [data-theme="dracula"] .greeting            { font-family: "Pirata One", var(--mono); font-size: 2.09rem; }
+    [data-theme="dracula"] .carousel-tab        { font-family: "Pirata One", var(--mono); font-size: 0.96rem; }
+    [data-theme="dracula"] .req-card-title      { font-family: "Pirata One", var(--mono); font-size: 0.88rem; }
+    [data-theme="dracula"] .carousel-title      { font-family: "Pirata One", var(--mono); font-size: 0.88rem; }
+    [data-theme="dracula"] .watch-label         { font-family: "Pirata One", var(--mono); font-size: 0.99rem; }
+    [data-theme="dracula"] .resource-pill-label { font-family: "Pirata One", var(--mono); font-size: 1.03rem; }
+    [data-theme="dracula"] .card-label          { font-family: "Pirata One", var(--mono); font-size: 1.29rem; }
+
+    [data-theme="solarized"] .divider-label       { font-family: "Fira Code", var(--mono); font-size: 0.65rem; }
+    [data-theme="solarized"] .greeting            { font-family: "Fira Code", var(--mono); font-size: 1.42rem; }
+    [data-theme="solarized"] .carousel-tab        { font-family: "Fira Code", var(--mono); font-size: 0.68rem; }
+    [data-theme="solarized"] .req-card-title      { font-family: "Fira Code", var(--mono); font-size: 0.52rem; }
+    [data-theme="solarized"] .carousel-title      { font-family: "Fira Code", var(--mono); font-size: 0.52rem; }
+    [data-theme="solarized"] .watch-label         { font-family: "Fira Code", var(--mono); font-size: 0.62rem; }
+    [data-theme="solarized"] .resource-pill-label { font-family: "Fira Code", var(--mono); font-size: 0.67rem; }
+    [data-theme="solarized"] .card-label          { font-family: "Fira Code", var(--mono); font-size: 0.81rem; }
+
+    /* Blinking terminal cursor — a classic block cursor (▊) appended after every divider
+       header (.dl-text already wraps every one except "Coming Soon", added earlier this
+       session for Nord's rune reveal but present in the DOM regardless of theme, so no
+       markup changes needed here) and the greeting. Solid color (the theme's one existing
+       accent, cyan) rather than cycling through the ring's 5-color set above — a moving
+       target is right for a hover-only ring, wrong for text that's on-screen at rest. */
+    [data-theme="solarized"] .dl-text::after,
+    [data-theme="solarized"] .greeting::after {
+      content: "\258A";
+      display: inline-block;
+      margin-left: 0.15em;
+      color: rgb(var(--theme-accent-rgb));
+      animation: solarCursorBlink 1s steps(1) infinite;
+    }
+    @keyframes solarCursorBlink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+    [data-theme="matrix"] .divider-label       { font-family: "Share Tech Mono", var(--mono); font-size: 0.73rem; }
+    [data-theme="matrix"] .greeting            { font-family: "Share Tech Mono", var(--mono); font-size: 1.55rem; }
+    [data-theme="matrix"] .carousel-tab        { font-family: "Share Tech Mono", var(--mono); font-size: 0.8rem; }
+    [data-theme="matrix"] .req-card-title      { font-family: "Share Tech Mono", var(--mono); font-size: 0.6rem; }
+    [data-theme="matrix"] .carousel-title      { font-family: "Share Tech Mono", var(--mono); font-size: 0.6rem; }
+    [data-theme="matrix"] .watch-label         { font-family: "Share Tech Mono", var(--mono); font-size: 0.7rem; }
+    [data-theme="matrix"] .resource-pill-label { font-family: "Share Tech Mono", var(--mono); font-size: 0.78rem; }
+    [data-theme="matrix"] .card-label          { font-family: "Share Tech Mono", var(--mono); font-size: 0.91rem; }
+
+    /* Binary-glitch state (JS-driven, see initMatrixGlitch/matrixRunGlitch in
+       theme.js) — while an element's text is being scrambled into/out of 0s and 1s,
+       this class forces it into pure Matrix green with a red/cyan chromatic-split
+       text-shadow and a fast sub-pixel jitter, same "real glitch" language as a VHS
+       tracking error or a corrupted terminal, not just a color fade. display:
+       inline-block (not each theme's own display, which for .dl-text is plain inline)
+       so the jitter transform applies reliably. Text length never changes during the
+       scramble (render() in theme.js always emits one output character per source
+       character), so there's no layout jump for this to worry about, unlike Nord's
+       rune reveal. */
+    [data-theme="matrix"] .matrix-glitching {
+      display: inline-block;
+      color: #00ff41 !important;
+      text-shadow:
+        -1.5px 0 rgba(255,0,60,0.7),
+        1.5px 0 rgba(0,240,255,0.7),
+        0 0 8px rgba(0,255,65,0.85);
+      animation: matrixGlitchJitter 0.1s steps(2) infinite;
+    }
+    @keyframes matrixGlitchJitter {
+      0%   { transform: translate(0, 0); }
+      25%  { transform: translate(-1px, 1px); }
+      50%  { transform: translate(1px, 0); }
+      75%  { transform: translate(-1px, -1px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    [data-theme="abyss"] .divider-label       { font-family: "Comfortaa", var(--mono); font-size: 0.67rem; }
+    [data-theme="abyss"] .greeting            { font-family: "Comfortaa", var(--mono); font-size: 1.27rem; }
+    [data-theme="abyss"] .carousel-tab        { font-family: "Comfortaa", var(--mono); font-size: 0.59rem; }
+    [data-theme="abyss"] .req-card-title      { font-family: "Comfortaa", var(--mono); font-size: 0.61rem; }
+    [data-theme="abyss"] .carousel-title      { font-family: "Comfortaa", var(--mono); font-size: 0.61rem; }
+    [data-theme="abyss"] .watch-label         { font-family: "Comfortaa", var(--mono); font-size: 0.7rem; }
+    [data-theme="abyss"] .resource-pill-label { font-family: "Comfortaa", var(--mono); font-size: 0.67rem; }
+    [data-theme="abyss"] .card-label          { font-family: "Comfortaa", var(--mono); font-size: 0.82rem; }
+
+    [data-theme="galaxy"] .divider-label       { font-family: "Michroma", var(--mono); font-size: 0.48rem; }
+    [data-theme="galaxy"] .greeting            { font-family: "Michroma", var(--mono); font-size: 1.03rem; }
+    [data-theme="galaxy"] .carousel-tab        { font-family: "Michroma", var(--mono); font-size: 0.44rem; }
+    [data-theme="galaxy"] .req-card-title      { font-family: "Michroma", var(--mono); font-size: 0.49rem; }
+    [data-theme="galaxy"] .carousel-title      { font-family: "Michroma", var(--mono); font-size: 0.49rem; }
+    [data-theme="galaxy"] .watch-label         { font-family: "Michroma", var(--mono); font-size: 0.56rem; }
+    [data-theme="galaxy"] .resource-pill-label { font-family: "Michroma", var(--mono); font-size: 0.52rem; }
+    [data-theme="galaxy"] .card-label          { font-family: "Michroma", var(--mono); font-size: 0.64rem; }
+
+    [data-theme="frost"] .divider-label       { font-family: "Quicksand", var(--mono); font-size: 0.71rem; }
+    [data-theme="frost"] .greeting            { font-family: "Quicksand", var(--mono); font-size: 1.42rem; }
+    [data-theme="frost"] .carousel-tab        { font-family: "Quicksand", var(--mono); font-size: 0.63rem; }
+    [data-theme="frost"] .req-card-title      { font-family: "Quicksand", var(--mono); font-size: 0.67rem; }
+    [data-theme="frost"] .carousel-title      { font-family: "Quicksand", var(--mono); font-size: 0.67rem; }
+    [data-theme="frost"] .watch-label         { font-family: "Quicksand", var(--mono); font-size: 0.8rem; }
+    [data-theme="frost"] .resource-pill-label { font-family: "Quicksand", var(--mono); font-size: 0.74rem; }
+    [data-theme="frost"] .card-label          { font-family: "Quicksand", var(--mono); font-size: 0.93rem; }
+
+    [data-theme="volcanic"] .divider-label       { font-family: "Bebas Neue", var(--mono); font-size: 1.03rem; }
+    [data-theme="volcanic"] .greeting            { font-family: "Bebas Neue", var(--mono); font-size: 2.12rem; }
+    [data-theme="volcanic"] .carousel-tab        { font-family: "Bebas Neue", var(--mono); font-size: 0.96rem; }
+    [data-theme="volcanic"] .req-card-title      { font-family: "Bebas Neue", var(--mono); font-size: 0.95rem; }
+    [data-theme="volcanic"] .carousel-title      { font-family: "Bebas Neue", var(--mono); font-size: 0.95rem; }
+    [data-theme="volcanic"] .watch-label         { font-family: "Bebas Neue", var(--mono); font-size: 1.08rem; }
+    [data-theme="volcanic"] .resource-pill-label { font-family: "Bebas Neue", var(--mono); font-size: 1.11rem; }
+    [data-theme="volcanic"] .card-label          { font-family: "Bebas Neue", var(--mono); font-size: 1.35rem; }
+
+    [data-theme="royal"] .divider-label       { font-family: "Cinzel", var(--mono); font-size: 0.69rem; }
+    [data-theme="royal"] .greeting            { font-family: "Cinzel", var(--mono); font-size: 1.31rem; }
+    [data-theme="royal"] .carousel-tab        { font-family: "Cinzel", var(--mono); font-size: 0.64rem; }
+    [data-theme="royal"] .req-card-title      { font-family: "Cinzel", var(--mono); font-size: 0.55rem; }
+    [data-theme="royal"] .carousel-title      { font-family: "Cinzel", var(--mono); font-size: 0.55rem; }
+    [data-theme="royal"] .watch-label         { font-family: "Cinzel", var(--mono); font-size: 0.65rem; }
+    [data-theme="royal"] .resource-pill-label { font-family: "Cinzel", var(--mono); font-size: 0.65rem; }
+    [data-theme="royal"] .card-label          { font-family: "Cinzel", var(--mono); font-size: 0.81rem; }
+
+    [data-theme="retrocrt"] .divider-label       { font-family: "VT323", var(--mono); font-size: 1rem; }
+    [data-theme="retrocrt"] .greeting            { font-family: "VT323", var(--mono); font-size: 1.92rem; }
+    [data-theme="retrocrt"] .carousel-tab        { font-family: "VT323", var(--mono); font-size: 0.96rem; }
+    [data-theme="retrocrt"] .req-card-title      { font-family: "VT323", var(--mono); font-size: 0.9rem; }
+    [data-theme="retrocrt"] .carousel-title      { font-family: "VT323", var(--mono); font-size: 0.9rem; }
+    [data-theme="retrocrt"] .watch-label         { font-family: "VT323", var(--mono); font-size: 1.02rem; }
+    [data-theme="retrocrt"] .resource-pill-label { font-family: "VT323", var(--mono); font-size: 0.93rem; }
+    [data-theme="retrocrt"] .card-label          { font-family: "VT323", var(--mono); font-size: 1.21rem; }
+
+    /* Retro CRT — phosphor ghost-trail on divider/greeting header hover. Scoped to
+       .dl-text (excludes "Coming Soon", same mechanism as every other theme's divider
+       effect) and .greeting only — NOT card/watch labels, a narrower scope than Nord's or
+       the old Royal wax-seal's shared 4-selector treatment, since this is a decorative
+       flourish rather than a content-gating reveal. Mimics real CRT phosphor persistence:
+       a bright flash with a slight red/teal chromatic offset (afterimage "ghosting," the
+       same red/green/blue triad already established for this theme's aperture-grille
+       mask), blooming in then settling to a soft steady glow that holds for as long as the
+       header stays hovered. A single keyframe, not a paired show/hide pair — unlike Nord's
+       rune-reveal this isn't hiding/revealing content identity, just a glow flourish, so
+       unhover snapping straight back to the static `text-shadow: none` base is fine rather
+       than needing a graceful reverse-animation. */
+    [data-theme="retrocrt"] .dl-text,
+    [data-theme="retrocrt"] .greeting {
+      display: inline-block;
+      text-shadow: none;
+    }
+    [data-theme="retrocrt"] .divider-label:hover .dl-text,
+    [data-theme="retrocrt"] .greeting:hover {
+      animation: retroPhosphorGhost 0.9s ease-out forwards;
+    }
+    @keyframes retroPhosphorGhost {
+      0%   { text-shadow: none; }
+      20%  { text-shadow: 0 0 5px rgba(255,255,255,1), 0 3px 0 rgba(60,220,90,0.85), 0 -3px 0 rgba(255,60,60,0.8), 0 0 26px rgba(255,225,160,0.95); }
+      100% { text-shadow: 0 0 9px rgba(255,225,160,0.7), 0 1.5px 0 rgba(60,220,90,0.4), 0 -1.5px 0 rgba(255,60,60,0.35); }
+    }
+
+    [data-theme="sakura"] .divider-label       { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.59rem; }
+    [data-theme="sakura"] .greeting            { font-family: "Sawarabi Mincho", var(--mono); font-size: 1.22rem; }
+    [data-theme="sakura"] .carousel-tab        { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.56rem; }
+    [data-theme="sakura"] .req-card-title      { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.63rem; }
+    [data-theme="sakura"] .carousel-title      { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.63rem; }
+    [data-theme="sakura"] .watch-label         { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.74rem; }
+    [data-theme="sakura"] .resource-pill-label { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.72rem; }
+    [data-theme="sakura"] .card-label          { font-family: "Sawarabi Mincho", var(--mono); font-size: 0.87rem; }
+
+    /* Sakura divider-header + greeting hover — a shiny shuriken spins across the label
+       once (a first version used a drifting petal, matching the falling-petal motif, but
+       the user asked to swap it for a shuriken to tie into the ninja instead). Purely
+       additive over already-visible text (unlike Nord's rune-reveal, which hides text by
+       default and needs a Show/Hide keyframe pair to reverse cleanly on mouse-out) — this
+       only ever needs a plain `:hover { animation }` that falls back to the invisible base
+       rule when the mouse leaves, no reverse-state handling required. Travels via `left`
+       (a % of the containing block's width, since `.dl-text`/`.greeting` are the
+       `position: relative` ancestor) rather than `transform: translate()` — translate()'s
+       percentages resolve against the SHURIKEN's own 9px box, not the label, which is why
+       an earlier version barely crept a few px rightward instead of crossing the label
+       (worst on `.greeting`, whose text sits near the left edge, so the near-stationary
+       spin read as happening "at the edge of the screen"). `top` stays fixed at 50% (via
+       the base rule's `margin-top: -4.5px`) for the whole animation so the path is a
+       straight horizontal line, no vertical wobble. Rotation uses the independent CSS
+       `rotate` property (not the `transform` shorthand) so it composes cleanly with the
+       `left`-driven horizontal travel. .greeting hovers directly (no child wrapper the way
+       dividers use .dl-text — it has no icon to avoid overlapping, so the effect applies
+       straight to the element itself, same as
+       Royal's greeting hover). */
+    [data-theme="sakura"] .dl-text { position: relative; }
+    /* .greeting is a block-level <p> (full container width, centered via .header's
+       text-align:center) — its own box was the whole header width, not the "Welcome."/
+       "Good evening." text itself, so the shuriken's `left: 0%-100%` traveled across
+       that whole width instead of just the word.
+       A first fix used `display: inline-block` to shrink the box to the text — but
+       `.logo-area` (the element right before this one in .header) is ALSO
+       inline-block, and adjacent inline-level boxes flow side by side on the same
+       line, not stacked, so the greeting ended up floating next to the logo instead of
+       below it. `width: fit-content` keeps this a normal block (stacks below the logo
+       like every other theme) while still shrinking its own box to the text width;
+       `margin-inline: auto` re-centers that now-narrower block, since `.header`'s
+       `text-align: center` only centers INLINE content, not a block-level box (even a
+       fit-content one). */
+    [data-theme="sakura"] .greeting { position: relative; display: block; width: fit-content; margin-inline: auto; }
+    [data-theme="sakura"] .dl-text::after,
+    [data-theme="sakura"] .greeting::after {
+      content: "";
+      position: absolute;
+      left: 0; top: 50%;
+      width: 15px; height: 15px;
+      margin-top: -7.5px;
+      /* Classic 4-point throwing-star silhouette — a point at each compass direction with
+         a concave notch between each pair, the standard shuriken clip-path shape. */
+      clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+      /* A streaky metallic gradient (not a flat color) is what actually sells "shiny" —
+         combined with the fast multi-rotation spin below, the bright/dark bands sweep
+         across as it turns, reading as light catching polished metal rather than a static
+         gray shape that merely rotates. */
+      background: linear-gradient(135deg, #7d838f 0%, #eef1f6 22%, #9298a4 40%, #ffffff 52%, #8a8f9b 68%, #d5d9e0 85%, #6b7078 100%);
+      box-shadow: 0 0 3px rgba(230,235,245,0.6);
+      opacity: 0;
+      rotate: 0deg;
+      scale: 1;
+      pointer-events: none;
+    }
+    /* Straight left-to-right crossing (via `left`, see comment above), ending in a bright
+       "glint" flare — a scale/brightness spike right before it exits — rather than just
+       fading out mid-spin, so the finish reads as a flash of light catching the blade. */
+    @keyframes sakuraDlShurikenSpin {
+      0%   { left: -4%; opacity: 0; rotate: 0deg; box-shadow: 0 0 3px rgba(230,235,245,0.6); }
+      10%  { opacity: 1; }
+      88%  { left: 100%; opacity: 1; rotate: 900deg; box-shadow: 0 0 3px rgba(230,235,245,0.6); scale: 1; }
+      95%  { left: 104%; rotate: 990deg; opacity: 1; scale: 1.7; box-shadow: 0 0 12px 4px rgba(255,255,255,0.95); }
+      100% { left: 109%; opacity: 0; rotate: 1080deg; scale: 1; box-shadow: 0 0 2px rgba(230,235,245,0); }
+    }
+    [data-theme="sakura"] .divider-label:hover .dl-text::after,
+    [data-theme="sakura"] .greeting:hover::after {
+      animation: sakuraDlShurikenSpin 0.9s ease-out;
+    }
+
+    [data-theme="firefly"] .divider-label       { font-family: "Caveat", var(--mono); font-size: 0.82rem; }
+    [data-theme="firefly"] .greeting            { font-family: "Caveat", var(--mono); font-size: 1.74rem; }
+    [data-theme="firefly"] .carousel-tab        { font-family: "Caveat", var(--mono); font-size: 0.8rem; }
+    [data-theme="firefly"] .req-card-title      { font-family: "Caveat", var(--mono); font-size: 0.88rem; }
+    [data-theme="firefly"] .carousel-title      { font-family: "Caveat", var(--mono); font-size: 0.88rem; }
+    [data-theme="firefly"] .watch-label         { font-family: "Caveat", var(--mono); font-size: 1.14rem; }
+    [data-theme="firefly"] .resource-pill-label { font-family: "Caveat", var(--mono); font-size: 1.07rem; }
+    [data-theme="firefly"] .card-label          { font-family: "Caveat", var(--mono); font-size: 1.29rem; }
+
+    /* These 8 sizes used to run ~15% LARGER than the base (non-themed) size for each selector
+       — reasonable if the goal were "look similar-sized," since Special Elite's x-height reads
+       smaller than the sans stack's at an identical rem value, but wrong for actual layout:
+       Special Elite is also measurably WIDER per character (confirmed by rendering matched
+       sample strings off-screen and comparing scrollWidth — mixed-case text came out
+       17-27% wider at equal font-size), so stacking a bigger rem on top of an already-wider
+       font compounded into real overflow ("AudiobookShelf" and friends running past their
+       containers). Sizes below are reverse-engineered per selector by measuring representative
+       sample text in both fonts and solving for the Special Elite size that reproduces the
+       base font's rendered width (confirmed within ~0.2% per selector) rather than guessing at
+       a flat percentage — .divider-label/.carousel-tab are uppercase (text-transform), where
+       Special Elite actually runs narrower than lowercase text would, so those two land ABOVE
+       their base size while the other six land below it. */
+    [data-theme="noir"] .divider-label       { font-family: "Special Elite", var(--mono); font-size: 0.788rem; }
+    /* .greeting's size here is intentionally NOT part of the width-matching scheme the other
+       7 selectors below use — unlike those (each sharing a row with an icon/chevron they'd
+       overflow past), .greeting is a lone centered <p> with nothing to match widths against,
+       so it's sized for comparable visual weight to other themes' greetings instead. */
+    [data-theme="noir"] .greeting            { font-family: "Special Elite", var(--mono); font-size: 1.6rem; }
+    [data-theme="noir"] .carousel-tab        { font-family: "Special Elite", var(--mono); font-size: 0.698rem; }
+    [data-theme="noir"] .req-card-title      { font-family: "Special Elite", var(--mono); font-size: 0.537rem; }
+    [data-theme="noir"] .carousel-title      { font-family: "Special Elite", var(--mono); font-size: 0.537rem; }
+    [data-theme="noir"] .watch-label         { font-family: "Special Elite", var(--mono); font-size: 0.694rem; }
+    [data-theme="noir"] .resource-pill-label { font-family: "Special Elite", var(--mono); font-size: 0.640rem; }
+    [data-theme="noir"] .card-label          { font-family: "Special Elite", var(--mono); font-size: 0.762rem; }
+
+    /* Pirate Ship — "Pirata One" (per feedback: Sancreek read as western-saloon, not pirate;
+       Pirata One is the weathered-blackletter "pirate flag" face). NOTE: Dracula uses the same
+       family (flagged to the user — the two themes are never on screen together). The sizes are
+       copied verbatim from Dracula's block above, which already solved the width-matching
+       exercise for this exact family against these exact elements. */
+    [data-theme="pirate"] .divider-label       { font-family: "Pirata One", var(--mono); font-size: 0.98rem; }
+    /* Same exception as noir's .greeting above — not width-matched, sized for visual weight
+       instead since there's nothing alongside it to overflow past. */
+    [data-theme="pirate"] .greeting            { font-family: "Pirata One", var(--mono); font-size: 2.09rem; }
+    [data-theme="pirate"] .carousel-tab        { font-family: "Pirata One", var(--mono); font-size: 0.96rem; }
+    [data-theme="pirate"] .req-card-title      { font-family: "Pirata One", var(--mono); font-size: 0.88rem; }
+    [data-theme="pirate"] .carousel-title      { font-family: "Pirata One", var(--mono); font-size: 0.88rem; }
+    [data-theme="pirate"] .watch-label         { font-family: "Pirata One", var(--mono); font-size: 0.99rem; }
+    [data-theme="pirate"] .resource-pill-label { font-family: "Pirata One", var(--mono); font-size: 1.03rem; }
+    [data-theme="pirate"] .card-label          { font-family: "Pirata One", var(--mono); font-size: 1.29rem; }
+
+    /* Pirate Ship card-hover — "lantern glow": same always-on-ring/hover-toggles-opacity
+       convention as Royal/Sakura/Firefly above, using Firefly's pulsing-glow technique (a
+       uniform ring whose intensity breathes via an animated drop-shadow) rather than Royal/
+       Sakura's rotating shine — reads as lantern-light catching the card rather than a beam
+       sweeping across a surface. Paired with a warm rim box-shadow on the card itself on
+       hover, like a lantern brought close. */
+    [data-theme="pirate"] .card::before,
+    [data-theme="pirate"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 3px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: rgba(255,214,130,1);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      transition: opacity 0.2s ease;
+      animation: pirateRingGlow 2.2s ease-in-out infinite;
+    }
+    [data-theme="pirate"] .card:hover::before,
+    [data-theme="pirate"] .watch-card:hover::before {
+      opacity: 1;
+    }
+    @keyframes pirateRingGlow {
+      0%, 100% { filter: drop-shadow(0 0 6px rgba(255,205,110,0.75)); }
+      50%      { filter: drop-shadow(0 0 22px rgba(255,205,110,1)); }
+    }
+    /* Reported as "very very unnoticeable" against the dark footage — the ring alone wasn't
+       enough, so hover now also warms the card's own border and washes a faint amber into its
+       glass background, like a lantern held right up to it. */
+    [data-theme="pirate"] .card:hover,
+    [data-theme="pirate"] .watch-card:hover {
+      border-color: rgba(232,176,84,0.85);
+      background: rgba(46,38,26,0.72);
+      box-shadow: 0 0 30px 0 rgba(255,205,110,0.5), 0 12px 36px -8px rgba(232,176,84,0.6);
+    }
+    /* "Cards and headers" hover — the card/watch titles themselves warm up to lantern-amber
+       with a soft glow on hover (same lantern family as the ring, kept as a plain color/
+       text-shadow transition rather than a sweep). position:relative is the same paint-order
+       fix noir's labels needed — without it the absolutely-positioned .card-shine tilt overlay
+       paints above these static labels and eats their :hover entirely. */
+    [data-theme="pirate"] .watch-label,
+    [data-theme="pirate"] .card-label,
+    [data-theme="pirate"] .divider-label {
+      position: relative;
+      transition: color 0.2s ease, text-shadow 0.2s ease;
+    }
+    [data-theme="pirate"] .watch-label:hover,
+    [data-theme="pirate"] .card-label:hover,
+    [data-theme="pirate"] .divider-label:hover {
+      color: #ffd98f;
+      text-shadow: 0 0 10px rgba(255,205,110,0.9), 0 0 26px rgba(255,205,110,0.5);
+    }
+
+    /* Pirate Ship greeting — "lantern flicker": an always-on ambient glow (same "passive
+       atmosphere" convention as Dracula's torches) — a warm amber text-shadow whose blur/
+       intensity wavers on irregular keyframe stops (not evenly spaced) so it reads as nearby
+       lantern light guttering rather than a metronomic pulse — plus a hover state that
+       flares it up bright, like leaning in toward the lantern. Rest color: the theme accent
+       (inherited from base .greeting) — an explicit #29abe2 blue override lived here for one
+       iteration ("should be that same blue") before being reverted per changed-mind feedback:
+       the greeting should match the theme's own font color, the way the Activity Insights
+       header already does. */
+    [data-theme="pirate"] .greeting {
+      animation: pirateLanternFlicker 3.2s ease-in-out infinite;
+      transition: color 0.3s ease;
+    }
+    [data-theme="pirate"] .greeting:hover {
+      color: #f4e3b5;
+      animation: none;
+      text-shadow: 0 0 12px rgba(235,200,120,0.95), 0 0 30px rgba(235,200,120,0.55), 0 0 50px rgba(214,178,99,0.35);
+    }
+    @keyframes pirateLanternFlicker {
+      0%, 100% { text-shadow: 0 0 8px rgba(224,190,105,0.55), 0 0 18px rgba(224,190,105,0.25); }
+      22%      { text-shadow: 0 0 12px rgba(224,190,105,0.8), 0 0 26px rgba(224,190,105,0.45); }
+      38%      { text-shadow: 0 0 7px rgba(224,190,105,0.45), 0 0 15px rgba(224,190,105,0.2); }
+      55%      { text-shadow: 0 0 14px rgba(224,190,105,0.9), 0 0 30px rgba(224,190,105,0.5); }
+      70%      { text-shadow: 0 0 8px rgba(224,190,105,0.6), 0 0 19px rgba(224,190,105,0.3); }
+      85%      { text-shadow: 0 0 11px rgba(224,190,105,0.75), 0 0 24px rgba(224,190,105,0.4); }
+    }
+
+    /* Film Noir — "spotlight catching the text" sweep on hover, across all 4 shared label
+       elements (same full-coverage convention as Nord/Firefly, not the narrower single- or
+       two-element scope some other themes use). Reuses Royal's proven background-clip:text +
+       animated background-position mechanism (a single continuous beam gliding across, not a
+       multi-stop bloom-and-settle — that lesson was already learned once) but the sweep band
+       itself is several thin alternating light/dark sub-bands with the theme's red accent
+       flashing at the center, instead of one smooth gold band — reads as light slicing
+       through blinds and catching the name, not a shine. A brief text-shadow bloom layered on
+       top gives it a punchier "flashbulb" beat than Royal's calmer glide. */
+    [data-theme="noir"] .watch-label,
+    [data-theme="noir"] .card-label {
+      /* Without this, these stay position:static and paint BELOW the absolutely-positioned
+         .card-shine mouse-tilt overlay (js/ui-effects.js's card 3D tilt effect expands it to
+         height:100% on any mousemove within the card) — a positioned element always paints
+         above a static one regardless of DOM order, so .watch-label/.card-label would
+         otherwise never actually receive :hover once the cursor has touched the card at all.
+         Firefly's hover swarm hit this same requirement first (see its own comment). */
+      position: relative;
+      background-image: linear-gradient(100deg,
+        var(--text-lo) 0%, var(--text-lo) 34%,
+        #fff 37%, var(--text-lo) 40%,
+        #fff 43%, rgba(var(--theme-accent-rgb), 0.95) 47%, #fff 51%,
+        var(--text-lo) 54%, #fff 57%, var(--text-lo) 60%,
+        var(--text-lo) 100%);
+      background-size: 280% 100%;
+      background-position: 100% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 0 rgba(var(--theme-accent-rgb), 0);
+      transition: background-position 0.9s ease, text-shadow 0.4s ease;
+    }
+    [data-theme="noir"] .watch-label:hover,
+    [data-theme="noir"] .card-label:hover {
+      background-position: 0% 0;
+      text-shadow: 0 0 14px rgba(var(--theme-accent-rgb), 0.85);
+    }
+
+    /* Film Noir greeting + every divider header hover — a lit cigarette, not the blinds-sweep
+       the card/watch labels above use: the last character (wrapped in .noir-cig-tip by
+       initNoirCigarette() in theme.js, since CSS has no ::last-letter — covers .greeting and
+       every .dl-text, "Coming Soon" naturally excluded since that span has no .dl-text child
+       at all) flares red like a drag being taken, then a dense, continuous wisp rises off it
+       for as long as the hover lasts — a soft blurred-blob-rising technique, same family as
+       embers/petals elsewhere in the file. */
+    [data-theme="noir"] .greeting,
+    [data-theme="noir"] .dl-text {
+      color: var(--text-lo);
+      transition: color 0.6s ease;
+    }
+    [data-theme="noir"] .greeting {
+      display: block;
+      width: fit-content;
+      margin-inline: auto;
+    }
+    [data-theme="noir"] .greeting:hover,
+    [data-theme="noir"] .divider-label:hover .dl-text {
+      color: var(--text-hi);
+    }
+    [data-theme="noir"] .noir-cig-tip {
+      position: relative;
+      display: inline-block;
+      /* Explicitly var(--text-lo), NOT `inherit`: the parent .greeting/.dl-text is ALSO
+         transitioning its own color (--text-hi back to --text-lo) at the exact same moment on
+         hover-out. `inherit` re-resolves every frame to whatever the parent's color currently
+         is, and a transition can't animate TOWARD a constantly-recomputing inherited value the
+         way it can toward a fixed one — the tip's color instead snapped straight to the
+         parent's still-mid-transition (still near-white) value the instant the flare animation
+         let go, then rode the parent's OWN transition down from there, reading as "flares
+         white for a moment, then fades" instead of the ember's own color gently dimming out.
+         Restating the literal target color the parent transitions to gives the tip a fixed,
+         transitionable endpoint of its own, independent of the parent's timing. */
+      color: var(--text-lo);
+      text-shadow: none;
+      filter: brightness(1);
+      /* Unhover removes the `animation` property entirely (same as every other hover effect
+         here), which snaps color/text-shadow/filter straight back to these resting values with
+         no in-between frames of their own. A transition on the same properties the animation
+         drives papers over that snap: the used value at the instant the animation stops becomes
+         the transition's start point, so "letter mid-glow" -> "resting dim color" now eases over
+         0.6s instead of cutting instantly, per the "should fade back gently" request. */
+      transition: color 0.6s ease, text-shadow 0.6s ease, filter 0.6s ease;
+    }
+    [data-theme="noir"] .greeting:hover .noir-cig-tip,
+    [data-theme="noir"] .divider-label:hover .noir-cig-tip {
+      /* Two animations on separate properties rather than one: noirCigFlare (color/text-shadow)
+         fires once and holds its last keyframe (the "smolder" state) via `forwards`; layered on
+         top, noirCigBreathe modulates `filter: brightness()` continuously for as long as the
+         hover lasts, reading as the cherry glowing brighter then dimming slightly and repeating
+         — a real drag being held, not just lit once and left. Splitting them onto different
+         properties avoids the animation-shorthand-replaces-the-whole-list restart bug (see the
+         card hover-out fix elsewhere in this file) — a single combined animation restarting the
+         breathing loop would also restart the flare-in from scratch every re-hover mid-breath.
+         The 2.4s delay lines the breathing up to start right as the flare-in finishes. */
+      animation: noirCigFlare 2.4s ease-out forwards,
+                  noirCigBreathe 2.6s ease-in-out 2.4s infinite;
+    }
+    @keyframes noirCigFlare {
+      /* `inherit` isn't interpolable, so the 0% stop needs the tip's actual resting color
+         (--text-lo) spelled out here — otherwise browsers hold the start value flat and only
+         jump to the end color right at the very end instead of easing into it, killing the
+         "flaring up" read. A real cigarette cherry flares bright on the drag and then dims
+         back down to a duller smolder rather than staying at peak brightness — this holds
+         that smolder state (not the full flare) for as long as the hover continues, since
+         `forwards` freezes on the LAST keyframe. */
+      0%   { color: var(--text-lo); text-shadow: none; }
+      12%  {
+        color: #ff5a2e;
+        text-shadow: 0 0 8px rgba(255,90,40,0.95), 0 0 20px rgba(178,32,32,0.9);
+      }
+      100% {
+        color: #b8391f;
+        text-shadow: 0 0 4px rgba(200,70,35,0.55), 0 0 10px rgba(150,28,28,0.5);
+      }
+    }
+    @keyframes noirCigBreathe {
+      0%, 100% { filter: brightness(1); }
+      50%      { filter: brightness(1.45); }
+    }
+    /* Two overlapping wisps (::after is the body, ::before rides slightly off-center and
+       behind it) read as a thicker, more billowing cloud than a single circle would. Each
+       loops (`infinite`, not `forwards`) for as long as the hover continues — one puff
+       rising and fading, then immediately another — rather than firing once and stopping;
+       un-hovering removes the animation entirely, snapping straight back to the invisible
+       base rule same as every other one-shot hover effect here. */
+    [data-theme="noir"] .noir-cig-tip::before,
+    [data-theme="noir"] .noir-cig-tip::after {
+      content: "";
+      position: absolute;
+      left: 50%; bottom: 92%;
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+    }
+    [data-theme="noir"] .noir-cig-tip::after {
+      width: 22px; height: 30px;
+      margin-left: -11px;
+      border-radius: 50% / 60%;
+      background: radial-gradient(ellipse, rgba(205,203,196,0.85) 0%, rgba(205,203,196,0.5) 50%, transparent 78%);
+      filter: blur(5.5px);
+    }
+    [data-theme="noir"] .noir-cig-tip::before {
+      width: 18px; height: 26px;
+      margin-left: -5px;
+      border-radius: 50% / 60%;
+      background: radial-gradient(ellipse, rgba(205,203,196,0.75) 0%, rgba(205,203,196,0.4) 50%, transparent 78%);
+      filter: blur(6px);
+    }
+    /* Each layer used to run 0->0 opacity every cycle (a full fade-in-then-out), so no matter
+       how much the two overlapped there was always a moment either one was at/near invisible —
+       reading as a series of individual puffs blinking in and out rather than a steady stream.
+       Now neither layer's opacity ever reaches 0 while hovering (0.3->0.8->0.2, 0.25->0.7->0.15)
+       and the two are staggered by exactly HALF the cycle (1.2s of 2.4s) instead of the previous
+       under-half offset — with a true 50% phase offset, whenever one layer is at its dimmest
+       point the other is guaranteed to be at/near its brightest, so the combined opacity never
+       dips low enough to read as a gap. `linear` instead of `ease-out` keeps the drift speed
+       constant rather than decelerating into each loop restart, which is what actually sells
+       "rising continuously" over "puffing repeatedly." */
+    [data-theme="noir"] .greeting:hover .noir-cig-tip::after,
+    [data-theme="noir"] .divider-label:hover .noir-cig-tip::after {
+      animation: noirCigSmoke 2.4s 0s linear infinite;
+    }
+    [data-theme="noir"] .greeting:hover .noir-cig-tip::before,
+    [data-theme="noir"] .divider-label:hover .noir-cig-tip::before {
+      animation: noirCigSmoke2 2.4s 1.2s linear infinite;
+    }
+    @keyframes noirCigSmoke {
+      0%   { opacity: 0.3;  transform: translate(0, 0)     scale(0.65); }
+      25%  { opacity: 0.8;  transform: translate(2px, -16px) scale(1.0); }
+      60%  { opacity: 0.55; transform: translate(4px, -38px) scale(1.5); }
+      100% { opacity: 0.2;  transform: translate(6px, -60px) scale(2); }
+    }
+    @keyframes noirCigSmoke2 {
+      0%   { opacity: 0.25; transform: translate(0, 0)      scale(0.55); }
+      25%  { opacity: 0.7;  transform: translate(-2px, -18px) scale(1.05); }
+      60%  { opacity: 0.45; transform: translate(-4px, -42px) scale(1.6); }
+      100% { opacity: 0.15; transform: translate(-8px, -66px) scale(2); }
+    }
+
+    /* Firefly text hover — a handful of the theme's own fireflies (same radial-gradient +
+       box-shadow glow as .firefly, css/style.css:3558-3565) swarm across the label while
+       hovered, plus a soft green catch-light on the text itself. Purely additive over
+       already-visible text (same category as Sakura's shuriken/RetroCRT's phosphor-ghost,
+       not Nord's content-gating reveal) — unhover just snaps back to the invisible base
+       rule, no reverse-state handling needed. Two overlay layers (::before/::after) sized
+       to `inset: 0` (the label's own actual box, whatever its length) each draw 3 dots via
+       stacked radial-gradient() backgrounds at fixed % positions, which automatically
+       scales to any label width/height instead of needing per-length tuning. The two
+       layers run independently-timed infinite blink keyframes (derived from the same
+       irregular on/off shape as fireflyBlink) so at least one dot is usually lit for as
+       long as the label stays hovered, reading as a twinkling swarm from just 2 elements
+       rather than a uniform pulse. Scoped to the same 4 elements (divider .dl-text,
+       .watch-label, .card-label, .greeting) every other built-out theme's text-hover
+       effect already targets. */
+    [data-theme="firefly"] .dl-text,
+    [data-theme="firefly"] .watch-label,
+    [data-theme="firefly"] .card-label {
+      position: relative;
+      transition: text-shadow 0.3s ease;
+    }
+    /* .greeting is a block-level <p> spanning the full header width — same fix already
+       established for Sakura (css/style.css:5520): shrink the box to the text itself so
+       the swarm overlay hugs the word instead of stretching across the whole header. */
+    [data-theme="firefly"] .greeting {
+      position: relative;
+      display: block;
+      width: fit-content;
+      margin-inline: auto;
+      transition: text-shadow 0.3s ease;
+    }
+    [data-theme="firefly"] .dl-text::before,
+    [data-theme="firefly"] .dl-text::after,
+    [data-theme="firefly"] .watch-label::before,
+    [data-theme="firefly"] .watch-label::after,
+    [data-theme="firefly"] .card-label::before,
+    [data-theme="firefly"] .card-label::after,
+    [data-theme="firefly"] .greeting::before,
+    [data-theme="firefly"] .greeting::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background-repeat: no-repeat;
+      filter: drop-shadow(0 0 4px rgba(210,255,120,0.8));
+    }
+    [data-theme="firefly"] .dl-text::before,
+    [data-theme="firefly"] .watch-label::before,
+    [data-theme="firefly"] .card-label::before,
+    [data-theme="firefly"] .greeting::before {
+      background-image:
+        radial-gradient(circle 3px at 12% 25%, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%),
+        radial-gradient(circle 2.5px at 46% 78%, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%),
+        radial-gradient(circle 3px at 80% 30%, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%);
+    }
+    [data-theme="firefly"] .dl-text::after,
+    [data-theme="firefly"] .watch-label::after,
+    [data-theme="firefly"] .card-label::after,
+    [data-theme="firefly"] .greeting::after {
+      background-image:
+        radial-gradient(circle 2.5px at 28% 70%, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%),
+        radial-gradient(circle 3px at 62% 20%, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%),
+        radial-gradient(circle 2.5px at 92% 65%, #fff 0%, rgba(220,255,150,0.95) 35%, rgba(180,255,90,0.5) 70%, transparent 100%);
+    }
+    /* Independent `translate` (CSS Transforms Level 2, same technique already used
+       elsewhere in this file for the Sakura shuriken's independent `rotate`/`scale`) lets
+       each dot-layer drift a few px while it blinks, without needing a `transform` shorthand
+       that would conflict with anything else on these pseudo-elements (they have none). */
+    @keyframes fireflyTextSwarmA {
+      0%   { opacity: 0.15; translate: 0 0; }
+      10%  { opacity: 0.9;  translate: 2px -2px; }
+      18%  { opacity: 0.2;  translate: 3px 1px; }
+      30%  { opacity: 1;    translate: 1px 3px; }
+      42%  { opacity: 0.15; translate: -2px 2px; }
+      68%  { opacity: 0.15; translate: -3px -1px; }
+      78%  { opacity: 0.85; translate: -1px -3px; }
+      88%  { opacity: 0.15; translate: 1px 1px; }
+      100% { opacity: 0.15; translate: 0 0; }
+    }
+    @keyframes fireflyTextSwarmB {
+      0%   { opacity: 0.1;  translate: 0 0; }
+      14%  { opacity: 0.8;  translate: -2px 1px; }
+      24%  { opacity: 0.15; translate: -1px 3px; }
+      38%  { opacity: 0.95; translate: 2px 2px; }
+      50%  { opacity: 0.1;  translate: 3px -1px; }
+      74%  { opacity: 0.1;  translate: 1px -3px; }
+      84%  { opacity: 0.9;  translate: -2px -2px; }
+      94%  { opacity: 0.1;  translate: -1px 1px; }
+      100% { opacity: 0.1;  translate: 0 0; }
+    }
+    [data-theme="firefly"] .divider-label:hover .dl-text,
+    [data-theme="firefly"] .watch-label:hover,
+    [data-theme="firefly"] .card-label:hover,
+    [data-theme="firefly"] .greeting:hover {
+      text-shadow: 0 0 6px rgba(210,255,120,0.55), 0 0 14px rgba(210,255,120,0.3);
+    }
+    [data-theme="firefly"] .divider-label:hover .dl-text::before,
+    [data-theme="firefly"] .watch-label:hover::before,
+    [data-theme="firefly"] .card-label:hover::before,
+    [data-theme="firefly"] .greeting:hover::before {
+      animation: fireflyTextSwarmA 4.6s ease-in-out infinite;
+    }
+    [data-theme="firefly"] .divider-label:hover .dl-text::after,
+    [data-theme="firefly"] .watch-label:hover::after,
+    [data-theme="firefly"] .card-label:hover::after,
+    [data-theme="firefly"] .greeting:hover::after {
+      animation: fireflyTextSwarmB 5.3s ease-in-out infinite 0.5s;
+    }
+

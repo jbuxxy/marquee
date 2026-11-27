@@ -1,47 +1,47 @@
-// WAVEFORM MODE — Ocean swell: layered translucent wave fills (spine
-// deepest, one layer per configured service stacked toward the foreground)
-// with whitecap foam particles spawning near each layer's crest.
-window.MarqueeWaveform.ocean = (function () {
+// ════════════════════════════════════════════════════════════════════
+// WAVEFORM MODE — Ocean swell: layered translucent wave fills, platforms
+// stacked toward the foreground, with whitecap foam particles spawning
+// near each layer's crest and popping/settling like real sea foam.
+// ════════════════════════════════════════════════════════════════════
+window.MarqueeWaveform.ocean = (function() {
   const foam = [];
+
+  // Draw order = back-to-front, one layer per activity source, baselines spread from
+  // 44% to 82% of the height (three sources: 44/63/82). No spine layer — the server
+  // line is exclusive to sin/organic; ocean is platform-only.
+  const baselineFor = (i, n) => n < 2 ? 0.62 : 0.44 + i * (0.38 / (n - 1));
 
   function reset() { foam.length = 0; }
 
   function blend(colA, colB, t) {
-    const a = colA.split(',').map(Number), b = colB.split(',').map(Number);
-    return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',');
-  }
-
-  // Spine baseline fixed at 0.34; remaining configured services spread evenly
-  // across the 0.50–0.84 band, so this reads correctly whether 1, 2, or 3
-  // services are configured (not just the original's fixed 3-layer case).
-  function buildLayers() {
-    const { THREADS } = window.MarqueeWaveform._shared;
-    const strandKeys = THREADS.filter((t) => !t.spine).map((t) => t.key);
-    const layers = [{ key: null, baseline: 0.34 }];
-    const bandStart = 0.50, bandEnd = 0.84;
-    strandKeys.forEach((key, i) => {
-      const frac = strandKeys.length > 1 ? i / (strandKeys.length - 1) : 0;
-      layers.push({ key, baseline: bandStart + (bandEnd - bandStart) * frac });
-    });
-    return layers;
+    const a = colA.split(",").map(Number), b = colB.split(",").map(Number);
+    return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",");
   }
 
   function draw(ctx, w, h, counts) {
-    const { threadSample, THREADS } = window.MarqueeWaveform._shared;
-    const LAYERS = buildLayers();
+    const { threadSample, THREADS, HIGHLIGHT } = window.MarqueeWaveform._shared;
 
-    for (let i = foam.length - 1; i >= 0; i--) if (foam[i].life <= 0) foam.splice(i, 1);
-    if (foam.length > 200) foam.length = 200;
+    for (let i = foam.length - 1; i >= 0; i--) {
+      if (foam[i].life <= 0) foam.splice(i, 1);
+    }
+    if (foam.length > 260) foam.length = 260;
 
-    for (const layer of LAYERS) {
-      const thread = THREADS.find((t) => (layer.key ? t.key === layer.key : t.spine));
-      if (!thread) continue;
-      const own = layer.key ? counts[layer.key] || 0 : 0;
-      const total = counts.total;
-      const baseY = h * layer.baseline;
-      const amp = layer.key ? h * Math.min(0.05 + own * 0.035, 0.16) : h * (0.03 + total * 0.01);
-      const alpha = layer.key ? Math.min(0.16 + own * 0.11, 0.55) : 0.14 + total * 0.02;
-      const band = h * Math.min(0.09 + own * 0.025, 0.20);
+    const keys = window.MarqueeWaveform._shared.strandKeys();
+    const layers = keys.map((key, i) => ({ key, baseline: baselineFor(i, keys.length) }));
+    for (const layer of layers) {
+      const thread = THREADS.find(t => t.key === layer.key);
+      const own    = counts[layer.key] || 0;
+      const total  = counts.total;
+      const baseY  = h * layer.baseline;
+      // Full "fill strength" at own === 4 — swell hits its max amplitude,
+      // opacity, and band thickness there instead of drifting past it.
+      const ownCap = Math.min(own, 4);
+      const amp    = h * (0.07 + ownCap * 0.09);
+      const alpha  = 0.20 + ownCap * 0.135;
+      // Band thickness below the curve — a fraction of the canvas, not a
+      // fill-to-bottom wedge, so layers read as thin rolling swells on this
+      // very shallow (~36px) strip instead of stacking into a solid blob.
+      const band = h * (0.10 + ownCap * 0.06);
 
       const top = [];
       let crestX = 0, crestY = h;
@@ -60,18 +60,34 @@ window.MarqueeWaveform.ocean = (function () {
       ctx.fillStyle = `rgba(${thread.col},${alpha})`;
       ctx.fill();
 
+      // Bright crest-line rim — a translucent fill alone reads as a soft blob at this
+      // size; a crisp lighter stroke along the top edge is what makes it legible as a
+      // wave's surface rather than a smear.
       ctx.beginPath();
       ctx.moveTo(top[0][0], top[0][1]);
       for (let i = 1; i < top.length; i++) ctx.lineTo(top[i][0], top[i][1]);
-      ctx.strokeStyle = `rgba(${blend(thread.col, '255,255,255', 0.6)},${Math.min(alpha + 0.3, 0.85)})`;
+      ctx.strokeStyle = `rgba(${blend(thread.col, HIGHLIGHT.col, 0.6)},${Math.min(alpha + 0.3, 0.85)})`;
       ctx.lineWidth = 1.25;
       ctx.stroke();
 
-      if (layer.key && own > 0 && Math.random() < 0.09 * own) {
-        foam.push({ x: crestX + (Math.random() - 0.5) * 14, y: crestY + (Math.random() - 0.5) * 3, vx: (Math.random() - 0.5) * 0.5, vy: -0.18 - Math.random() * 0.18, life: 1.0, r: 1.4 + Math.random() * 1.6, col: blend(thread.col, '255,255,255', 0.88) });
+      // Foam spawns more readily and rides right along the crest rim above
+      if (own > 0 && Math.random() < 0.13 * ownCap) {
+        foam.push({
+          x: crestX + (Math.random() - 0.5) * 14,
+          y: crestY + (Math.random() - 0.5) * 3,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: -0.30 - Math.random() * 0.30,
+          r: 1.4 + Math.random() * 1.6,
+          life: 1.0,
+          col: blend(thread.col, HIGHLIGHT.col, 0.88),
+        });
       }
     }
 
+    // Foam pops up off the crest, decelerates under gravity, and drifts to
+    // a rest before dissolving — a straight-line drift reads as confetti,
+    // not water, so this arcs like a bubble actually would.
+    const gravity = 0.018;
     for (const p of foam) {
       ctx.save();
       ctx.globalAlpha = Math.min(p.life * 1.1, 1);
@@ -82,7 +98,12 @@ window.MarqueeWaveform.ocean = (function () {
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      p.x += p.vx; p.y += p.vy; p.life -= 0.014;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += gravity;      // rise, crest, fall — not a straight drift
+      p.vx *= 0.985;         // drag settles horizontal drift over time
+      p.r  *= 0.992;         // shrinks as it dissolves
+      p.life -= 0.014;
     }
   }
 

@@ -213,7 +213,7 @@ function handleVisitorSession(req, res) {
   const session = getVisitorSession(req);
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(
-    session ? { authenticated: true, username: session.username, provider: session.provider } : { authenticated: false }
+    session ? { authenticated: true, username: session.username, provider: session.provider, owner: !!session.owner } : { authenticated: false }
   ));
 }
 
@@ -237,6 +237,8 @@ async function handleVisitorLogout(req, res) {
 // revoked, token signed out). false only on a definite 401/403.
 setUpstreamVerifier(async (session) => {
   const rejected = (err) => err.status === 401 || err.status === 403;
+  // An owner session came from an authenticator code: it ends if that sign-in is turned off.
+  if (session.provider === 'owner') return require('./ownerAuth').ownerCodeEnabled();
   try {
     if (session.provider === 'plex' && session.plexToken) {
       const clientId = await getOrCreatePlexClientId();

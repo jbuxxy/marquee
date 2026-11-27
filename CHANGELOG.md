@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Llibro replaces ReadMeABook** for audiobooks. The Audiobooks request card
+  and the audiobook recommendations now come from
+  [Llibro](https://github.com/jbuxxy/llibro), whose feed gives each Plex
+  visitor their own picks (similar titles for what they're listening to, next
+  in series, popular books in the genres the library reads), and each card
+  opens that book in Llibro ready to request. AudioBookShelf is no longer
+  needed for audiobook recommendations. An existing ReadMeABook card becomes
+  the Llibro card on start; set up Llibro under Services (or `LLIBRO_URL` /
+  `LLIBRO_API_KEY`). The `RMAB_*` settings are gone.
+
 ## 0.3.0 — visitor sign-in, live push, security hardening
 
 - **Visitor sign-in** with Plex (PIN flow) or Jellyfin. Only accounts with

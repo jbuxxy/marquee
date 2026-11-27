@@ -1,0 +1,150 @@
+/* ═══════════════════════════════════════════════════════════════
+   ADMIN + SETUP — the dashboard's own look (tokens from css/base-tokens.css,
+   header/page from css/layout.css, dividers, pill tabs), so these pages follow
+   whichever of the dashboard's themes the visitor picked.
+   ═══════════════════════════════════════════════════════════════ */
+.admin-page { max-width: 980px; }
+.admin-page main { display: block; }
+.admin-page code { font-family: var(--mono); font-size: 0.85em; color: var(--text-hi); background: var(--bg2); padding: 1px 5px; border-radius: 5px; }
+.admin-page a { color: var(--accent); }
+
+/* Section headings read as the dashboard's dividers: a centered mono label between
+   hairlines that glow in the theme's accent. */
+.admin-page h2 {
+  display: flex; align-items: center; gap: 12px;
+  margin: 1.9rem 0 1.1rem;
+  font-family: var(--mono); font-weight: 400;
+  font-size: 0.6875rem; letter-spacing: 0.13em; text-transform: uppercase;
+  color: var(--text-lo); white-space: nowrap;
+  text-shadow: 0 0 18px rgba(var(--theme-accent-rgb, 41,171,226), 0.25);
+}
+.admin-page h2::before, .admin-page h2::after {
+  content: ""; flex: 1; height: 0.5px;
+  background: linear-gradient(90deg, transparent, var(--border2) 30%, rgba(var(--theme-accent-rgb, 41,171,226), 0.45));
+}
+.admin-page h2::after { background: linear-gradient(270deg, transparent, var(--border2) 30%, rgba(var(--theme-accent-rgb, 41,171,226), 0.45)); }
+.admin-page h2:first-child { margin-top: 0.4rem; }
+
+.admin-page p { color: var(--text-lo); font-size: 0.85rem; line-height: 1.55; }
+.status-text { color: var(--text-lo); font-size: 0.8rem; }
+.error-text { color: var(--offline, #ef4444); font-size: 0.8rem; min-height: 1em; }
+
+/* Tabs: the carousel pill tabs (css/cards-carousel.css), wrapped and centered. */
+.admin-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 1.4rem; }
+.admin-tabs .carousel-tab { font-size: 0.66rem; padding: 6px 14px; }
+.admin-tab-panel { display: none; }
+.admin-tab-panel.active { display: block; animation: adminFade 0.25s ease; }
+@keyframes adminFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Cards: fieldsets, rows and the login/setup panels share the request-card surface. */
+.admin-page fieldset, .admin-page #login-section, .admin-page .app-row, .admin-page .guide-row,
+.admin-page .branding-row, .admin-page .exclusion-row, .admin-page #owner-code-section {
+  background: var(--card-surface); backdrop-filter: var(--card-glass); -webkit-backdrop-filter: var(--card-glass);
+  border: 0.5px solid var(--border); border-radius: 16px;
+  padding: 1.1rem 1.2rem; margin: 0 0 0.9rem;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.admin-page fieldset:hover, .admin-page .app-row:hover { border-color: var(--border2); box-shadow: 0 12px 32px -14px rgba(var(--theme-accent-rgb, 41,171,226), 0.18); }
+.admin-page #login-section { max-width: 420px; margin: 0 auto; text-align: center; }
+.admin-page legend {
+  padding: 0 0.4rem; font-size: 0.8125rem; font-weight: 600; color: var(--text-hi);
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* Fields */
+.admin-page label { display: block; font-size: 0.75rem; color: var(--text-lo); margin: 0.65rem 0 0; letter-spacing: 0.01em; }
+.admin-page input[type="text"], .admin-page input[type="password"], .admin-page input[type="number"],
+.admin-page input[type="url"], .admin-page input:not([type]), .admin-page select, .admin-page textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 0.3rem;
+  background: var(--bg2); border: 1px solid var(--border2); border-radius: 8px;
+  color: var(--text-hi); font-size: 0.85rem; padding: 0.55rem 0.75rem; font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.admin-page input:focus, .admin-page select:focus, .admin-page textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--theme-accent-rgb, 41,171,226), 0.15);
+}
+.admin-page input:disabled, .admin-page input[readonly] { opacity: 0.7; }
+.admin-page input[type="checkbox"] { accent-color: var(--accent); width: auto; margin-right: 6px; }
+.admin-page input[type="color"] { width: 42px; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--border2); background: var(--bg2); cursor: pointer; }
+.admin-page .field-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 0.7rem; }
+.admin-page .field-row label { margin: 0; }
+
+/* Buttons: accent-filled primary, ghost pill secondary — like the dashboard's sign-in
+   button and its bottom-bar/tab controls. */
+.admin-page button {
+  font-family: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em;
+  border-radius: 8px; padding: 0.55rem 1.1rem; cursor: pointer; margin-top: 0.7rem;
+  background: var(--accent); color: #fff; border: 1px solid transparent;
+  transition: opacity 0.15s, background 0.15s, border-color 0.15s, color 0.15s;
+}
+.admin-page button:hover { opacity: 0.88; }
+.admin-page button.secondary, .admin-page .guide-upload-label {
+  background: transparent; color: var(--text-lo); border: 0.5px solid var(--border2);
+  border-radius: 50px; font-weight: 500; padding: 0.45rem 0.95rem;
+}
+.admin-page button.secondary:hover, .admin-page .guide-upload-label:hover { color: var(--text-hi); border-color: var(--accent); opacity: 1; }
+.admin-page .admin-tabs button { margin-top: 0; }
+.admin-page .field-row button, .admin-page .app-row button { margin-top: 0; }
+#logout-btn { margin: 0; }
+
+/* Badges (required / managed by environment / configured) */
+.badge {
+  font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600;
+  padding: 2px 8px; border-radius: 50px; border: 0.5px solid var(--border2); color: var(--text-dim);
+}
+.badge.configured { color: var(--online, #22c55e); border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.08); }
+.badge.env { color: var(--accent); border-color: rgba(var(--theme-accent-rgb, 41,171,226), 0.35); background: rgba(var(--theme-accent-rgb, 41,171,226), 0.08); }
+.test-result { font-size: 0.78rem; color: var(--text-lo); }
+
+/* Apps editor */
+.app-row { display: flex; flex-direction: column; gap: 8px; }
+.app-row-main, .app-row-extra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.app-row input[type="text"], .app-row select { width: auto; margin: 0; }
+.app-row-main input[data-field="label"] { flex: 1 1 140px; }
+.app-row-main input[data-field="url"] { flex: 2 1 220px; }
+.app-row-extra input[data-field="description"] { flex: 2 1 220px; }
+.app-row-extra input[data-field="logo"] { flex: 1 1 150px; }
+.app-row-extra input[data-field="color"] { flex: 0 1 110px; }
+.app-logo-preview {
+  width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: var(--bg2); border: 0.5px solid var(--border);
+}
+.logo-search-results { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-height: 240px; overflow: auto; }
+.admin-page .logo-pick {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; width: 86px; padding: 8px 6px; margin: 0;
+  font-size: 0.68rem; font-weight: 400; background: var(--bg2); border: 0.5px solid var(--border); border-radius: 10px; color: var(--text-lo);
+}
+.admin-page .logo-pick:hover { border-color: var(--accent); color: var(--text-hi); opacity: 1; }
+.logo-pick span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-open-with summary { cursor: pointer; font-size: 0.78rem; color: var(--text-lo); }
+.app-open-with summary:hover { color: var(--text-hi); }
+
+/* Branding, guides, exclusions rows keep their own internal layout */
+.branding-row, .guide-row, .exclusion-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.branding-row img { max-height: 48px; max-width: 200px; object-fit: contain; }
+.branding-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.companion-service { margin-top: 0.6rem; }
+.companion-service-label { font-size: 0.75rem; color: var(--text-dim); }
+
+@media (max-width: 640px) {
+  .admin-page fieldset, .admin-page .app-row { padding: 0.9rem; }
+  .admin-tabs .carousel-tab { font-size: 0.6rem; padding: 5px 10px; }
+}
+
+/* The tabs are the carousel's pills: outlined, with only the active one tinted. */
+.admin-page .admin-tabs .carousel-tab {
+  background: transparent; color: var(--text-dim); border: 0.5px solid var(--border);
+  border-radius: 50px; font-weight: 400; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.admin-page .admin-tabs .carousel-tab:hover { color: var(--text-lo); border-color: var(--border2); opacity: 1; }
+.admin-page .admin-tabs .carousel-tab.active {
+  background: rgba(var(--theme-accent-rgb, 41,171,226), 0.1); color: rgb(var(--theme-accent-rgb, 41,171,226));
+  border-color: rgba(var(--theme-accent-rgb, 41,171,226), 0.31);
+}
+
+.app-row-builtin { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.app-row-order { display: inline-flex; flex-direction: column; gap: 2px; }
+.admin-page .app-row-order .app-move { padding: 0 6px; font-size: 0.55rem; line-height: 1.5; border-radius: 6px; }
+.app-hide { display: inline-flex; align-items: center; gap: 4px; margin: 0 !important; font-size: 0.78rem; }
+.app-row-hidden { opacity: 0.5; }

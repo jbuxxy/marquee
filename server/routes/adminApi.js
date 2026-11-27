@@ -79,6 +79,7 @@ async function handleSaveSettings(req, res) {
   }
 
   if (Object.keys(updates).length > 0) await configStore.setMany(updates);
+  await require('../lib/apps').syncBuiltins(); // a newly configured service gets its card
   sendJson(res, 200, { ok: true, setupComplete: configStore.isSetupComplete() });
 }
 

@@ -1,0 +1,1070 @@
+    /* ── WATCH CARDS ────────────────────────────────────────────── */
+    .watch-grid {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 12px; margin-bottom: 1.75rem;
+    }
+    .watch-card {
+      background: var(--card-surface);
+      backdrop-filter: var(--card-glass);
+      -webkit-backdrop-filter: var(--card-glass);
+      border: 0.5px solid var(--border); border-radius: 16px;
+      /* Extra top padding gives the corner badge/dot room to breathe above the
+         service logo instead of nearly overlapping it (see .stream-badge/.health-dot). */
+      padding: 1.75rem 1.1rem 1rem;
+      text-decoration: none; display: flex; flex-direction: column;
+      align-items: center; gap: 10px; text-align: center;
+      transition: border-color 0.18s, background 0.18s, transform 0.18s, box-shadow 0.18s;
+      position: relative; overflow: hidden;
+    }
+    .watch-card:hover { transform: translateY(-3px); }
+    .watch-card.plex:hover     { border-color: rgba(var(--plex-rgb),0.28); background: rgba(var(--plex-rgb),0.06);  box-shadow: 0 12px 32px -10px rgba(var(--plex-rgb),0.18);  }
+    .watch-card.jellyfin:hover { border-color: rgba(var(--jellyfin-rgb),0.28); background: rgba(var(--jellyfin-rgb),0.06);  box-shadow: 0 12px 32px -10px rgba(var(--jellyfin-rgb),0.18);  }
+    .watch-card.abs:hover      { border-color: rgba(var(--abs-rgb),0.28); background: rgba(var(--abs-rgb),0.06); box-shadow: 0 12px 32px -10px rgba(var(--abs-rgb),0.18); }
+
+    .watch-shine {
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px; opacity: 0; transition: opacity 0.2s;
+    }
+    .watch-card.plex .watch-shine     { background: linear-gradient(90deg, transparent, rgb(var(--plex-rgb)), transparent); }
+    .watch-card.jellyfin .watch-shine { background: linear-gradient(90deg, transparent, rgb(var(--jellyfin-rgb)), transparent); }
+    .watch-card.abs .watch-shine      { background: linear-gradient(90deg, transparent, rgb(var(--abs-rgb)), transparent); }
+    .watch-card:hover .watch-shine { opacity: 1; }
+
+    /* Ambient "in use" wash — binary on/off (js/watch-card-wave.js toggles .active),
+       not scaled by stream count; a negative z-index on this position:relative card
+       paints it above the card's own background but below the logo/label/badge. */
+    .watch-wave {
+      position: absolute; inset: 0; z-index: -1;
+      width: 100%; height: 100%;
+      opacity: 0; transition: opacity 0.6s ease;
+      pointer-events: none;
+    }
+    .watch-wave.active { opacity: 0.3; }
+
+    .service-logo { width: 42px; height: 42px; object-fit: contain; }
+    /* Pixel theme swaps these to tiny local PNGs (js/theme.js) — pixelated rendering is
+       what turns that small source blocky once object-fit scales it back up to 42px. */
+    [data-theme="pixel"] .service-logo {
+      image-rendering: pixelated;
+      image-rendering: -moz-crisp-edges;
+    }
+    .watch-label  { font-size: 0.8125rem; font-weight: 500; color: var(--text-hi); }
+    .watch-arrow  { font-size: 0.75rem; color: var(--text-mute); margin-top: auto; padding-top: 4px; transition: color 0.18s; width: 100%; text-align: left; }
+    .watch-card.plex:hover .watch-arrow     { color: rgb(var(--plex-rgb)); }
+    .watch-card.jellyfin:hover .watch-arrow { color: rgb(var(--jellyfin-rgb)); }
+    .watch-card.abs:hover .watch-arrow      { color: rgb(var(--abs-rgb)); }
+
+    /* ── CYBERPUNK NEON TRACE BORDERS ───────────────────────────────
+       Instead of every card glowing in unison (which just reads as a static
+       ring, and drifts visually out of phase between differently-shaped cards
+       anyway, since conic-gradient's degree math is warped by each box's own
+       aspect ratio), only one card at a time "fires": a fat cyan→white→magenta
+       arc snaps on, sweeps most of the way around the border, and fades — then
+       10s later the next card in sequence takes its turn. 7 cards × 10s = a
+       70s supercycle; each card's animation-delay is a distinct multiple of
+       10s below that 70s duration, so the stagger repeats forever without two
+       cards ever drifting back into sync.
+       Built with the "gradient ring via mask" trick: a ::before the exact size
+       of the card, background = conic-gradient, then two masks combined with
+       exclude/xor so only a `padding`-thick ring survives (the padding value
+       below IS the ring thickness). Animating the registered --cyber-trace-angle
+       custom property rotates the gradient's colors under that static ring —
+       if we animated `transform: rotate()` on the pseudo instead, the whole
+       rounded-rect (corners included) would visibly spin, which looks broken. */
+    @property --cyber-trace-angle {
+      syntax: '<angle>';
+      inherits: false;
+      initial-value: 0deg;
+    }
+    [data-theme="cyberpunk"] .card,
+    [data-theme="cyberpunk"] .watch-card {
+      border-color: rgba(0,255,242,0.16);
+    }
+    [data-theme="cyberpunk"] .card::before,
+    [data-theme="cyberpunk"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 3px;
+      opacity: 0;
+      background: conic-gradient(from var(--cyber-trace-angle),
+        transparent 0deg, transparent 265deg,
+        rgba(0,255,242,0.95) 295deg,
+        #fff 312deg,
+        rgba(255,0,170,0.95) 330deg,
+        transparent 360deg);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      filter: drop-shadow(0 0 4px rgba(0,255,242,0.85)) drop-shadow(0 0 10px rgba(255,0,170,0.6));
+      animation: cyberTraceFire 70s linear infinite;
+      pointer-events: none;
+      z-index: 3;
+    }
+    /* Firing order — one 10s slot each around the 70s supercycle. */
+    [data-theme="cyberpunk"] .card.movies::before      { animation-delay: 0s;   }
+    [data-theme="cyberpunk"] .card.books::before        { animation-delay: -60s; }
+    [data-theme="cyberpunk"] .card.accent-green::before      { animation-delay: -50s; }
+    [data-theme="cyberpunk"] .card.accent-orange::before      { animation-delay: -40s; }
+    [data-theme="cyberpunk"] .watch-card.plex::before     { animation-delay: -30s; }
+    [data-theme="cyberpunk"] .watch-card.jellyfin::before { animation-delay: -20s; }
+    [data-theme="cyberpunk"] .watch-card.abs::before      { animation-delay: -10s; }
+    @keyframes cyberTraceFire {
+      0%    { opacity: 0; --cyber-trace-angle: 0deg; }
+      1.4%  { opacity: 1; --cyber-trace-angle: 40deg; }
+      4.3%  { opacity: 1; --cyber-trace-angle: 250deg; }
+      5.7%  { opacity: 0; --cyber-trace-angle: 300deg; }
+      100%  { opacity: 0; --cyber-trace-angle: 300deg; }
+    }
+
+    /* Pre-fire glitch — a ~600ms power-surge tell, landing in the instant right
+       before each card's own trace ignites (same 70s cycle/delays as ::before
+       above, just re-anchored so the glitch sits at 97-100%, wrapping into that
+       card's 0% fire-start). Lives on ::after (not ::before, which the trace
+       ring already owns) as a scanline overlay whose backdrop-filter distorts
+       the real content behind it — the glitch reads as hitting the card itself
+       rather than a layer floating on top. steps(1) keeps every frame an
+       instant cut, not a tween, which is what makes it read as a glitch. */
+    [data-theme="cyberpunk"] .card::after,
+    [data-theme="cyberpunk"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      background: repeating-linear-gradient(0deg,
+        rgba(0,255,242,0.35) 0 2px,
+        rgba(255,0,170,0.3) 2px 4px,
+        transparent 4px 8px);
+      mix-blend-mode: overlay;
+      backdrop-filter: contrast(1.6) saturate(2.2) hue-rotate(8deg);
+      -webkit-backdrop-filter: contrast(1.6) saturate(2.2) hue-rotate(8deg);
+      animation: cyberGlitchPre 70s steps(1) infinite;
+      pointer-events: none;
+      z-index: 4;
+    }
+    [data-theme="cyberpunk"] .card.movies::after      { animation-delay: 0s;   }
+    [data-theme="cyberpunk"] .card.books::after        { animation-delay: -60s; }
+    [data-theme="cyberpunk"] .card.accent-green::after      { animation-delay: -50s; }
+    [data-theme="cyberpunk"] .card.accent-orange::after      { animation-delay: -40s; }
+    [data-theme="cyberpunk"] .watch-card.plex::after     { animation-delay: -30s; }
+    [data-theme="cyberpunk"] .watch-card.jellyfin::after { animation-delay: -20s; }
+    [data-theme="cyberpunk"] .watch-card.abs::after      { animation-delay: -10s; }
+    @keyframes cyberGlitchPre {
+      0%, 97.1%     { opacity: 0; transform: translateX(0);   clip-path: inset(0 0 0 0); }
+      97.3%         { opacity: 0.85; transform: translateX(-3px); clip-path: inset(10% 0 60% 0); }
+      97.5%         { opacity: 0.6;  transform: translateX(2px);  clip-path: inset(50% 0 20% 0); }
+      97.7%         { opacity: 0.9;  transform: translateX(-2px); clip-path: inset(5% 0 80% 0); }
+      97.9%         { opacity: 0.4;  transform: translateX(3px);  clip-path: inset(70% 0 5% 0); }
+      98.1%         { opacity: 0.8;  transform: translateX(-1px); clip-path: inset(20% 0 40% 0); }
+      98.3%, 100%   { opacity: 0; transform: translateX(0);   clip-path: inset(0 0 0 0); }
+    }
+
+    /* Synthwave corner-mounted laser beams — closes the gap where synthwave was the only
+       flashy theme with no card-hover effect. Two beams "shoot up" from the bottom corners
+       and scan the card's border outline on hover, like a turret locking on: beam A starts
+       bottom-left and sweeps clockwise (up the left edge, across the top, down the right,
+       along the bottom, back to start); beam B starts bottom-right and sweeps counter-
+       clockwise (up the right edge first) — mirror-image, so they race up opposite sides
+       and cross paths at the top. Reuses the masked-ring conic-gradient technique
+       (padding + mask-composite:exclude to turn a filled disc into a ring) established for
+       cyberpunk's ambient trace ring above, but hover-triggered rather than continuously
+       looping, and needs its OWN two registered angle properties (::before/::after each
+       get one) since a `<angle>`-typed custom property must be declared via @property to
+       animate smoothly rather than jump-cutting between values. */
+    @property --synth-beam-a-angle {
+      syntax: '<angle>'; inherits: false; initial-value: 225deg;
+    }
+    @property --synth-beam-b-angle {
+      syntax: '<angle>'; inherits: false; initial-value: 135deg;
+    }
+    [data-theme="synthwave"] .card,
+    [data-theme="synthwave"] .watch-card {
+      border-color: rgba(255,110,199,0.16);
+    }
+    [data-theme="synthwave"] .card::before,
+    [data-theme="synthwave"] .watch-card::before,
+    [data-theme="synthwave"] .card::after,
+    [data-theme="synthwave"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 3px;
+      opacity: 0;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      pointer-events: none;
+      z-index: 3;
+    }
+    [data-theme="synthwave"] .card::before,
+    [data-theme="synthwave"] .watch-card::before {
+      background: conic-gradient(from var(--synth-beam-a-angle),
+        transparent 0deg, transparent 300deg,
+        rgba(77,238,234,0.95) 330deg,
+        #fff 345deg,
+        rgba(255,110,199,0.95) 360deg);
+      filter: drop-shadow(0 0 4px rgba(77,238,234,0.85)) drop-shadow(0 0 10px rgba(255,110,199,0.6));
+    }
+    [data-theme="synthwave"] .card::after,
+    [data-theme="synthwave"] .watch-card::after {
+      background: conic-gradient(from var(--synth-beam-b-angle),
+        transparent 0deg, transparent 300deg,
+        rgba(255,110,199,0.95) 330deg,
+        #fff 345deg,
+        rgba(77,238,234,0.95) 360deg);
+      filter: drop-shadow(0 0 4px rgba(255,110,199,0.85)) drop-shadow(0 0 10px rgba(77,238,234,0.6));
+    }
+    [data-theme="synthwave"] .card:hover::before,
+    [data-theme="synthwave"] .watch-card:hover::before {
+      animation: synthBeamA 1.8s linear infinite;
+    }
+    [data-theme="synthwave"] .card:hover::after,
+    [data-theme="synthwave"] .watch-card:hover::after {
+      animation: synthBeamB 1.8s linear infinite;
+    }
+    @keyframes synthBeamA {
+      0%   { opacity: 1; --synth-beam-a-angle: 225deg; }
+      100% { opacity: 1; --synth-beam-a-angle: 585deg; }
+    }
+    @keyframes synthBeamB {
+      0%   { opacity: 1; --synth-beam-b-angle: 135deg; }
+      100% { opacity: 1; --synth-beam-b-angle: -225deg; }
+    }
+
+    /* Vampire bite on hover — the only Dracula card effect now (ambient blood-seal ring
+       and its candle-gutter pre-tell were removed at the user's request). Lives entirely
+       on ::after, dormant until :hover. Two fang holes sit just below-left of the
+       .health-dot (top:8px/right:8px, 8×8) — close enough to read as "it got bitten right
+       at the status light" rather than floating in open card space — spaced along a
+       35°-from-horizontal line since a real bite punctures at an angle, not straight
+       across, and pop in *simultaneously* (a real bite is one clamp, not two separate
+       stabs), with a brief oversize/settle on both together so it still reads as a
+       puncture rather than a dot fading in. Only *after* both holes exist does blood
+       start: two independent trickles (one per hole, still offset in start time so they
+       don't fall in perfect lockstep) grow straight down — blood obeys gravity even
+       though the bite itself is angled. Each trickle's `right` offset is deliberately not
+       the same number as its hole's `right` offset: background-position's edge offset
+       anchors the *edge* of each layer's own box, and the hole/trickle boxes are
+       different widths (13px settled vs 3px), so matching the raw offsets would center
+       the trickle noticeably left of the hole above it — these values instead solve for
+       equal box-centers (hole center = offset + half its own width) so the trickle
+       actually starts under the puncture instead of next to it. Growing via
+       background-size (not height/clip-path) keeps this compositor-friendly, same
+       technique as the old blood-drip effect. */
+    [data-theme="dracula"] .card::after,
+    [data-theme="dracula"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+    [data-theme="dracula"] .card:hover::after,
+    [data-theme="dracula"] .watch-card:hover::after {
+      background:
+        radial-gradient(circle 3px at 50% 50%, rgba(255,80,90,0.95) 0%, rgba(180,10,20,0.55) 70%, transparent 100%),
+        radial-gradient(circle 3px at 50% 50%, rgba(255,80,90,0.95) 0%, rgba(180,10,20,0.55) 70%, transparent 100%),
+        linear-gradient(180deg, rgba(150,0,10,0.6) 0%, rgba(120,0,10,0.3) 55%, transparent 100%),
+        linear-gradient(180deg, rgba(150,0,10,0.6) 0%, rgba(120,0,10,0.3) 55%, transparent 100%);
+      background-repeat: no-repeat;
+      background-position:
+        top 20px right 24px,
+        top 29px right 11px,
+        top 26px right 29px,
+        top 36px right 16px;
+      animation: draculaBiteTrickle 2.2s ease-out forwards;
+    }
+    @keyframes draculaBiteTrickle {
+      0%          { opacity: 0;   background-size: 0 0,     0 0,     3px 0, 3px 0; }
+      6%          { opacity: 1; }
+      10%         {               background-size: 17px 17px, 17px 17px, 3px 0, 3px 0; } /* both fangs puncture together */
+      14%, 34%    {               background-size: 13px 13px, 13px 13px, 3px 0, 3px 0; } /* settle, brief pause before it bleeds */
+      55%         {               background-size: 13px 13px, 13px 13px, 3px 34px, 3px 8px; } /* blood starts, one hole ahead of the other */
+      100%        { opacity: 1;   background-size: 13px 13px, 13px 13px, 3px 58px, 3px 46px; }
+    }
+
+    /* ── MATRIX CODE-RAIN REVEAL (hover) ────────────────────────────
+       Cyberpunk's card effect cycles ambiently and Dracula's is a discrete
+       hover-only reveal; Matrix follows Dracula's model since the rain motif
+       reads better as an occasional "oh nice" than a 70s-cycle loop. Both
+       pseudo-elements reuse the exact glyph tile from column 1 of the
+       viewport rain (see .matrix-col:nth-child(1) .mc-glyph above) so the
+       card's rain is literally the same code, not a reinvented texture:
+       ::before is a crisp foreground layer, ::after a dimmer/blurrier one
+       a beat behind it for parallax depth. Both fall via background-position-y
+       through the tile (same mechanism as matrixColFall), starting above the
+       card so the rain reads as washing IN, then the foreground layer closes
+       with a brief chromatic-aberration "materialize" pop — the same
+       drop-shadow RGB-split trick (and the same #ff2b4d/#22e6ff pair) as the
+       Now Playing bar's matrixGlitchRGB — before both fade to opacity 0 and
+       hold (forwards), leaving the plain card revealed underneath. One-shot,
+       not a loop: it only replays on the next fresh hover-enter. */
+    [data-theme="matrix"] .card::before,
+    [data-theme="matrix"] .watch-card::before,
+    [data-theme="matrix"] .card::after,
+    [data-theme="matrix"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      pointer-events: none;
+      background-repeat: repeat;
+      background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxNCcgaGVpZ2h0PScxMzUnPjx0ZXh0IHg9JzcuMCcgeT0nOCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUuMzMzMzMzMzMzMzMzMzM0KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMTUnPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDE0LjMzMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjInPjA8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScyNicgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDIzLjMzMzMzMzMzMzMzMzMzMiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjI0Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMzUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAzMi4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC4yOSc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzQ0JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNDEuMzMzMzMzMzMzMzMzMzM2KScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuMzQnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PSc1MycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDUwLjMzMzMzMzMzMzMzMzMzNiknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjM4Jz4xPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nNjInIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCA1OS4zMzMzMzMzMzMzMzMzMzYpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Myc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzcxJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNjguMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC40Nyc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzgwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgNzcuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Mic+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzg5JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgODYuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC41Nyc+MDwvdGV4dD48dGV4dCB4PSc3LjAnIHk9Jzk4JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgOTUuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC42MSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEwNycgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEwNC4zMzMzMzMzMzMzMzMzMyknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nIzAwZmY2NScgZmlsbC1vcGFjaXR5PScwLjY2Jz4wPC90ZXh0Pjx0ZXh0IHg9JzcuMCcgeT0nMTE2JyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyB0cmFuc2Zvcm09J3JvdGF0ZSg5MCA3LjAgMTEzLjMzMzMzMzMzMzMzMzMzKScgZm9udC1mYW1pbHk9J21vbm9zcGFjZScgZm9udC1zaXplPSc4JyBmaWxsPScjMDBmZjY1JyBmaWxsLW9wYWNpdHk9JzAuNzEnPjE8L3RleHQ+PHRleHQgeD0nNy4wJyB5PScxMjUnIHRleHQtYW5jaG9yPSdtaWRkbGUnIHRyYW5zZm9ybT0ncm90YXRlKDkwIDcuMCAxMjIuMzMzMzMzMzMzMzMzMzMpJyBmb250LWZhbWlseT0nbW9ub3NwYWNlJyBmb250LXNpemU9JzgnIGZpbGw9JyMwMGZmNjUnIGZpbGwtb3BhY2l0eT0nMC43NSc+MTwvdGV4dD48dGV4dCB4PSc3LjAnIHk9JzEzNCcgdGV4dC1hbmNob3I9J21pZGRsZScgdHJhbnNmb3JtPSdyb3RhdGUoOTAgNy4wIDEzMS4zMzMzMzMzMzMzMzMzNCknIGZvbnQtZmFtaWx5PSdtb25vc3BhY2UnIGZvbnQtc2l6ZT0nOCcgZmlsbD0nI2Q2ZmZlMCcgZmlsbC1vcGFjaXR5PScxLjAnPjA8L3RleHQ+PC9zdmc+");
+    }
+    [data-theme="matrix"] .card::before,
+    [data-theme="matrix"] .watch-card::before {
+      background-size: 14px 135px;
+      z-index: 4;
+    }
+    [data-theme="matrix"] .card::after,
+    [data-theme="matrix"] .watch-card::after {
+      background-size: 20px 190px;
+      filter: brightness(0.55) blur(0.5px);
+      z-index: 3;
+    }
+    [data-theme="matrix"] .card:hover::before,
+    [data-theme="matrix"] .watch-card:hover::before {
+      animation: matrixCardRain 1.5s ease-out forwards;
+    }
+    [data-theme="matrix"] .card:hover::after,
+    [data-theme="matrix"] .watch-card:hover::after {
+      animation: matrixCardRainBack 1.7s ease-out 0.12s forwards;
+    }
+    @keyframes matrixCardRain {
+      0%   { opacity: 0;    background-position-y: -270px; filter: none; }
+      8%   { opacity: 1; }
+      68%  { opacity: 1;    background-position-y: 270px;   filter: none; }
+      80%  { opacity: 1;    filter: drop-shadow(-2px 0 #ff2b4d) drop-shadow(2px 0 #22e6ff); }
+      88%  { opacity: 0.85; filter: drop-shadow(-1px 0 #ff2b4d) drop-shadow(1px 0 #22e6ff); }
+      100% { opacity: 0;    filter: none; background-position-y: 285px; }
+    }
+    @keyframes matrixCardRainBack {
+      0%   { opacity: 0;   background-position-y: -380px; }
+      10%  { opacity: 0.7; }
+      75%  { opacity: 0.7; background-position-y: 380px; }
+      100% { opacity: 0;   background-position-y: 400px; }
+    }
+
+    /* Deep Ocean rising bubbles (hover) — first "particle field" card effect in this
+       file; every other theme's card hover above is a border ring or a full-card wash.
+       `.card`/`.watch-card` already have `overflow:hidden; border-radius:16px` (base
+       rule, see .card above), so a bubble field that fills the whole card and rises
+       through it clips cleanly at the top edge for free — no extra masking needed to
+       get the "escaping out the top" look. Same always-on-::before/opacity-0→1-on-hover
+       convention as every other card effect (no attack-delay — bubbles are already
+       mid-rise the instant hover starts). One background-image with 6 individual
+       radial-gradient dots (not a repeating tile) gives bubble-to-bubble variation
+       within a single shared animation: each dot has its own comma-separated
+       background-position value at every keyframe stop, staggered start depth/end
+       height (some enter/exit sooner than others) plus a mid-point per-dot X nudge so
+       the rise wobbles instead of sliding straight up — the same "uniform motion reads
+       as mechanical" lesson as the real .abyss-bubble elements above, just done via a
+       single layer here since 7 cards × individual DOM bubbles each would be ~50 extra
+       elements for a hover-only effect (not worth it vs. the one-time ambient case).
+       z-index:4 matches every other theme's card-hover ::before (Nord/Royal/etc.) —
+       the card's real children (icon, title, desc) are normal-flow with no z-index of
+       their own, so they still paint above this by default document order; bubbles
+       read as rising behind the text, not over it.
+
+       Each dot gets its own explicit `background-size` (small, matching its intended
+       diameter) rather than the default full-box size — percentage `background-position`
+       is defined as a fraction of (container size − image size), so a layer left at
+       its default 100%×100% size makes that difference zero and any percentage
+       position a no-op (the first version of this rule made exactly this mistake: the
+       dots were rendering but never actually moving). With each layer explicitly small,
+       0%→100% on `background-position-y` now spans real travel from below the card to
+       above it. X and Y are animated as separate properties (not the `background-
+       position` shorthand) so each dot's horizontal spot can wobble slightly at the
+       midpoint without having to also restate every dot's Y at that same stop. */
+    [data-theme="abyss"] .card::before,
+    [data-theme="abyss"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 4;
+      opacity: 0;
+      background-repeat: no-repeat;
+      background-size: 4px 4px, 6px 6px, 3px 3px, 5px 5px, 4px 4px, 3px 3px;
+      background-position-x: 15%, 38%, 55%, 70%, 85%, 25%;
+      background-image:
+        radial-gradient(circle, rgba(200,255,245,0.95), transparent 100%),
+        radial-gradient(circle, rgba(160,240,255,0.85), transparent 100%),
+        radial-gradient(circle, rgba(200,255,245,0.9), transparent 100%),
+        radial-gradient(circle, rgba(160,240,255,0.8), transparent 100%),
+        radial-gradient(circle, rgba(200,255,245,0.75), transparent 100%),
+        radial-gradient(circle, rgba(160,240,255,0.7), transparent 100%);
+      transition: opacity 0.4s ease;
+    }
+    [data-theme="abyss"] .card:hover::before,
+    [data-theme="abyss"] .watch-card:hover::before {
+      opacity: 1;
+      animation: abyssCardBubbles 5s linear infinite;
+    }
+    @keyframes abyssCardBubbles {
+      0%   { background-position-x: 15%, 38%, 55%, 70%, 85%, 25%; background-position-y: 120%, 150%, 100%, 170%, 130%, 90%; }
+      50%  { background-position-x: 18%, 35%, 58%, 67%, 88%, 22%; background-position-y: 60%,  75%,  40%,  90%,  55%,  30%; }
+      100% { background-position-x: 15%, 38%, 55%, 70%, 85%, 25%; background-position-y: -20%,  0%, -35%,  15%, -10%, -30%; }
+    }
+
+    /* Galaxy "warp streak" (hover) — a hyperspace-jump burst: thin radiating spoke-lines
+       scale outward from the card's center (a repeating-conic-gradient scaled up via
+       `transform`, not `background-size` — a conic-gradient's spokes stay straight
+       under `scale`, since it's a real transform, whereas most background-position/size
+       tricks would distort them), closing with a bright white flash before fading. One-
+       shot on hover-enter, same dormant-until-:hover/forwards model as Matrix's code-rain
+       reveal above. The parent `.card`/`.watch-card` already clips to its own rounded
+       border (see the base `.card`/`.watch-card` rules' `overflow:hidden`), so the scaled
+       spokes never spill past the card edges even though the pseudo-element's own box
+       grows well past 100% of its bounds. */
+    [data-theme="galaxy"] .card::before,
+    [data-theme="galaxy"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      pointer-events: none;
+      background: repeating-conic-gradient(from 0deg,
+        transparent 0deg 7deg,
+        rgba(200,170,255,0.55) 7deg 8deg,
+        transparent 8deg 19deg,
+        rgba(120,170,255,0.5) 19deg 20deg,
+        transparent 20deg 33deg,
+        rgba(255,255,255,0.6) 33deg 34deg,
+        transparent 34deg 45deg);
+      transform: scale(0);
+      z-index: 4;
+    }
+    [data-theme="galaxy"] .card::after,
+    [data-theme="galaxy"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.9) 0%, rgba(200,170,255,0.5) 30%, transparent 65%);
+      z-index: 5;
+    }
+    [data-theme="galaxy"] .card:hover::before,
+    [data-theme="galaxy"] .watch-card:hover::before {
+      animation: galaxyWarpSpokes 1s ease-out forwards;
+    }
+    [data-theme="galaxy"] .card:hover::after,
+    [data-theme="galaxy"] .watch-card:hover::after {
+      animation: galaxyWarpFlash 1s ease-out forwards;
+    }
+    @keyframes galaxyWarpSpokes {
+      0%   { opacity: 0;   transform: scale(0); }
+      10%  { opacity: 1;   transform: scale(0.15); }
+      55%  { opacity: 0.9; transform: scale(1.4); }
+      75%  { opacity: 0.4; transform: scale(2); }
+      100% { opacity: 0;   transform: scale(2.4); }
+    }
+    @keyframes galaxyWarpFlash {
+      0%, 40% { opacity: 0; }
+      52%     { opacity: 0.85; }
+      62%     { opacity: 0; }
+      100%    { opacity: 0; }
+    }
+
+    /* Frost "frosting over" (hover) — fourth rewrite. The 2nd pass tried a growing mask
+       driven by a plain (unregistered) custom property and it read as invisible — an
+       unregistered custom property isn't itself an animatable value, so the browser had
+       nothing to smoothly transition and the "creep" either snapped instantly or didn't
+       move at all. The 3rd pass gave up on shape entirely and just faded plain `opacity`
+       0→1 on a full-card white wash — visible, but a flat fade isn't "creeping ice,"
+       it's a dimmer switch.
+       This version fixes the actual bug in pass 2 instead of abandoning the idea:
+       `--frost-creep` is registered via `@property` as a real `<number>`, which makes it
+       a genuinely interpolatable value every current browser (this session's --bg/
+       --text-md fix for Safari's theme-switch bug relies on the same mechanism) will
+       transition smoothly on its own.
+
+       The mask is 6 soft-edged ELLIPSES, not circles — a circle's radius has to grow to
+       roughly the card's full width to reach the right edge, but a circle's *area* grows
+       with the SQUARE of its radius, so by the time it's grown enough to reach that far
+       horizontally it's already ballooned tall enough to flood the whole card vertically
+       too — the first version of this looked ~90% done after less than a fifth of the
+       transition. An ellipse fixes that by keeping its height FIXED (each origin only
+       needs to cover its own horizontal band, not the whole card) while only its WIDTH
+       grows toward the card's edge — area now grows roughly linearly with time instead
+       of quadratically, so the sweep actually paces itself across the full 2.2s instead
+       of finishing almost immediately.
+       Each of the 6 origins is wired to start growing at a different point along
+       --frost-creep's 0→1 sweep (via `max(0px, calc((var(--frost-creep) - delay) *
+       scale))`, floored at 0 so an ellipse simply doesn't exist yet before its delay
+       threshold) — so instead of one clean front, six uneven fingers of ice reach in
+       from the left at staggered times, and their union reads as a rough, organic edge
+       advancing across the card rather than a dimmer fade. The fill itself is a cool
+       icy-blue gradient plus a few sharp crystal glints (not flat #fff) so what's
+       advancing actually reads as ice, not white paint. 2.2s each way, same duration
+       forward/back since it's a real transition, not a one-shot animation. */
+    @property --frost-creep { syntax: '<number>'; inherits: false; initial-value: 0; }
+    [data-theme="frost"] .card::before,
+    [data-theme="frost"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 4;
+      --frost-creep: 0;
+      /* No longer symmetric: this base rule's transition governs DEFROSTING (it's what
+         applies the instant :hover stops matching, so un-hovering falls back to here),
+         while the :hover rule below declares its own separate transition for freezing-
+         in — a property transition's duration/timing-function comes from whichever rule
+         newly matches at the moment of change, so the two directions can genuinely
+         differ instead of just mirroring the same curve backwards.
+         `ease-out` here, not `ease-in` — ease-in starts at a near-zero rate, so right
+         after un-hovering the ice visually didn't move for a good chunk of the
+         transition and then rushed through the rest, reading as "stayed frosted longer"
+         rather than "melted slower." ease-out starts fast (the retreat is immediately
+         visible the instant you stop hovering) and eases off toward the end instead —
+         same total duration, but the SPEED of the melt is what changed, not a hidden
+         pause up front. */
+      transition: --frost-creep 4.2s ease-out;
+      background:
+        url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAiIGhlaWdodD0iMTgwIj4KICA8ZmlsdGVyIGlkPSJuIj4KICAgIDxmZVR1cmJ1bGVuY2UgdHlwZT0iZnJhY3RhbE5vaXNlIiBiYXNlRnJlcXVlbmN5PSIwLjA0NSIgbnVtT2N0YXZlcz0iMyIgc2VlZD0iOSIgc3RpdGNoVGlsZXM9InN0aXRjaCIgcmVzdWx0PSJ0Ii8+CiAgICA8ZmVDb2xvck1hdHJpeCBpbj0idCIgdHlwZT0ibWF0cml4IiB2YWx1ZXM9IjAgMCAwIDAgMSAgMCAwIDAgMCAxICAwIDAgMCAwIDEgIDAuNSAwLjUgMC41IDAgMCIvPgogIDwvZmlsdGVyPgogIDxyZWN0IHdpZHRoPSIxODAiIGhlaWdodD0iMTgwIiBmaWx0ZXI9InVybCgjbikiLz4KPC9zdmc+Cg=='),
+        radial-gradient(circle 2.4px at 22% 18%, #fff 0%, rgba(255,255,255,0) 100%),
+        radial-gradient(circle 2px at 45% 62%, #fff 0%, rgba(255,255,255,0) 100%),
+        radial-gradient(circle 2.4px at 68% 28%, #fff 0%, rgba(255,255,255,0) 100%),
+        radial-gradient(circle 2px at 85% 68%, #fff 0%, rgba(255,255,255,0) 100%),
+        linear-gradient(135deg, rgba(216,240,255,0.94), rgba(255,255,255,0.88) 45%, rgba(198,228,250,0.92));
+      /* Blends ONLY the noise layer (an SVG feTurbulence texture — same technique
+         explored for the milky way's star noise earlier this session, but used here for
+         exactly what it's naturally good at: a raw, unthresholded fractalNoise texture
+         is already a soft, irregular mottled pattern, no threshold tuning needed) against
+         everything beneath it, breaking up what was a flawlessly smooth two-tone
+         gradient into something with actual grain, like real frost rather than a paint
+         swatch. `overlay` darkens/lightens depending on the noise's own local value
+         instead of just tinting uniformly, so the mottling reads as texture, not fog. */
+      background-blend-mode: overlay, normal, normal, normal, normal, normal;
+      background-size: 180px 180px, auto, auto, auto, auto, auto;
+      background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+      -webkit-mask-image:
+        radial-gradient(ellipse max(0px, calc(var(--frost-creep) * 720px)) 110px at 0% 6%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.06) * 800px)) 120px at 1% 26%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.12) * 740px)) 115px at 0% 44%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.16) * 820px)) 125px at 2% 62%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.22) * 750px)) 115px at 0% 80%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.1) * 780px)) 120px at 1% 96%, black 55%, transparent 100%);
+      mask-image:
+        radial-gradient(ellipse max(0px, calc(var(--frost-creep) * 720px)) 110px at 0% 6%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.06) * 800px)) 120px at 1% 26%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.12) * 740px)) 115px at 0% 44%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.16) * 820px)) 125px at 2% 62%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.22) * 750px)) 115px at 0% 80%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--frost-creep) - 0.1) * 780px)) 120px at 1% 96%, black 55%, transparent 100%);
+    }
+    [data-theme="frost"] .card:hover::before,
+    [data-theme="frost"] .watch-card:hover::before {
+      --frost-creep: 1;
+      transition: --frost-creep 3.2s ease-out;
+    }
+
+    /* Royal "gold-foil emboss" ring (hover) — Royal was one of the last flashy themes
+       with no card effect at all. Reuses the "gradient ring via mask" + registered
+       custom-property-angle technique from Cyberpunk's neon trace / Galaxy's planet ring
+       (see --cyber-trace-angle/--galaxy-ring-angle above), but tuned for elegance instead
+       of neon aggression: the ring is fully present the instant you hover (a plain
+       `transition: opacity`, same reversible-by-default lesson learned from Frost above —
+       no one-shot keyframe to fight), and what actually animates is a slow, continuous
+       rotation of alternating bright/dim gold stops around the conic-gradient — bright
+       spots drift around the ring like light catching a rotating gold bracelet, rather
+       than a fast arc that ignites and fades. The rotation keyframe runs whether or not
+       the card is hovered (cheap — a single conic-gradient), so the ring is already
+       mid-shine the moment it fades in, no "attack" delay. */
+    @property --royal-ring-angle {
+      syntax: '<angle>';
+      inherits: false;
+      initial-value: 0deg;
+    }
+    [data-theme="royal"] .card::before,
+    [data-theme="royal"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: conic-gradient(from var(--royal-ring-angle),
+        rgba(224,180,70,0.55) 0deg,
+        rgba(255,238,180,0.95) 35deg,
+        rgba(224,180,70,0.55) 70deg,
+        rgba(180,120,40,0.4) 140deg,
+        rgba(224,180,70,0.55) 210deg,
+        rgba(255,238,180,0.85) 250deg,
+        rgba(224,180,70,0.55) 290deg,
+        rgba(180,120,40,0.4) 360deg);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      filter: drop-shadow(0 0 3px rgba(224,180,70,0.6));
+      transition: opacity 0.5s ease;
+    }
+    [data-theme="royal"] .card:hover::before,
+    [data-theme="royal"] .watch-card:hover::before {
+      opacity: 1;
+      animation: royalRingRotate 6s linear infinite;
+    }
+    @keyframes royalRingRotate { from { --royal-ring-angle: 0deg; } to { --royal-ring-angle: 360deg; } }
+
+    /* Royal Gold — gold-foil shine sweep on divider header hover. Scoped to .dl-text so
+       "Coming Soon" (the one header not wrapped in .dl-text) is excluded automatically,
+       same mechanism every other theme's divider effect already relies on. Same family of
+       technique as Volcanic's .dl-text lava-gradient sweep above (background-clip:text +
+       an animated background-position, color:transparent so the gradient IS the visible
+       text) — but Volcanic's runs continuously; this one only sweeps on hover, and instead
+       of an infinite repeating-gradient loop, it's a single bright highlight band parked
+       off to one side at rest (invisible — outside the element's own background-size
+       window) that transitions across and back through the text once per hover, like a
+       held bar of gold foil catching the light as it turns. A plain `transition` (not a
+       multi-stop keyframe) is deliberate here, unlike Nord/the old wax-seal reveal's
+       "bloom brighter mid-transition" lesson — this is meant to read as one continuous
+       beam of light passing across, not a bloom-and-settle. */
+    [data-theme="royal"] .dl-text {
+      display: inline-block;
+      background-image: linear-gradient(100deg,
+        var(--text-lo) 0%, var(--text-lo) 40%,
+        #fff8e2 47%, #ffdb7d 50%, #fff8e2 53%,
+        var(--text-lo) 60%, var(--text-lo) 100%);
+      background-size: 260% 100%;
+      background-position: 100% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      transition: background-position 0.8s ease;
+    }
+    [data-theme="royal"] .divider-label:hover .dl-text {
+      background-position: 0% 0;
+    }
+    /* Greeting gets the exact same gold-foil hover sweep as the section headers above —
+       self-hover instead of parent-hover since .greeting has no separate wrapping label
+       element the way .dl-text has .divider-label. display:block + width:fit-content
+       (rather than inline-block) keeps the sweep sized to the text instead of the full
+       block width, same fix Nord/Noir's greeting treatment already needed for the same
+       reason (see the comment above [data-theme="nord"] .greeting). */
+    [data-theme="royal"] .greeting {
+      display: block;
+      width: fit-content;
+      margin-inline: auto;
+      background-image: linear-gradient(100deg,
+        var(--text-lo) 0%, var(--text-lo) 40%,
+        #fff8e2 47%, #ffdb7d 50%, #fff8e2 53%,
+        var(--text-lo) 60%, var(--text-lo) 100%);
+      background-size: 260% 100%;
+      background-position: 100% 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      transition: background-position 0.8s ease;
+    }
+    [data-theme="royal"] .greeting:hover {
+      background-position: 0% 0;
+    }
+
+    /* Sakura ring (hover) — same technique family as Royal's ring immediately above
+       (registered angle custom property + conic-gradient mask, plain opacity transition
+       for a reversible fade), recolored pink/cream instead of gold, slightly slower
+       rotation for an even more unhurried, petal-drifting feel. */
+    @property --sakura-ring-angle {
+      syntax: '<angle>';
+      inherits: false;
+      initial-value: 0deg;
+    }
+    [data-theme="sakura"] .card::before,
+    [data-theme="sakura"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: conic-gradient(from var(--sakura-ring-angle),
+        rgba(255,158,190,0.55) 0deg,
+        rgba(255,235,245,0.95) 35deg,
+        rgba(255,158,190,0.55) 70deg,
+        rgba(200,120,160,0.4) 140deg,
+        rgba(255,158,190,0.55) 210deg,
+        rgba(255,235,245,0.85) 250deg,
+        rgba(255,158,190,0.55) 290deg,
+        rgba(200,120,160,0.4) 360deg);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      filter: drop-shadow(0 0 3px rgba(255,158,190,0.5));
+      transition: opacity 0.5s ease;
+    }
+    [data-theme="sakura"] .card:hover::before,
+    [data-theme="sakura"] .watch-card:hover::before {
+      opacity: 1;
+      animation: sakuraRingRotate 8s linear infinite;
+    }
+    @keyframes sakuraRingRotate { from { --sakura-ring-angle: 0deg; } to { --sakura-ring-angle: 360deg; } }
+
+    /* Firefly ring (hover) — deliberately NOT the rotating-shine conic-gradient technique
+       Royal/Sakura use above. A uniform warm-glow ring whose glow intensity pulses while
+       hovered (via `filter: drop-shadow()`, animated) reads as "fireflies gathering and
+       pulsing at the edges" rather than "light catching a rotating surface" — a different
+       visual language for a different feeling, not just a third recolor of the same ring. */
+    [data-theme="firefly"] .card::before,
+    [data-theme="firefly"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: rgba(210,255,120,0.8);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      transition: opacity 0.4s ease;
+    }
+    [data-theme="firefly"] .card:hover::before,
+    [data-theme="firefly"] .watch-card:hover::before {
+      opacity: 1;
+      animation: fireflyRingPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes fireflyRingPulse {
+      0%, 100% { filter: drop-shadow(0 0 3px rgba(210,255,120,0.5)); }
+      50%      { filter: drop-shadow(0 0 8px rgba(210,255,120,0.9)); }
+    }
+
+    /* Nord ring (hover) — same "always-on ring, hover only toggles opacity" convention as
+       Royal/Sakura/Firefly above, but neither a rotating shine nor a single-color pulse:
+       the ring's own color cycles through the exact same 4 colors the aurora .theme-fx
+       already uses (green/cyan/purple/pink, css/style.css:462-507), tying the hover effect
+       directly to the northern-lights motif instead of inventing a new palette. */
+    [data-theme="nord"] .card::before,
+    [data-theme="nord"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      transition: opacity 0.5s ease;
+    }
+    [data-theme="nord"] .card:hover::before,
+    [data-theme="nord"] .watch-card:hover::before {
+      opacity: 1;
+      animation: nordAuroraRingCycle 6s ease-in-out infinite;
+    }
+    @keyframes nordAuroraRingCycle {
+      0%, 100% { background: rgba(46,213,115,0.75); filter: drop-shadow(0 0 6px rgba(46,213,115,0.6)); }
+      33%      { background: rgba(72,219,251,0.75); filter: drop-shadow(0 0 6px rgba(72,219,251,0.6)); }
+      66%      { background: rgba(190,92,255,0.75); filter: drop-shadow(0 0 6px rgba(190,92,255,0.6)); }
+    }
+
+    /* Solarized ring (hover) — same "always-on ring, hover only toggles opacity"
+       convention as above, closing the one real gap this theme had (no card-hover
+       effect at all). The ring cycles through 5 canonical Solarized accent colors
+       (yellow/orange/magenta/blue/cyan) instead of a single fixed color — this theme's
+       whole identity as a colorscheme is its named accent palette, and the CSS vars
+       here (css/style.css:149-165) only ever surface one of those 8 accents
+       (--theme-accent-rgb, cyan) anywhere else in the theme, so this is the one place
+       the other accents get to show up. A ring (not a full-card wash like Frost's
+       "frosting over") reads better on this light background — there's no dark-to-light
+       contrast to exploit the way Frost does. */
+    [data-theme="solarized"] .card::before,
+    [data-theme="solarized"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      transition: opacity 0.5s ease;
+    }
+    [data-theme="solarized"] .card:hover::before,
+    [data-theme="solarized"] .watch-card:hover::before {
+      opacity: 1;
+      animation: solarAccentRingCycle 8s ease-in-out infinite;
+    }
+    @keyframes solarAccentRingCycle {
+      0%, 100% { background: rgba(181,137,0,0.85);  filter: drop-shadow(0 0 5px rgba(181,137,0,0.5)); }
+      20%      { background: rgba(203,75,22,0.85);  filter: drop-shadow(0 0 5px rgba(203,75,22,0.5)); }
+      40%      { background: rgba(211,54,130,0.85); filter: drop-shadow(0 0 5px rgba(211,54,130,0.5)); }
+      60%      { background: rgba(38,139,210,0.85); filter: drop-shadow(0 0 5px rgba(38,139,210,0.5)); }
+      80%      { background: rgba(42,161,152,0.85); filter: drop-shadow(0 0 5px rgba(42,161,152,0.5)); }
+    }
+
+
+    /* Pixel corner brackets (hover) — deliberately NOT the ring-via-mask technique every
+       other card effect above uses. Four short bar pairs positioned at each corner via
+       stacked background-image layers (no extra markup needed), blinking hard on/off with
+       `steps(1)` instead of fading — a retro "targeting reticle"/selection-cursor read,
+       distinct visual language from every other theme's smooth glow or rotation. */
+    [data-theme="pixel"] .card::before,
+    [data-theme="pixel"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 6px;
+      pointer-events: none;
+      z-index: 4;
+      opacity: 0;
+      background-repeat: no-repeat;
+      background-image:
+        linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)), linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)),
+        linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)), linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)),
+        linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)), linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)),
+        linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1)), linear-gradient(rgba(255,51,85,1), rgba(255,51,85,1));
+      background-size: 3px 14px, 14px 3px, 3px 14px, 14px 3px, 3px 14px, 14px 3px, 3px 14px, 14px 3px;
+      background-position: top left, top left, top right, top right,
+                            bottom left, bottom left, bottom right, bottom right;
+    }
+    [data-theme="pixel"] .card:hover::before,
+    [data-theme="pixel"] .watch-card:hover::before {
+      animation: pixelBracketBlink 0.9s steps(1) infinite;
+    }
+    @keyframes pixelBracketBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+    /* Pixel-art doesn't have soft rounded corners — a tighter, blockier radius than the
+       site's default 16px, scoped to this theme only. */
+    [data-theme="pixel"] .card,
+    [data-theme="pixel"] .watch-card { border-radius: 4px; }
+
+    /* Retro CRT card hover — "power-on" phosphor bloom, the one theme that had NO card-
+       hover treatment at all before this. Two layers: ::before is a steady soft-glow ring
+       (same proven inset-ring technique as Royal's/Sakura's/Firefly's above — a masked
+       gradient ring rather than a bleeding outer glow, since .card's own overflow:hidden
+       would clip anything trying to glow OUTSIDE its box), recolored through the same
+       gold/pink/teal trio as this theme's own sky-wash .theme-fx, holding steady rather
+       than rotating — a CRT warming up doesn't spin. ::after is the "bloom": a one-shot
+       warm-white flash that blooms in and fades right back out on hover-start, like the
+       tube brightening the instant it powers on, layered UNDER the ring (z-index 3 vs 4)
+       so the settled glow reads as what's left after the flash. */
+    [data-theme="retrocrt"] .card::before,
+    [data-theme="retrocrt"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: linear-gradient(135deg, rgba(255,209,102,0.75), rgba(255,110,199,0.6), rgba(0,194,168,0.7));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      filter: drop-shadow(0 0 3px rgba(255,209,102,0.5));
+      transition: opacity 0.4s ease;
+    }
+    [data-theme="retrocrt"] .card:hover::before,
+    [data-theme="retrocrt"] .watch-card:hover::before {
+      opacity: 1;
+    }
+    [data-theme="retrocrt"] .card::after,
+    [data-theme="retrocrt"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 3;
+      background: radial-gradient(ellipse at 50% 50%, rgba(255,255,255,0.9) 0%, rgba(255,235,180,0.6) 45%, rgba(255,225,160,0.2) 75%, transparent 100%);
+      opacity: 0;
+      transform: scale(0.85);
+    }
+    [data-theme="retrocrt"] .card:hover::after,
+    [data-theme="retrocrt"] .watch-card:hover::after {
+      animation: retroPowerOnBloom 0.7s ease-out;
+    }
+    @keyframes retroPowerOnBloom {
+      0%   { opacity: 0;    transform: scale(0.85); }
+      12%  { opacity: 1;    transform: scale(1.05); }
+      40%  { opacity: 0.55; transform: scale(1); }
+      100% { opacity: 0;    transform: scale(1); }
+    }
+
+    /* Film Noir card hover — same "always-on masked-border ring, hover only toggles
+       opacity" convention as Firefly/Nord/Solarized/Royal/Sakura/RetroCRT above (a
+       restrained, steady red pulse), layered with a one-shot horizontal stripe "blinds
+       opening" wash on ::after that sweeps down through the card once on hover, modeled on
+       Matrix's card-hover rain wash (same background-position-y slide + fade-out shape)
+       but using a plain repeating-linear-gradient of bars instead of an SVG glyph texture,
+       recolored/reshaped as light-through-blinds instead of falling code. */
+    [data-theme="noir"] .card::before,
+    [data-theme="noir"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      padding: 2px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+      background: rgba(var(--theme-accent-rgb), 0.75);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+              mask-composite: exclude;
+      transition: opacity 0.4s ease;
+    }
+    [data-theme="noir"] .card:hover::before,
+    [data-theme="noir"] .watch-card:hover::before {
+      opacity: 1;
+      animation: noirRingPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes noirRingPulse {
+      0%, 100% { filter: drop-shadow(0 0 3px rgba(var(--theme-accent-rgb), 0.5)); }
+      50%      { filter: drop-shadow(0 0 8px rgba(var(--theme-accent-rgb), 0.85)); }
+    }
+    /* Rain on the glass, cleared by two real windshield-wiper blades — not a bar sliding
+       across the whole card (an earlier pass, replaced after explicit feedback that it
+       didn't read as a real wiper and cleared more than it should have). Each blade is a
+       real element (.noir-wiper-bar-l/-r, in the card markup) pivoting from its OWN left
+       end, planted at 25%/75% of the card width along the bottom edge — resting flat
+       (pointing inward) and sweeping up to vertical then back down, like a real wiper arm.
+
+       Two custom properties, animated together on .card:hover/.watch-card:hover itself (not
+       on ::after — a running animation needs to target the actual element whose property
+       it's driving, and the visible rotation belongs to the real bar elements, not the
+       pseudo-element), drive the whole thing:
+         --wiper-angle  the bar's own visual rotation (0deg resting → -90deg raised → back)
+         --wiper-clear  how much of each blade's wedge is currently masked clear
+       They move together during the actual sweep-up (clearing as the blade passes over),
+       but decouple on the way back down: --wiper-angle returns to 0 (the arm lowering)
+       while --wiper-clear HOLDS at -90 (the area it already swept doesn't get wet again just
+       because the arm went back down) — then --wiper-clear alone eases back to 0 later,
+       independent of the (motionless, resting) arm, reading as rain gradually filling back
+       into that patch. Both custom properties need `@property` registration (declared once,
+       globally, right below) purely so the browser interpolates the angle smoothly instead
+       of snapping between keyframe values.
+
+       The clearing itself is a `mask-image` on ::after: two conic-gradients, one centered at
+       each blade's own pivot (25%/75%, at the card's bottom edge), each masking out a
+       quarter-circle wedge — from the blade's resting direction (east) to wherever
+       --wiper-clear currently reaches — sized (--wiper-blade-len below) so the two wedges
+       together cover most of the card, but a droplet outside BOTH wedges is never touched by
+       either blade and just stays visible for as long as the card is hovered, per an
+       explicit "only clearing the rain off that they touch" request — there's deliberately
+       no whole-card clip-path clear anymore. */
+    @property --wiper-angle {
+      syntax: '<angle>';
+      inherits: true;
+      initial-value: 0deg;
+    }
+    @property --wiper-clear {
+      syntax: '<angle>';
+      inherits: true;
+      initial-value: 0deg;
+    }
+    .noir-wiper-bar { display: none; }
+    /* Length is 50% of the card's own width everywhere (a left-pivoted blade at the 25% mark
+       plus 50% length lands its resting tip at the 75% mark, per an explicit "have them
+       reach 75% regardless of view" request — % units already make this consistent across
+       any card/viewport size on their own, no media query needed for length). Thickness is
+       the opposite: fine as-is on mobile, but needs to be heavier on wider/desktop cards, so
+       only `height` gets a min-width override below. */
+    [data-theme="noir"] .noir-wiper-bar {
+      display: block;
+      position: absolute;
+      bottom: 0;
+      width: 50%;
+      height: 3px;
+      transform-origin: 0% 50%;
+      background: linear-gradient(90deg, rgba(15,15,14,0.95) 0%, rgba(15,15,14,0.95) 88%, rgba(200,198,192,0.5) 100%);
+      pointer-events: none;
+      z-index: 4;
+      transform: rotate(var(--wiper-angle, 0deg));
+    }
+    [data-theme="noir"] .noir-wiper-bar-l { left: 25%; }
+    [data-theme="noir"] .noir-wiper-bar-r { left: 75%; }
+    @media (min-width: 900px) {
+      [data-theme="noir"] .noir-wiper-bar { height: 6px; }
+    }
+    [data-theme="noir"] .card:hover,
+    [data-theme="noir"] .watch-card:hover {
+      /* .card-animate/.watch-animate's own entrance animation (cardFadeUp, css/style.css:6208)
+         relies on `forwards` to hold opacity:1 after it finishes. `animation` is a single
+         property — an earlier version of this rule set it to ONLY `noirWiperCycle`, which
+         doesn't just override cardFadeUp's effect, it removes cardFadeUp from the element's
+         running-animations set entirely for as long as :hover matches. Per the animations
+         spec, an animation-name that drops out of that set and later reappears (e.g. the
+         instant hover ENDS and the base rule's `animation: cardFadeUp ...` applies again) is
+         treated as a brand new animation and restarts from its 0% keyframe — opacity:0 — so
+         every hover-out was making the card flash invisible and slowly refade over 2s
+         ("hover off removes the card"). Restating cardFadeUp here, alongside
+         noirWiperCycle, in the SAME `animation` list keeps its name continuously present
+         across the hover boundary in both directions, so the browser recognizes it as the
+         same still-running (long since finished-and-held) animation instead of a new one —
+         the exact delay value doesn't matter since by the time anyone hovers, cardFadeUp
+         finished playing seconds or minutes ago regardless. */
+      animation: cardFadeUp 2s cubic-bezier(0.16,1,0.3,1) forwards, noirWiperCycle 9s ease-in-out infinite;
+      opacity: 1;
+    }
+    @keyframes noirWiperCycle {
+      0%   { --wiper-angle: 0deg;   --wiper-clear: 0deg; }
+      5%   { --wiper-angle: 0deg;   --wiper-clear: 0deg; }
+      20%  { --wiper-angle: -90deg; --wiper-clear: -90deg; }
+      23%  { --wiper-angle: -90deg; --wiper-clear: -90deg; }
+      38%  { --wiper-angle: 0deg;   --wiper-clear: -90deg; }
+      70%  { --wiper-angle: 0deg;   --wiper-clear: 0deg; }
+      100% { --wiper-angle: 0deg;   --wiper-clear: 0deg; }
+    }
+    [data-theme="noir"] .card::after,
+    [data-theme="noir"] .watch-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      /* Fast, explicit fade so the first hover's rain reads as landing quickly rather than
+         just materializing whenever the browser gets around to it. */
+      transition: opacity 0.12s ease-out;
+      background-repeat: no-repeat;
+      background-image:
+        radial-gradient(circle at 8% 15%,  rgba(210,208,200,0.55) 0 1.6px, transparent 2.6px),
+        radial-gradient(circle at 20% 42%, rgba(210,208,200,0.5)  0 1.3px, transparent 2.1px),
+        radial-gradient(circle at 33% 68%, rgba(210,208,200,0.55) 0 1.6px, transparent 2.6px),
+        radial-gradient(circle at 46% 22%, rgba(210,208,200,0.45) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 58% 78%, rgba(210,208,200,0.5)  0 1.5px, transparent 2.4px),
+        radial-gradient(circle at 68% 36%, rgba(210,208,200,0.45) 0 1.3px, transparent 2.1px),
+        radial-gradient(circle at 80% 58%, rgba(210,208,200,0.55) 0 1.6px, transparent 2.6px),
+        radial-gradient(circle at 90% 20%, rgba(210,208,200,0.4)  0 1.2px, transparent 2px),
+        radial-gradient(circle at 14% 88%, rgba(210,208,200,0.42) 0 1.3px, transparent 2.1px),
+        radial-gradient(circle at 92% 84%, rgba(210,208,200,0.45) 0 1.5px, transparent 2.4px),
+        radial-gradient(circle at 4% 50%,  rgba(210,208,200,0.4)  0 1.2px, transparent 2px),
+        radial-gradient(circle at 27% 6%,  rgba(210,208,200,0.45) 0 1.3px, transparent 2.1px),
+        radial-gradient(circle at 52% 46%, rgba(210,208,200,0.5)  0 1.5px, transparent 2.4px),
+        radial-gradient(circle at 76% 92%, rgba(210,208,200,0.42) 0 1.3px, transparent 2.1px),
+        radial-gradient(circle at 12% 30%, rgba(210,208,200,0.4)  0 1.1px, transparent 1.9px),
+        radial-gradient(circle at 38% 55%, rgba(210,208,200,0.45) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 63% 12%, rgba(210,208,200,0.4)  0 1.1px, transparent 1.9px),
+        radial-gradient(circle at 85% 42%, rgba(210,208,200,0.45) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 96% 65%, rgba(210,208,200,0.4)  0 1.1px, transparent 1.9px),
+        radial-gradient(circle at 6% 72%,  rgba(210,208,200,0.42) 0 1.2px, transparent 2px);
+      mask-image:
+        conic-gradient(from 0deg at 25% 100%,
+          black 0deg, black calc(90deg + var(--wiper-clear, 0deg)),
+          transparent calc(90deg + var(--wiper-clear, 0deg)), transparent 90deg,
+          black 90deg, black 360deg),
+        conic-gradient(from 0deg at 75% 100%,
+          black 0deg, black calc(90deg + var(--wiper-clear, 0deg)),
+          transparent calc(90deg + var(--wiper-clear, 0deg)), transparent 90deg,
+          black 90deg, black 360deg);
+      mask-composite: intersect;
+    }
+    [data-theme="noir"] .card:hover::after,
+    [data-theme="noir"] .watch-card:hover::after {
+      opacity: 1;
+    }
+
+
+    /* Admin-added apps in the Watch & Listen row (server/lib/renderIndex.js), colored
+       from the app's own color via --card-rgb. */
+    .watch-card.app:hover { border-color: rgba(var(--card-rgb),0.28); background: rgba(var(--card-rgb),0.06); box-shadow: 0 12px 32px -10px rgba(var(--card-rgb),0.18); }
+    .watch-card.app .watch-shine { background: linear-gradient(90deg, transparent, rgb(var(--card-rgb)), transparent); }
+    .watch-card.app:hover .watch-arrow { color: rgb(var(--card-rgb)); }
+    .app-watch-logo { display: flex; align-items: center; justify-content: center; font-size: 34px; color: rgb(var(--card-rgb)); }
+    .app-watch-logo .app-logo { width: 42px; height: 42px; object-fit: contain; }

@@ -39,11 +39,17 @@ test('no inline on* event handler attributes in markup or templates', () => {
 });
 
 test('every data-action used in markup is allow-listed', () => {
-  const util = fs.readFileSync(path.join(FRONTEND, 'js', 'util.js'), 'utf8');
-  const allowed = new Set([...util.matchAll(/'(\w+)'|^\s+(\w+):/gm)].map((m) => m[1] || m[2]));
-  for (const f of sources.filter((x) => !x.endsWith(path.join('js', 'util.js')))) {
+  // Dashboard actions live in js/util/helpers.js (UI_ACTIONS), admin/setup ones in js/admin/util.js.
+  const allowFiles = [path.join(FRONTEND, 'js', 'util', 'helpers.js'), path.join(FRONTEND, 'js', 'admin', 'util.js')];
+  const allowed = new Set();
+  for (const f of allowFiles) {
+    const src = fs.readFileSync(f, 'utf8');
+    const block = src.slice(src.indexOf('UI_ACTIONS'));
+    for (const m of block.matchAll(/['"](\w+)['"]|^\s+(\w+):/gm)) allowed.add(m[1] || m[2]);
+  }
+  for (const f of sources.filter((x) => !allowFiles.includes(x))) {
     for (const [, name] of fs.readFileSync(f, 'utf8').matchAll(/data-action="(\w+)"/g)) {
-      assert.ok(allowed.has(name), `${path.relative(FRONTEND, f)} uses data-action="${name}", which js/util.js doesn't allow`);
+      assert.ok(allowed.has(name), `${path.relative(FRONTEND, f)} uses data-action="${name}", which isn't allow-listed`);
     }
   }
 });

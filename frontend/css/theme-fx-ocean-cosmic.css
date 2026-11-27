@@ -1,0 +1,1080 @@
+    /* Deep Ocean — drifting bioluminescent glow blobs (upward-motion rising bubbles now
+       live on real .abyss-bubble elements below, not this tiled background layer — see
+       that section for why). */
+    [data-theme="abyss"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 100%, rgba(45,235,196,0.18), transparent 65%),
+        radial-gradient(ellipse 60% 40% at 15% 20%, rgba(80,140,255,0.10), transparent 70%);
+      animation: abyssGlowPulse 9s ease-in-out infinite;
+    }
+    [data-theme="abyss"] .theme-fx::after {
+      background-image:
+        radial-gradient(circle at 25% 70%, rgba(80,255,220,0.35), transparent 60%),
+        radial-gradient(circle at 75% 35%, rgba(120,160,255,0.28), transparent 65%);
+      background-size: 100% 100%;
+      mix-blend-mode: screen;
+      animation: abyssJellyDrift 20s ease-in-out infinite alternate;
+    }
+    @keyframes abyssGlowPulse  { 0%,100% { opacity: 0.8; } 50% { opacity: 1; } }
+    @keyframes abyssJellyDrift { 0% { background-position: 0% 100%, 100% 0%; } 100% { background-position: 10% 60%, 85% 30%; } }
+
+    /* Deep Ocean ambient bubbles — real elements (like .volcano-embers below or
+       .solar-dust above), not the tiled repeating-background scroll this used to be
+       (a single repeating pattern moves as one rigid block, no per-bubble variation —
+       "uniform motion reads as mechanical" is the same lesson the volcanic embers
+       already learned). z-index:0, not the volcanic embers' 5 — these are meant to
+       drift behind the card grid like the glow-blob layer above, calm ambiance rather
+       than a foreground presence. Multi-stop wobble (adapted from emberRise just below:
+       real embers tumble, these sway) instead of a straight climb, plus a slight scale-
+       up over the rise — real bubbles expand a little as pressure drops on the way up,
+       an authentic touch fire embers don't need. */
+    .abyss-bubbles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="abyss"] .abyss-bubbles { display: block; }
+    .abyss-bubble {
+      position: absolute;
+      bottom: -5%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.9), rgba(180,255,240,0.7) 40%, rgba(140,230,255,0.35) 75%, transparent 100%);
+      filter: blur(0.5px);
+      animation: abyssBubbleRise linear infinite;
+    }
+    @keyframes abyssBubbleRise {
+      0%   { transform: translate(0, 0) scale(0.85); opacity: 0; }
+      8%   { opacity: var(--bubble-op, 0.5); }
+      30%  { transform: translate(calc(var(--drift, 14px) * 0.25), -30vh) scale(0.94); }
+      60%  { transform: translate(calc(var(--drift, 14px) * -0.35), -60vh) scale(1.04); }
+      85%  { opacity: var(--bubble-op, 0.5); }
+      100% { transform: translate(var(--drift, 14px), -108vh) scale(1.15); opacity: 0; }
+    }
+    [data-theme="abyss"] .abyss-bubble:nth-child(1)  { left: 5%;  width: 4px; height: 4px; --drift: -16px; --bubble-op: 0.42; animation-duration: 18s; animation-delay: -3s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(2)  { left: 13%; width: 7px; height: 7px; --drift: 12px;  --bubble-op: 0.5;  animation-duration: 23s; animation-delay: -14s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(3)  { left: 22%; width: 3px; height: 3px; --drift: 18px;  --bubble-op: 0.38; animation-duration: 15s; animation-delay: -8s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(4)  { left: 31%; width: 6px; height: 6px; --drift: -20px; --bubble-op: 0.48; animation-duration: 26s; animation-delay: -20s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(5)  { left: 40%; width: 5px; height: 5px; --drift: 9px;   --bubble-op: 0.44; animation-duration: 20s; animation-delay: -2s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(6)  { left: 49%; width: 8px; height: 8px; --drift: -12px; --bubble-op: 0.55; animation-duration: 24s; animation-delay: -17s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(7)  { left: 58%; width: 3.5px; height: 3.5px; --drift: 20px; --bubble-op: 0.4;  animation-duration: 16s; animation-delay: -9s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(8)  { left: 67%; width: 6px; height: 6px; --drift: -8px;  --bubble-op: 0.5;  animation-duration: 22s; animation-delay: -25s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(9)  { left: 76%; width: 4.5px; height: 4.5px; --drift: 15px; --bubble-op: 0.42; animation-duration: 19s; animation-delay: -5s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(10) { left: 84%; width: 7px; height: 7px; --drift: -18px; --bubble-op: 0.5;  animation-duration: 25s; animation-delay: -12s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(11) { left: 91%; width: 3px; height: 3px; --drift: 10px;  --bubble-op: 0.38; animation-duration: 14s; animation-delay: -6s; }
+    [data-theme="abyss"] .abyss-bubble:nth-child(12) { left: 97%; width: 5.5px; height: 5.5px; --drift: -14px; --bubble-op: 0.46; animation-duration: 21s; animation-delay: -16s; }
+
+    /* Deep Ocean sea monster — a single anglerfish that glides across the viewport
+       ~every 50s, entering/exiting off either edge at a random vertical position AND a
+       random size (--sm-scale, set by JS per swim). Smaller = farther away, so size also
+       drives extra blur (--sm-blur) and a dimmer opacity ceiling (--sm-op) — a cheap
+       depth cue. Built from assets/img/creatures/angler-swim.webp, an 89-frame sprite strip (a
+       real swim-cycle capture, background keyed to transparent, recolored per-frame to
+       our dark fill with the lure bulb's glow baked directly into each frame — see the
+       generation notes above the frost wanderer for the general sprite-strip technique)
+       stepped via background-position on a single .sm-sprite layer, replacing the old
+       angler.png two-layer clip-path body/tail rig. Hidden entirely outside the abyss
+       theme. */
+    .sea-monster {
+      position: fixed;
+      left: 0;
+      top: 15%;   /* JS overrides with a stable px from viewport top */
+      width: 300px;
+      height: 433px;
+      --cw: 300px;       /* box's native width for the R2L mirror math — NOT the visual --sm-scale */
+      --sm-scale: 0.5;   /* JS randomizes 0.25–0.75 per swim */
+      --sm-blur: 3px;    /* JS derives from --sm-scale: smaller = blurrier/farther */
+      --sm-op: 1;        /* JS derives from --sm-scale: smaller = fainter/shadowier — now dims the
+                            whole sprite including the lure glow, since both live in one baked
+                            raster layer instead of separate body/bulb DOM elements */
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      display: none;
+      filter: blur(var(--sm-blur)) drop-shadow(0 0 8px rgba(45,235,196,0.12));
+    }
+
+    [data-theme="abyss"] .sea-monster {
+      display: block;
+    }
+    [data-theme="abyss"] .sea-monster.swim-l2r {
+      animation: seaMonsterSwimL2R 20s linear forwards;
+    }
+    [data-theme="abyss"] .sea-monster.swim-r2l {
+      animation: seaMonsterSwimR2L 20s linear forwards;
+    }
+
+    /* Left-to-Right Swim (Facing Right) */
+    @keyframes seaMonsterSwimL2R {
+      0%   { transform: translateX(-300px) translateY(0)    skewY(0deg);    opacity: 0; }
+      4%   { opacity: 0.5; }
+      20%  { transform: translateX(calc(20vw - 300px + 60px))  translateY(2px)  skewY(0.5deg);  opacity: 0.55; }
+      40%  { transform: translateX(calc(40vw - 300px + 120px)) translateY(-8px) skewY(1.5deg);  opacity: 0.6; }
+      60%  { transform: translateX(calc(60vw - 300px + 180px)) translateY(6px)  skewY(-1.5deg); opacity: 0.55; }
+      80%  { transform: translateX(calc(80vw - 300px + 240px)) translateY(-4px) skewY(1deg);    opacity: 0.5; }
+      96%  { opacity: 0.5; }
+      100% { transform: translateX(calc(100vw + 20px)) translateY(0) skewY(0deg); opacity: 0; }
+    }
+
+    /* Right-to-Left Swim (flipped via scaleX(-1)). NOTE: scaleX(-1) mirrors around the
+       element's own center, so it does NOT simply negate the L2R translateX values —
+       naively reusing them starts the creature already on-screen and sends it
+       off-screen left far too early. The correct mirror is
+       translateX_r2l(p) = translateX_l2r(p) + var(--cw) - 100vw — that's what actually
+       reproduces the L2R path flipped end-for-end, so it enters off-screen right and
+       exits off-screen left symmetrically with L2R. */
+    @keyframes seaMonsterSwimR2L {
+      0%   { transform: scaleX(-1) translateX(calc(var(--cw) - 100vw - 300px)) translateY(0)    skewY(0deg);    opacity: 0; }
+      4%   { opacity: 0.5; }
+      20%  { transform: scaleX(-1) translateX(calc(var(--cw) - 80vw - 240px))  translateY(2px)  skewY(0.5deg);  opacity: 0.55; }
+      40%  { transform: scaleX(-1) translateX(calc(var(--cw) - 60vw - 180px))  translateY(-8px) skewY(1.5deg);  opacity: 0.6; }
+      60%  { transform: scaleX(-1) translateX(calc(var(--cw) - 40vw - 120px))  translateY(6px)  skewY(-1.5deg); opacity: 0.55; }
+      80%  { transform: scaleX(-1) translateX(calc(var(--cw) - 20vw - 60px))   translateY(-4px) skewY(1deg);    opacity: 0.5; }
+      96%  { opacity: 0.5; }
+      100% { transform: scaleX(-1) translateX(calc(var(--cw) + 20px))         translateY(0) skewY(0deg); opacity: 0; }
+    }
+
+    /* Random per-swim size lives on this inner wrapper, not .sea-monster itself —
+       keeping it separate means it doesn't fight with the swim animation's own
+       transform (translateX/skewY) or with the R2L mirror math (which needs --cw to
+       stay the box's true native width regardless of how small the fish is drawn). */
+    .sea-monster .sm-scale {
+      position: absolute;
+      inset: 0;
+      transform: scale(var(--sm-scale, 0.5));
+      transform-origin: 50% 50%;
+    }
+
+    /* Single sprite layer stepping through the 89-frame strip — the tail wiggle and
+       lure-bulb glow are already baked into the source frames (a real swim-cycle capture
+       with the glow rendered in per-frame, tracking the bulb's own drifting position),
+       so unlike the old two-layer body/tail rig there's no separate clip-path split or
+       CSS-driven flicker animation layered on top. */
+    .sea-monster .sm-sprite {
+      position: absolute;
+      inset: 0;
+      background-image: url('../assets/img/creatures/angler-swim.webp');
+      background-repeat: no-repeat;
+      background-size: 8900% 100%;
+      opacity: var(--sm-op, 1);
+      animation: seaMonsterFrames 1.8s steps(88) infinite;
+    }
+    @keyframes seaMonsterFrames {
+      from { background-position: 0% 0; }
+      to   { background-position: 100% 0; }
+    }
+
+    /* Deep Ocean jump-scare — a vampire squid (assets/img/creatures/squid.gif) that rises up
+       from the bottom edge every ~55s and sinks back down. Deliberately NOT the same
+       architecture as the anglerfish/wanderer above: those are slow ambient background
+       presences (z-index:0, sit behind the card grid) built from sprite-strips so their
+       own cross-screen translation can be controlled frame-by-frame. This one needs no
+       translation at all — it just rises in place — so the raw animated GIF is used
+       directly as a background-image; the tendril/pulse motion is already baked into
+       its own frames and plays natively, no CSS keyframe needed for that part. High
+       z-index puts it IN FRONT of the card UI, unlike the other two, since the point is
+       to startle rather than linger unnoticed in the background. */
+    .deep-squid {
+      position: fixed;
+      bottom: 0;
+      left: 50%;         /* JS randomizes 10%–90% per sighting */
+      width: 340px;
+      height: 255px;      /* matches the source GIF's 800x600 (4:3) canvas */
+      --sq-flip: 1;       /* JS randomizes to -1 for a 50/50 mirror per sighting */
+      transform: translateX(-50%) translateY(100%) scaleX(var(--sq-flip));
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0;
+      display: none;
+      /* Squid.gif on its own reads as a flat, brightly-lit sticker pasted on top of the
+         page — dimming it a touch sells "submerged in murky water" instead. A filter
+         (not a background-blend-mode dark layer — that tried first, but a gradient
+         layer covers the element's full 100% box regardless of the GIF's own
+         transparency, so it left a visible dark rectangle around the creature instead
+         of just darkening it) only touches pixels the GIF actually draws, so the
+         transparent padding around the artwork stays fully transparent. */
+      filter: brightness(0.6) saturate(0.8);
+      background-image: url('../assets/img/creatures/squid.gif');
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
+    [data-theme="abyss"] .deep-squid { display: block; }
+    [data-theme="abyss"] .deep-squid.peek {
+      animation: deepSquidPeek 4s ease-in-out forwards;
+    }
+    /* Rises to translateY(10%) rather than 0% — leaving the bottom sliver of the canvas's
+       own transparent padding off-screen — so the tentacle tips reach further up into
+       view without needing a taller box. Holds near-full opacity through the middle of
+       the peek, then sinks back below the fold the same way it came up.
+       z-index: 999 on the way up (in front of everything, for the jump-scare), then
+       drops to 9 right at the 50% peak — still above the page content (z-index:2) but
+       now behind the footer bar (z-index:10) — so the sink-away reads as the squid
+       receding back down behind the UI chrome instead of just fading in place. z-index
+       is numerically interpolated like any other integer, not a discrete on/off switch,
+       so the two 50%/50.01% stops back-to-back are what force an instant cut instead of
+       a slow count-down from 999 to 9. It also has to be repeated at 100% — a keyframe
+       animation interpolates a partially-specified property toward its underlying
+       (non-animated) value at any stop that doesn't redefine it, so without this the
+       z-index would silently climb from 9 back up toward the base rule's 999 over the
+       back half of the animation instead of holding at 9. */
+    @keyframes deepSquidPeek {
+      0%     { transform: translateX(-50%) translateY(100%) scaleX(var(--sq-flip)); opacity: 0; z-index: 999; }
+      15%    { opacity: 0.95; }
+      50%    { transform: translateX(-50%) translateY(10%) scaleX(var(--sq-flip)); opacity: 1; z-index: 999; }
+      50.01% { z-index: 9; }
+      85%    { opacity: 0.95; }
+      100%   { transform: translateX(-50%) translateY(100%) scaleX(var(--sq-flip)); opacity: 0; z-index: 9; }
+    }
+
+    /* Abyss — bioluminescent header text: an ambient text-shadow pulse (like an
+       anglerfish lure breathing light) runs continuously on every divider header and
+       the greeting, plus a soft blurred glint drifts through each on its own long
+       cycle — the same "ambient overlay, no hover needed" philosophy as Galaxy's comet
+       (reads at a glance, doesn't require touch/hover to notice), just recolored to
+       Abyss's own teal accent (--theme-accent-rgb: 45,235,196) and shaped as a soft
+       glowing blob instead of a comet+tail streak. Reuses the `.dl-comet-N` numbered-
+       instance classes already sitting on the 6 divider spans (added for Galaxy's own
+       stagger) purely to offset `animation-delay` per header — same convention, a
+       different theme borrowing the same instance markers rather than adding new ones.
+       Scoped to `.dl-text`/`.greeting` only, not `.watch-label`/`.card-label` — matches
+       Galaxy's own scope for the identical ambient-overlay treatment.
+
+       A second, constant skewX/scaleY wobble (abyssBioWobble) rides alongside the pulse
+       for the "swaying underwater" feel — same technique Volcanic's .dl-text already
+       uses for its own heat-shimmer (volcanicTextShimmer), just slower/gentler to read
+       as buoyant drift through water rather than rising heat. Deliberately a DIFFERENT
+       period than the pulse (5.5s vs 9s, non-integer ratio) so the combined motion
+       doesn't repeat in a visible short loop — same reasoning as Volcanic pairing 6s/3.4s. */
+    [data-theme="abyss"] .dl-text,
+    [data-theme="abyss"] .greeting {
+      position: relative;
+      display: inline-block;
+      animation: abyssBioPulse 4.8s ease-in-out infinite, abyssBioWobble 5.5s ease-in-out infinite;
+    }
+    /* Same block/fit-content correction Galaxy's greeting needed just above (and Nord's
+       rune-reveal before that): .header has no flex/grid, just text-align:center, so
+       forcing .greeting inline-block for position:relative here would otherwise pull it
+       onto the same line as .logo-area. */
+    [data-theme="abyss"] .greeting {
+      display: block;
+      width: fit-content;
+      margin-inline: auto;
+    }
+    @keyframes abyssBioWobble {
+      0%, 100% { transform: translateY(0) skewX(0deg) scaleY(1); }
+      25%      { transform: translateY(-0.8px) skewX(1.3deg) scaleY(1.012); }
+      50%      { transform: translateY(0.8px) skewX(-1deg) scaleY(0.988); }
+      75%      { transform: translateY(-0.5px) skewX(0.8deg) scaleY(1.007); }
+    }
+    @keyframes abyssBioPulse {
+      0%, 100% { text-shadow: 0 0 3px rgba(45,235,196,0.25), 0 0 1px rgba(45,235,196,0.4); }
+      50%      { text-shadow: 0 0 10px rgba(45,235,196,0.9), 0 0 20px rgba(45,235,196,0.45), 0 0 2px rgba(220,255,250,0.6); }
+    }
+    [data-theme="abyss"] .dl-text::before,
+    [data-theme="abyss"] .greeting::before {
+      content: "";
+      position: absolute;
+      inset: -8px -10px;
+      pointer-events: none;
+      opacity: 0;
+      background-repeat: no-repeat;
+      background-position-y: center;
+      /* Narrower than the pseudo-element's own box (see the identical Galaxy comet
+         comment above for why) so animating background-position-x actually travels the
+         glint across the header instead of it being a percentage no-op. */
+      background-size: 45% 100%;
+      background-image: radial-gradient(ellipse 16px 11px at 50% 50%, rgba(214,255,248,0.55) 0%, rgba(110,240,205,0.28) 45%, transparent 75%);
+      filter: blur(1.5px);
+      mix-blend-mode: screen;
+      animation: abyssBioGlint 18s ease-in-out infinite;
+    }
+    /* Travel stretched across ~46% of the cycle (42%→88%, was a snappy 8%) so the glow
+       ball drifts across the header slowly, like it's actually pushing through water,
+       rather than darting past. */
+    @keyframes abyssBioGlint {
+      0%, 35% { opacity: 0; background-position-x: -15%; }
+      42%     { opacity: 0.65; }
+      88%     { background-position-x: 115%; opacity: 0.65; }
+      95%     { opacity: 0; }
+      100%    { opacity: 0; background-position-x: 115%; }
+    }
+    /* ::before, not the bare .dl-comet-N — animation-delay isn't inherited and the
+       animation itself lives on the pseudo-element, same reasoning as Galaxy's identical
+       stagger comment above. */
+    [data-theme="abyss"] .dl-comet-2::before { animation-delay: -6s; }
+    [data-theme="abyss"] .dl-comet-3::before { animation-delay: -9s; }
+    [data-theme="abyss"] .dl-comet-4::before { animation-delay: -3s; }
+    [data-theme="abyss"] .dl-comet-5::before { animation-delay: -11s; }
+    [data-theme="abyss"] .dl-comet-6::before { animation-delay: -1s; }
+    [data-theme="abyss"] .greeting::before   { animation-delay: -7s; }
+    /* Bare elements this time (not ::before) — the wobble/pulse pair lives directly on
+       `.dl-text`/`.greeting` itself, so `animation-delay` just needs to land on that same
+       element. Two comma-separated delays map positionally to the two animations listed
+       in the `animation` shorthand above (abyssBioPulse, abyssBioWobble) — leaving the
+       pulse's own delay at 0s on every header while only offsetting the wobble means the
+       6 dividers + greeting no longer sway in lockstep, without touching the (already-
+       fine, unstaggered) breathing glow. */
+    [data-theme="abyss"] .dl-comet-2 { animation-delay: 0s, -2.3s; }
+    [data-theme="abyss"] .dl-comet-3 { animation-delay: 0s, -4.1s; }
+    [data-theme="abyss"] .dl-comet-4 { animation-delay: 0s, -1.2s; }
+    [data-theme="abyss"] .dl-comet-5 { animation-delay: 0s, -3.6s; }
+    [data-theme="abyss"] .dl-comet-6 { animation-delay: 0s, -0.7s; }
+    [data-theme="abyss"] .greeting   { animation-delay: 0s, -2.9s; }
+
+    /* Galaxy — nebula ellipses (soft radial blobs, not linear ribbons — kept distinct
+       from Nord's aurora) + 2 twinkling star layers + two real comets (a tapered glowing
+       tail plus a bright round head riding its leading edge, not just a flat streak) baked
+       into the star layer's own keyframe. The two comets cross on different diagonals at
+       uneven points in a slow 34s cycle (~7s in, then ~15s later) so they read as
+       occasional sightings rather than a metronome. No moon/fog/drip — stays distinct
+       from Dracula. */
+    [data-theme="galaxy"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 50% 35% at 20% 25%, rgba(178,102,255,0.28), transparent 70%),
+        radial-gradient(ellipse 45% 30% at 80% 15%, rgba(92,200,255,0.20), transparent 70%),
+        radial-gradient(ellipse 55% 40% at 55% 70%, rgba(255,110,199,0.16), transparent 75%);
+      background-size: 160% 160%, 160% 160%, 160% 160%;
+      animation: galaxyNebulaDrift 40s ease-in-out infinite alternate;
+    }
+    /* 2-3 of these swapped from pure #fff to a faint warm or cool tint — real starlight
+       isn't uniformly white, it varies with the star's temperature, so a little color
+       variation among the dots reads as richer without adding new layers or new
+       keyframes (the existing galaxyTwinkleA/B opacity pulses below work on any color
+       unchanged). */
+    [data-theme="galaxy"] .theme-fx::before {
+      background-image:
+        radial-gradient(circle 1px at 10% 20%, #fff, transparent 100%),
+        radial-gradient(circle 1px at 45% 60%, #fff, transparent 100%),
+        radial-gradient(circle 1.4px at 75% 30%, #fff4d6, transparent 100%),
+        radial-gradient(circle 1px at 88% 80%, #fff, transparent 100%),
+        radial-gradient(circle 1.2px at 30% 85%, #cfe0ff, transparent 100%);
+      background-size: 260px 260px;
+      background-repeat: repeat;
+      animation: galaxyTwinkleA 4.5s ease-in-out infinite;
+    }
+    [data-theme="galaxy"] .theme-fx::after {
+      background-image:
+        radial-gradient(circle 1px at 15% 45%, #fff, transparent 100%),
+        radial-gradient(circle 1px at 55% 10%, #fff, transparent 100%),
+        radial-gradient(circle 1.6px at 82% 65%, #fff4d6, transparent 100%),
+        radial-gradient(circle 1px at 25% 92%, #fff, transparent 100%);
+      background-size: 340px 340px, 340px 340px, 340px 340px, 340px 340px;
+      background-repeat: repeat, repeat, repeat, repeat;
+      animation: galaxyTwinkleB 6s ease-in-out infinite 1.5s;
+    }
+    @keyframes galaxyNebulaDrift { from { background-position: 0% 0%, 0% 0%, 0% 0%; } to { background-position: 8% 6%, -6% 4%, 5% -5%; } }
+    @keyframes galaxyTwinkleA { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+    @keyframes galaxyTwinkleB { 0%,100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+    /* Galaxy comets — JS-randomized flight paths (initGalaxyComets/flyGalaxyComets in
+       js/theme.js) instead of two fixed diagonals. Same "JS picks random spawn params,
+       sets them as CSS custom properties, plays a one-shot `forwards` keyframe animation,
+       animationend reschedules the next one" convention already used for the Deep Ocean
+       anglerfish (css/style.css:1192-1194) and Galaxy's own hero-star sparkle
+       (galaxyHeroSparkle* in js/theme.js) — picked over a shared `infinite` loop so every
+       flight gets a different entry point, exit point, travel angle, direction, and
+       duration instead of the same two diagonals repeating forever. `.galaxy-comet-1` and
+       `.galaxy-comet-2` always fly TOGETHER now, not independently — one shared random path
+       per crossing, with comet-2 offset to the side and out ahead of comet-1 along that same
+       path (see GALAXY_COMET_WING_SIDE/_FORWARD in js/theme.js), so they read as a loose
+       two-comet formation rather than two unrelated sightings.
+
+       The box's un-animated resting position is dead-center of the viewport (top/left 50%
+       plus a static negative margin equal to half the box's own size cancels the box's own
+       offset, so translate(0,0) would sit exactly centered). `--cm-x0/-y0` (entry) and
+       `--cm-x1/-y1` (exit), both vmin relative to that center, are chosen in JS as a random
+       chord through a point near center — JS does an actual ray/viewport-rectangle
+       intersection (galaxyCometEdgeExit()) to find exactly where that chord crosses the
+       real screen edge in each direction, then pushes both ends a small fixed buffer
+       further out so they're guaranteed off-screen at any aspect ratio. That real edge
+       distance (not a guessed-generous fixed radius) is what lets `--cm-scale0`/`-scale1`
+       line up near-vanishing (1%) size with the moment it's actually entering/exiting the
+       visible viewport, not some arbitrary point in a deep off-screen void. `rotate` is set once per flight
+       (not animated — the comet doesn't turn mid-flight) as a plain inline style, computed
+       live via Math.atan2(dy, dx) on the actual chosen entry→exit vector and offset by
+       comet.gif's own ~153deg native heading (its sphere sits toward the lower-left of its
+       800x600 frame, not along local +x). */
+    .galaxy-comet {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 150px;
+      height: 112.5px;
+      margin: -56.25px 0 0 -75px;
+      pointer-events: none;
+      z-index: -1;
+      opacity: 0;
+      display: none;
+      /* Real comet.gif art (800x600, head baked in) instead of a CSS gradient bar —
+         the gif's own tail gets hard-clipped at its canvas's top-right corner, so a
+         mask fades that same local corner to transparent (same soft-edge-via-mask
+         technique as the Milky Way band, ~line 1854) instead of leaving a straight cut.
+         That corner is fixed in the gif's own local box space regardless of whatever
+         random `rotate` a given flight uses, so the mask direction never needs to change. */
+      background-image: url('../assets/img/themes/galaxy/comet.gif');
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      mask-image: linear-gradient(to top right, black 0%, black 55%, transparent 90%);
+      -webkit-mask-image: linear-gradient(to top right, black 0%, black 55%, transparent 90%);
+      translate: calc(var(--cm-x0, 0) * 1vmin) calc(var(--cm-y0, 0) * 1vmin);
+    }
+    [data-theme="galaxy"] .galaxy-comet { display: block; }
+    /* `linear`, not an eased curve — position moves at constant speed and the "depth" cue
+       comes entirely from the scale/blur/z-index endpoints below, not from timing-function
+       easing stacked on top of them. `--cm-duration` is JS-randomized per flight (see
+       js/themes/galaxy.js) so successive sightings don't all take identical time to cross. */
+    [data-theme="galaxy"] .galaxy-comet.comet-flying {
+      animation: galaxyCometFly var(--cm-duration, 4.5s) linear forwards;
+    }
+    /* Every animated property here is defined at just 0% and 100%, so each interpolates
+       smoothly (or, for z-index, flips once at the midpoint — it isn't a continuously-
+       interpolable property) across the whole flight on its own: no hump, no in-flight
+       peak, just a straight monotonic move from one end's values to the other's.
+       `--cm-scale0`/`-scale1` (and the matching `--cm-blur0/1`, `--cm-z0/1`) are picked in
+       JS as a coin flip per flight, so each comet is randomly EITHER "coming toward you"
+       (1% scale/max blur/behind-the-page z-index at entry, growing to 100%/sharp/in-front
+       at exit — reads as flying out of the screen at the viewer) OR "going into the page"
+       (100%/sharp/in-front at entry, shrinking to 1%/blurry/behind-the-page by exit — reads
+       as receding away). Because `--cm-x0/-y0`/`--cm-x1/-y1` are computed from the actual
+       viewport-edge crossing (see the comment above .galaxy-comet), that near-vanishing mark
+       lands right as the comet is genuinely entering or exiting the visible screen, not at
+       some arbitrary point offscreen. `translate`/`rotate`/`scale` are independent CSS properties
+       here (not the combined `transform` shorthand) specifically so each can carry its own
+       start/end values without every stop having to restate all three together. */
+    @keyframes galaxyCometFly {
+      0%   { translate: calc(var(--cm-x0) * 1vmin) calc(var(--cm-y0) * 1vmin); scale: var(--cm-scale0); opacity: 0; filter: blur(var(--cm-blur0)); z-index: var(--cm-z0); }
+      6%   { opacity: 1; }
+      94%  { opacity: 1; }
+      100% { translate: calc(var(--cm-x1) * 1vmin) calc(var(--cm-y1) * 1vmin); scale: var(--cm-scale1); opacity: 0; filter: blur(var(--cm-blur1)); z-index: var(--cm-z1); }
+    }
+
+    /* Galaxy divider mini-comet — a small-scale echo of the two screen comets above,
+       streaking across each divider header on its own timer. Reuses the `.dl-text`
+       spans that already wrap every divider header except "Coming Soon" (added earlier
+       this session for Nord's rune reveal, present in the DOM regardless of theme —
+       so that exclusion is inherited for free here too). Pure CSS, no JS: unlike
+       Solarized's typewriter or Matrix's glitch this never touches the element's real
+       text, it's just a decorative overlay, so there's no text state to manage or tear
+       down on theme switch.
+
+       `background-size` on the ::before is explicitly smaller (30px) than the
+       pseudo-element's own box — the same lesson learned fixing the Abyss card-hover
+       bubbles: leaving a gradient layer at its default full-box size makes percentage
+       `background-position` a no-op, since that percentage is defined relative to
+       (container size − image size), which is zero when they're equal. With the layer
+       explicitly small, animating `background-position-x` from 0% to 100% gives the
+       comet real travel across the header's full width. `inset: -6px -8px` makes the
+       pseudo-element's own box slightly larger than the text so the streak starts/ends
+       just outside the letters instead of clipping mid-word.
+
+       Each of the 6 `.dl-text` spans gets a `.dl-comet-N` modifier purely to stagger
+       `animation-delay` (`:nth-of-type` doesn't work here — each span is the only one
+       of its type within its own parent, not siblings of each other) — same numbered-
+       instance convention as `.dracula-torch-1`/`-2` or `.galaxy-comet-1`/`-2`, just
+       extended to 6. `.greeting` gets the same treatment so the "Welcome." greeting
+       reads as just another header rather than the one text on the page without the
+       theme's signature effect — its own display:block/width:fit-content override
+       right below is the same fix Nord's rune-reveal already needed for this element
+       (see [data-theme="nord"] .greeting further down): forcing it to inline-block
+       here (needed for position:relative + the ::before overlay) would otherwise pull
+       it onto the same line as .logo-area, since .header is plain centered block flow
+       with no flex/grid to keep them stacked. */
+    [data-theme="galaxy"] .dl-text,
+    [data-theme="galaxy"] .greeting {
+      position: relative;
+      display: inline-block;
+    }
+    [data-theme="galaxy"] .greeting {
+      display: block;
+      width: fit-content;
+      margin-inline: auto;
+    }
+    [data-theme="galaxy"] .dl-text::before,
+    [data-theme="galaxy"] .greeting::before {
+      content: "";
+      position: absolute;
+      inset: -6px -8px;
+      pointer-events: none;
+      opacity: 0;
+      background-repeat: no-repeat;
+      /* background-position-y defaults to the layer's top (0%) — without pinning it to
+         center here, the streak rendered above the text instead of passing through it,
+         since the box is taller than the 3px tile thanks to the inset padding above. */
+      background-position-y: center;
+      background-size: 30px 3px;
+      /* The tail alone (a linear-gradient bar) ends in a flat rectangular corner —
+         reads as a squared-off tip. Layering a small radial-gradient dot right at the
+         tail's leading edge caps it with an actual round point instead, the same
+         "circle for the head, gradient bar for the tail" split the two big screen comets
+         used before they switched to the comet.gif asset above, just shrunk down for the
+         divider-sized version. */
+      background-image:
+        radial-gradient(circle 1.6px at 100% 50%, #fff 0%, #fff 60%, transparent 100%),
+        linear-gradient(90deg, transparent 0%, rgba(200,222,255,0.85) 55%, #fff 92%, #fff 100%);
+      animation: galaxyDividerComet 26s linear infinite;
+    }
+    @keyframes galaxyDividerComet {
+      0%, 85%  { opacity: 0; background-position-x: 0%; }
+      86%      { opacity: 1; }
+      92%      { background-position-x: 100%; opacity: 1; }
+      93%      { opacity: 0; }
+      100%     { opacity: 0; background-position-x: 100%; }
+    }
+    /* ::before, not the bare .dl-comet-N — the animation itself lives on the pseudo-element
+       (see the rule above), and animation-delay isn't inherited, so setting it on the real
+       span was a silent no-op (all 6 comets fired in sync despite these delays). */
+    [data-theme="galaxy"] .dl-comet-2::before { animation-delay: -6s; }
+    [data-theme="galaxy"] .dl-comet-3::before { animation-delay: -13s; }
+    [data-theme="galaxy"] .dl-comet-4::before { animation-delay: -19s; }
+    [data-theme="galaxy"] .dl-comet-5::before { animation-delay: -24s; }
+    [data-theme="galaxy"] .dl-comet-6::before { animation-delay: -3s; }
+    [data-theme="galaxy"] .greeting::before { animation-delay: -16s; }
+
+    /* Galaxy aurora wash — same 3-independent-layers-with-screen-blend technique as
+       Nord's aurora curtains above, recolored to galaxy's own purple/blue/pink family and
+       built as two dedicated elements rather than reused off .theme-fx, since that div's
+       own ::before/::after are already spoken for (the two star layers). z-index:-1 so it
+       sits strictly behind .theme-fx's nebula/stars regardless of DOM order, reading as a
+       distant flowing backdrop rather than competing with the twinkling stars. */
+    .galaxy-aurora { position: fixed; inset: 0; opacity: 0; pointer-events: none; z-index: -1; }
+    [data-theme="galaxy"] .galaxy-aurora {
+      opacity: 1;
+      /* 340%, not the original 220% — on a narrow/tall mobile viewport, 220% only gave
+         the drift keyframes (galaxyAuroraDrift1/2 below) a fairly small horizontal
+         range to slide the oversized tile within, so at the drift's far extreme the
+         gradient's OWN transparent-to-color transition zone (see the `transparent 20%`
+         etc stops below) could land exactly at the visible viewport's edge instead of
+         safely off-screen — reading as a hard, bright, almost-white cutoff line rather
+         than the intended soft fade. More overscan keeps that transition zone off-
+         screen at any drift phase, on any aspect ratio. */
+      background-size: 340% 340%;
+      mix-blend-mode: screen;
+      transform-origin: 50% 0%;
+    }
+    [data-theme="galaxy"] .galaxy-aurora-1 {
+      background: linear-gradient(120deg, transparent 20%, rgba(120,170,255,0.2) 42%, rgba(178,102,255,0.16) 58%, transparent 78%);
+      animation: galaxyAuroraDrift1 24s ease-in-out infinite, galaxyAuroraWave 11s ease-in-out infinite, galaxyAuroraShimmer 6s ease-in-out infinite;
+    }
+    [data-theme="galaxy"] .galaxy-aurora-2 {
+      background: linear-gradient(155deg, transparent 25%, rgba(255,110,199,0.14) 48%, rgba(178,102,255,0.17) 65%, transparent 84%);
+      animation: galaxyAuroraDrift2 31s ease-in-out infinite reverse, galaxyAuroraWave 15s ease-in-out infinite reverse, galaxyAuroraShimmer 7.5s ease-in-out infinite 1.8s;
+    }
+    @keyframes galaxyAuroraDrift1 { 0%, 100% { background-position: 0% 0%; }   50% { background-position: 100% 45%; } }
+    @keyframes galaxyAuroraDrift2 { 0%, 100% { background-position: 100% 15%; } 50% { background-position: 0% 65%; } }
+    @keyframes galaxyAuroraWave {
+      0%, 100% { transform: skewX(0deg) scaleY(1); }
+      50%      { transform: skewX(0.8deg) scaleY(1.02); }
+    }
+    @keyframes galaxyAuroraShimmer { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
+
+    /* Milky Way band — a dense diagonal star-strip sitting behind the aurora/nebula
+       (added in index.html as .galaxy-milkyway, same z-index:-1 tier as .galaxy-aurora
+       but earlier in DOM order so the aurora glow washes over it). The base twinkle
+       layers on .theme-fx (above) scatter ~9 stars sparsely across the WHOLE screen;
+       this adds a second, much denser field of tiny stars but only lets it show through
+       a soft diagonal band, modeled directly off a real ESO Milky Way panorama
+       (eso.org/public/images/eso0932a) rather than guessed: a warm cream/gold core
+       fading to cool violet-blue at the band's edges, dark irregular dust-lane smudges
+       cutting across the glow (real dust lanes only read as dark because they're
+       silhouetted against the bright band behind them — elsewhere in the sky there's
+       nothing bright enough for them to darken), and a MUCH denser star tile (26 dots
+       in a 100px tile, up from the original 10-in-70px pass) with varied size/opacity/
+       warm-cool tint so it reads as fine grain rather than a repeating polka-dot pattern.
+
+       The element itself is oversized (160vmax, centered, well past the viewport's
+       worst-case diagonal at any aspect ratio) and rotated, rather than sized to the
+       viewport and rotated in place — a same-size rotated box leaves gaps at the
+       corners since a rotated square doesn't cover its own former corners.
+
+       The "band" shape itself is a `mask-image` gradient fading transparent → opaque →
+       transparent along the box's own (pre-rotation) vertical axis, so it rotates
+       together with the starfield/dust and stays a soft-edged stripe rather than a
+       hard-edged rectangle — same soft-edge-via-mask technique used for the vignette
+       work earlier this session.
+
+       `transition: opacity 0.4s` matches `body`'s own `background 0.4s` (css/style.css:277)
+       on purpose: without it, this band's opacity snaps instantly the moment data-theme
+       changes, while the body background it's sitting on top of takes 0.4s to fade from
+       the PREVIOUS theme's color to Galaxy's near-black — so for that whole 0.4s window,
+       the dark dust-lane smudges were rendering over a backdrop that hadn't caught up
+       yet (most visible switching from a light theme like Frost), reading as a muddy
+       grey smear instead of the dust lanes' intended "dark silhouette against black
+       space" look. Fading both in lockstep keeps the band's darkness proportional to how
+       dark the backdrop actually is at every point in the transition. */
+    .galaxy-milkyway {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 160vmax;
+      height: 160vmax;
+      opacity: 0;
+      pointer-events: none;
+      z-index: -1;
+      transition: opacity 0.4s ease;
+    }
+    [data-theme="galaxy"] .galaxy-milkyway {
+      opacity: 1;
+      /* -62deg, not the original -28deg — 28° off horizontal read as "basically
+         horizontal" next to the aurora's much steeper wash (.galaxy-aurora-1's 120deg
+         gradient angle works out to roughly a 60°-off-horizontal band), so the two
+         didn't visually belong to the same sky. -62deg reads unambiguously as a steep
+         diagonal, clearly matching the aurora's own tilt instead of just splitting the
+         difference. */
+      transform: translate(-50%, -50%) rotate(-62deg);
+      background-image:
+        radial-gradient(ellipse 11% 62% at 20% 51%, rgba(10,7,6,0.75), transparent 72%),
+        radial-gradient(ellipse 8% 56% at 41% 49%, rgba(8,5,5,0.7), transparent 72%),
+        radial-gradient(ellipse 13% 64% at 64% 52%, rgba(9,6,5,0.68), transparent 72%),
+        radial-gradient(ellipse 7% 50% at 84% 48%, rgba(8,5,5,0.6), transparent 72%),
+        radial-gradient(ellipse 20% 85% at 50% 47%, rgba(255,235,201,0.24), rgba(214,196,255,0.12) 38%, transparent 62%),
+        radial-gradient(circle 1.0px at 63.1% 5.4%, rgba(255,255,255,0.65), transparent 100%),
+        radial-gradient(circle 0.7px at 24.0% 72.2%, rgba(255,244,214,0.55), transparent 100%),
+        radial-gradient(circle 0.9px at 42.7% 5.8%, rgba(255,255,255,0.65), transparent 100%),
+        radial-gradient(circle 0.9px at 50.5% 5.5%, rgba(207,224,255,0.75), transparent 100%),
+        radial-gradient(circle 0.9px at 64.1% 54.2%, rgba(255,244,214,0.8), transparent 100%),
+        radial-gradient(circle 0.6px at 58.4% 79.1%, rgba(207,224,255,0.5), transparent 100%),
+        radial-gradient(circle 1.1px at 78.7% 68.6%, rgba(255,255,255,0.45), transparent 100%),
+        radial-gradient(circle 1.1px at 17.6% 93.0%, rgba(255,255,255,0.9), transparent 100%),
+        radial-gradient(circle 1.1px at 11.7% 12.1%, rgba(255,244,214,0.55), transparent 100%),
+        radial-gradient(circle 1.5px at 27.9% 7.1%, rgba(255,244,214,0.55), transparent 100%),
+        radial-gradient(circle 0.7px at 14.7% 89.7%, rgba(255,244,214,0.55), transparent 100%),
+        radial-gradient(circle 1.1px at 30.6% 62.1%, rgba(255,244,214,0.55), transparent 100%),
+        radial-gradient(circle 0.9px at 21.1% 9.5%, rgba(207,224,255,0.5), transparent 100%),
+        radial-gradient(circle 0.9px at 30.2% 10.5%, rgba(207,224,255,0.5), transparent 100%),
+        radial-gradient(circle 1.1px at 12.5% 29.1%, rgba(255,255,255,0.65), transparent 100%),
+        radial-gradient(circle 1.0px at 37.8% 22.7%, rgba(207,224,255,0.75), transparent 100%),
+        radial-gradient(circle 0.8px at 91.0% 63.9%, rgba(255,244,214,0.55), transparent 100%),
+        radial-gradient(circle 1.3px at 71.5% 18.4%, rgba(255,255,255,0.45), transparent 100%),
+        radial-gradient(circle 0.9px at 96.0% 63.2%, rgba(207,224,255,0.75), transparent 100%),
+        radial-gradient(circle 0.6px at 33.5% 75.2%, rgba(255,255,255,0.65), transparent 100%),
+        radial-gradient(circle 1.3px at 80.2% 78.7%, rgba(255,255,255,0.45), transparent 100%),
+        radial-gradient(circle 1.1px at 9.2% 88.8%, rgba(255,255,255,0.65), transparent 100%),
+        radial-gradient(circle 1.5px at 64.6% 40.2%, rgba(255,255,255,0.65), transparent 100%),
+        radial-gradient(circle 1.0px at 27.9% 26.2%, rgba(207,224,255,0.75), transparent 100%),
+        radial-gradient(circle 1.3px at 58.0% 87.4%, rgba(255,255,255,0.45), transparent 100%),
+        radial-gradient(circle 1.5px at 23.6% 96.8%, rgba(255,255,255,0.9), transparent 100%);
+      background-size:
+        100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px,
+        100px 100px;
+      background-repeat:
+        no-repeat, no-repeat, no-repeat, no-repeat, no-repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat,
+        repeat;
+      mask-image: linear-gradient(to bottom, transparent 0%, transparent 40%, black 47%, black 53%, transparent 60%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, transparent 40%, black 47%, black 53%, transparent 60%, transparent 100%);
+      /* animation-delay matches the opacity transition's own 0.4s duration above — a
+         CSS animation always overrides a transition running on the same property, so
+         without this delay galaxyMilkywayTwinkle's first keyframe (opacity:0.82) would
+         apply the instant data-theme flips and silently cancel the opacity transition,
+         right back to the original instant-pop problem. Holding the animation off for
+         0.4s lets the transition own opacity for that whole window; only once the fade-
+         in has actually finished does the twinkle take over. */
+      animation: galaxyMilkywayTwinkle 5.5s ease-in-out 0.4s infinite;
+    }
+    @keyframes galaxyMilkywayTwinkle { 0%, 100% { opacity: 0.82; } 50% { opacity: 1; } }
+
+    /* 3 standout "hero" stars, planted in the empty dark corners away from both the
+       card grid and the milky way band, rather than folded into the ambient tiled
+       twinkle layers above — a repeating-tile dot can't get its own distinct size/
+       color/timing, only the whole layer can pulse together, so a star meant to read
+       as individually notable needs to be its own element. Each is a tight bright core
+       (radial-gradient) plus a soft box-shadow bloom, the same "sharp center + soft
+       halo" bigger-than-a-single-gradient-stop technique already used for the comet
+       heads.
+
+       Two earlier passes at the flash used infinite CSS keyframe loops — even with
+       irregular stop spacing, an infinite keyframe animation still repeats on one exact
+       fixed period, which a close look reveals as a metronome, not a star, and the
+       glint (`::after`, a thin cross made of two crossed linear-gradients) was sized way
+       too large (26px), reading as a crosshair rather than a twinkle. Both are fixed
+       here: the glint is now a much smaller 11px, and rotates through the flash instead
+       of staying axis-aligned; the timing is no longer a CSS loop at all — JS
+       (initGalaxyHeroSparkle in theme.js) randomly schedules each star's next flash
+       independently (1.8s-10.8s apart, re-rolled after every flash), toggling this
+       `.sparkle-flash` class for one non-looping burst rather than looping the
+       animation. Resting state is a plain, only-lightly-varying `.galaxy-hero-star-N`
+       per-star opacity/scale set directly (no animation at all between flashes) — the
+       only motion is the flash itself. */
+    .galaxy-hero-star { position: fixed; width: 4px; height: 4px; border-radius: 50%; pointer-events: none; z-index: 0; opacity: 0; display: none; }
+    [data-theme="galaxy"] .galaxy-hero-star { display: block; opacity: 0.55; }
+    .galaxy-hero-star::after {
+      content: "";
+      position: absolute; top: 50%; left: 50%;
+      width: 5.5px; height: 5.5px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+      background: #fff;
+      /* A 4-point star/sparkle outline (sharp tips, concave "waist" between each arm)
+         instead of two crossed rectangular bars — clip-path shapes the box itself, so a
+         plain solid fill is enough; the blunt rectangular-bar version read as a plus
+         sign/crosshair, not a glint. clip-path is defined in the element's own
+         pre-transform box, so the animation's rotate() still spins this shape correctly. */
+      clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+    }
+    [data-theme="galaxy"] .galaxy-hero-star-1 {
+      top: 9%; left: 7%;
+      background: radial-gradient(circle, #fff 0%, #fff 40%, rgba(255,255,255,0.4) 70%, transparent 100%);
+      box-shadow: 0 0 4px 1px rgba(255,255,255,0.9), 0 0 13px 4px rgba(200,220,255,0.5);
+    }
+    [data-theme="galaxy"] .galaxy-hero-star-2 {
+      top: 12%; left: 91%;
+      background: radial-gradient(circle, #fff 0%, #fff4d6 40%, rgba(255,244,214,0.4) 70%, transparent 100%);
+      box-shadow: 0 0 4px 1px rgba(255,244,214,0.9), 0 0 14px 4px rgba(255,220,180,0.45);
+    }
+    [data-theme="galaxy"] .galaxy-hero-star-3 {
+      bottom: 12%; left: 10%;
+      background: radial-gradient(circle, #fff 0%, #cfe0ff 40%, rgba(207,224,255,0.4) 70%, transparent 100%);
+      box-shadow: 0 0 4px 1px rgba(207,224,255,0.9), 0 0 12px 4px rgba(180,205,255,0.45);
+    }
+    [data-theme="galaxy"] .galaxy-hero-star.sparkle-flash {
+      animation: galaxyHeroFlash 1.1s ease-out;
+    }
+    [data-theme="galaxy"] .galaxy-hero-star.sparkle-flash::after {
+      animation: galaxyHeroFlashGlint 1.1s ease-out;
+    }
+    @keyframes galaxyHeroFlash {
+      0%   { opacity: 0.55; transform: scale(0.85) rotate(0deg); }
+      30%  { opacity: 1;    transform: scale(1.35) rotate(70deg); }
+      100% { opacity: 0.55; transform: scale(0.85) rotate(140deg); }
+    }
+    @keyframes galaxyHeroFlashGlint {
+      0%   { opacity: 0; transform: translate(-50%, -50%) rotate(0deg) scale(0.6); }
+      30%  { opacity: 1; transform: translate(-50%, -50%) rotate(70deg) scale(1.15); }
+      65%  { opacity: 0; transform: translate(-50%, -50%) rotate(115deg) scale(0.9); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(140deg) scale(0.6); }
+    }
+
+    /* Frost fog — soft swirling cloud blobs on the shared .theme-fx div (z-index:0,
+       behind the card grid — this is atmosphere, not something that needs to fly in
+       front). Three blurred, independently-drifting radial-gradient "clouds", the same
+       layered-drift technique as Nord's aurora/Galaxy's aurora above, recolored to plain
+       white/pale-grey and heavily blurred so they read as soft fog rather than hard
+       gradient blobs. frostFogGust periodically thickens/brightens the whole thing for a
+       few seconds — a storm gust rolling through — echoing the old wind-streak gust this
+       replaces, just applied to fog density instead of streak opacity. */
+    [data-theme="frost"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 60% 42% at 20% 30%, rgba(255,255,255,0.55), transparent 70%),
+        radial-gradient(ellipse 55% 45% at 78% 62%, rgba(255,255,255,0.45), transparent 72%),
+        radial-gradient(ellipse 50% 38% at 48% 88%, rgba(255,255,255,0.4), transparent 75%);
+      background-size: 180% 180%, 170% 170%, 160% 160%;
+      filter: blur(18px);
+      animation: frostFogDrift1 46s ease-in-out infinite alternate, frostFogGust 9s ease-in-out infinite;
+    }
+    [data-theme="frost"] .theme-fx::before {
+      background: radial-gradient(ellipse 50% 40% at 35% 55%, rgba(255,255,255,0.4), transparent 72%);
+      background-size: 190% 190%;
+      filter: blur(22px);
+      animation: frostFogDrift2 58s ease-in-out infinite alternate;
+    }
+    [data-theme="frost"] .theme-fx::after {
+      background: radial-gradient(ellipse 46% 36% at 65% 22%, rgba(255,255,255,0.35), transparent 75%);
+      background-size: 175% 175%;
+      filter: blur(20px);
+      animation: frostFogDrift3 70s ease-in-out infinite alternate reverse;
+    }
+    @keyframes frostFogDrift1 { 0% { background-position: 0% 0%, 100% 100%, 50% 100%; } 100% { background-position: 18% 12%, 82% 88%, 60% 82%; } }
+    @keyframes frostFogDrift2 { 0% { background-position: 0% 0%; } 100% { background-position: 24% -16%; } }
+    @keyframes frostFogDrift3 { 0% { background-position: 0% 0%; } 100% { background-position: -20% 14%; } }
+    @keyframes frostFogGust { 0%, 100% { opacity: 0.8; } 40% { opacity: 0.8; } 55% { opacity: 1; } 70% { opacity: 0.85; } }
+
+    /* Frost snow — 6 tiled background-image layers (the version that actually read as a
+       heavy snowstorm), each drifting via `transform: translate()` — compositor-only, no
+       repaint, unlike `background-position` which is a paint-triggering property on most
+       engines and was the root cause of an earlier version "struggling to render" with
+       many layers going at once. A later individual-DOM-particle version (one real
+       element per flake, like the Volcanic embers) traded this layer's density for
+       genuine per-flake independence, but even at 240 flakes it read as "a few raindrops"
+       rather than a real blizzard — turns out density read matters more here than
+       per-dot independence, so this reverts to the tiled-layer look while keeping the
+       transform-based (not background-position-based) animation for performance.
+       Seamless looping: each layer's `translate` destination is exactly one full
+       `background-size` tile period in both axes, so when the animation loops back to
+       0,0 the pattern is pixel-identical to where it just was — no visible pop/redraw at
+       the reset (an earlier transform-based attempt used arbitrary distances that didn't
+       line up with the tile period and popped visibly on every loop).
+       Layers, back to front:
+       .frost-snow-bg (self + ::before, z-index:0) — the two densest/farthest layers,
+         opposite directions (down-left / down-right), medium speed.
+       .frost-snow-bg-2 (self + ::before, z-index:0) — a slower/sparser far layer and a
+         faster/steeper "gust" layer, for real speed variety rather than one fixed rate.
+       .frost-snow-bg-3 (z-index:0) — an extra dense fast-falling layer, pushes the
+         background further toward "heavy."
+       .frost-blizzard (z-index:5, in front of the card grid, same "flies above the grid"
+         tier as .galaxy-comet/.volcano-embers) — deliberately the ONE light foreground
+         layer: fewer, bigger, brighter dots with a drop-shadow so page content stays
+         readable behind it, moving fastest since it's nearest the camera. */
+    .frost-snow-bg { position: fixed; top: -220px; left: -220px; right: -220px; bottom: -220px; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="frost"] .frost-snow-bg { display: block; }
+    [data-theme="frost"] .frost-snow-bg {
+      background-image:
+        radial-gradient(circle 1.5px at 4% 8%,   #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.8px at 13% 24%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.3px at 22% 42%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 31% 6%,  #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.5px at 38% 58%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.8px at 47% 20%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.3px at 55% 74%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 63% 36%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.5px at 71% 12%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.8px at 79% 64%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.3px at 87% 30%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 94% 82%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.5px at 9% 90%,  #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.8px at 58% 94%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 1.3px at 96% 48%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 26% 78%, #fff 0%, rgba(255,255,255,0.6) 55%, transparent 100%);
+      background-size: 180px 180px;
+      background-repeat: repeat;
+      animation: frostSnowBgLeftT 7s linear infinite;
+    }
+    [data-theme="frost"] .frost-snow-bg::before {
+      content: "";
+      position: absolute; inset: 0;
+      background-image:
+        radial-gradient(circle 1.8px at 6% 12%,  #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 2.2px at 17% 34%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 1.6px at 28% 58%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 2.4px at 39% 16%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 1.8px at 50% 70%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 2.2px at 61% 28%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 1.6px at 72% 82%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 2.4px at 83% 44%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 1.8px at 94% 8%,  #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 2.2px at 12% 88%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 1.6px at 45% 92%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%),
+        radial-gradient(circle 2.4px at 88% 68%, #fff 0%, rgba(255,255,255,0.55) 58%, transparent 100%);
+      background-size: 210px 210px;
+      background-repeat: repeat;
+      animation: frostSnowBgRightT 9.5s linear infinite;
+    }
+    @keyframes frostSnowBgLeftT  { from { transform: translate(0, 0); } to { transform: translate(-180px, 180px); } }
+    @keyframes frostSnowBgRightT { from { transform: translate(0, 0); } to { transform: translate(210px, 210px); } }
+
+    .frost-snow-bg-2 { position: fixed; top: -260px; left: -260px; right: -260px; bottom: -260px; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="frost"] .frost-snow-bg-2 { display: block; }
+    [data-theme="frost"] .frost-snow-bg-2 {
+      background-image:
+        radial-gradient(circle 1.1px at 8% 15%,  #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 24% 45%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1px   at 40% 75%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 56% 20%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1.1px at 72% 55%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 88% 30%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1px   at 16% 92%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 64% 88%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1.1px at 95% 68%, #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%),
+        radial-gradient(circle 1px   at 48% 8%,  #fff 0%, rgba(255,255,255,0.4) 55%, transparent 100%);
+      background-size: 260px 260px;
+      background-repeat: repeat;
+      animation: frostSnowBgSlowT 17s linear infinite;
+    }
+    [data-theme="frost"] .frost-snow-bg-2::before {
+      content: "";
+      position: absolute; inset: 0;
+      background-image:
+        radial-gradient(circle 1.6px at 10% 18%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 27% 48%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 44% 78%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 61% 24%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.6px at 78% 60%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 92% 10%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 18% 90%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 52% 94%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.6px at 85% 40%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%);
+      background-size: 230px 230px;
+      background-repeat: repeat;
+      animation: frostSnowBgGustT 8s linear infinite;
+    }
+    @keyframes frostSnowBgSlowT { from { transform: translate(0, 0); } to { transform: translate(-260px, 260px); } }
+    @keyframes frostSnowBgGustT { from { transform: translate(0, 0); } to { transform: translate(460px, 230px); } }
+
+    .frost-snow-bg-3 { position: fixed; top: -200px; left: -200px; right: -200px; bottom: -200px; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="frost"] .frost-snow-bg-3 { display: block; }
+    [data-theme="frost"] .frost-snow-bg-3 {
+      background-image:
+        radial-gradient(circle 1.6px at 5% 10%,  #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 19% 38%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 33% 66%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2.2px at 47% 14%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.6px at 61% 48%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 75% 78%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 89% 24%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2.2px at 12% 84%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.6px at 55% 92%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2px   at 96% 58%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 1.4px at 41% 32%, #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%),
+        radial-gradient(circle 2.2px at 68% 6%,  #fff 0%, rgba(255,255,255,0.5) 55%, transparent 100%);
+      background-size: 200px 200px;
+      background-repeat: repeat;
+      animation: frostSnowBgDriftT 5.5s linear infinite;
+    }
+    @keyframes frostSnowBgDriftT { from { transform: translate(0, 0); } to { transform: translate(-200px, 200px); } }
+
+    .frost-blizzard { position: fixed; top: -170px; left: -170px; right: -170px; bottom: -170px; overflow: hidden; pointer-events: none; z-index: 5; display: none; }
+    [data-theme="frost"] .frost-blizzard { display: block; }
+    [data-theme="frost"] .frost-blizzard {
+      background-image:
+        radial-gradient(circle 3.2px at 6% 20%,  #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 3.8px at 24% 55%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 3px   at 42% 12%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 4.2px at 60% 68%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 3.4px at 78% 32%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 3.8px at 92% 82%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 3px   at 14% 88%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%),
+        radial-gradient(circle 4.2px at 50% 40%, #fff 0%, rgba(255,255,255,0.55) 55%, transparent 100%);
+      background-size: 170px 170px;
+      background-repeat: repeat;
+      filter: drop-shadow(0 0 1.5px rgba(13,43,62,0.35));
+      animation: frostSnowNearT 3s linear infinite;
+    }
+    @keyframes frostSnowNearT { from { transform: translate(0, 0); } to { transform: translate(170px, 170px); } }
+
+
+    /* Frost only: a yeti trudging through the blizzard, glimpsed in the middle distance
+       every ~65s+ — same "single creature, JS-randomized appearance, crosses the screen
+       on a timer" architecture as the Deep Ocean anglerfish (.sea-monster above), just
+       walking a snowy ground line instead of swimming open water. Built from
+       assets/img/creatures/yeti-walk.webp, a 50-frame sprite strip (one full walk-cycle loop,
+       background already keyed to transparent) that a single element steps through via
+       background-position — unlike the old wanderer.svg rig this replaced, which had to
+       fake a walk cycle out of one static silhouette by clip-splitting it into 5
+       independently-rotating limb layers. z-index:0 (same tier as the fish and the
+       fog/snow-bg behind it) keeps it a background presence behind the card grid, not
+       something crossing in front of the UI. */
+    .frost-wanderer {
+      position: fixed;
+      left: 0;
+      top: 65%;           /* JS overrides with a stable px from viewport top */
+      width: 336px;
+      height: 376px;       /* matches the sprite frame's ~0.895 aspect ratio */
+      --fw-scale: 0.8;     /* JS randomizes 0.55–1.05 per sighting: smaller = farther away */
+      --fw-blur: 2px;      /* JS derives from --fw-scale: smaller = blurrier/farther */
+      --fw-opacity: 0.7;   /* JS derives from --fw-scale: 0.5 far – 0.9 near */
+      --fw-duration: 46s;  /* JS derives from viewport width so walking speed (px/s) stays constant on any screen size */
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      display: none;
+      filter: blur(var(--fw-blur));
+    }
+    [data-theme="frost"] .frost-wanderer { display: block; }
+    [data-theme="frost"] .frost-wanderer.walk-l2r {
+      animation: wandererWalkL2R var(--fw-duration, 46s) linear forwards;
+    }
+    [data-theme="frost"] .frost-wanderer.walk-r2l {
+      animation: wandererWalkR2L var(--fw-duration, 46s) linear forwards;
+    }
+
+    /* The sprite frames (like the old wanderer.svg silhouette before them) face/lead
+       toward screen-left, so walking left-to-right still needs the same scaleX(-1) flip
+       to face the way he's moving; walking right-to-left stays unflipped. scaleX(-1)
+       reflects around the element's own center, so a flipped element's visible left edge
+       ends up at -tx (not +tx like an unflipped one) — derived from composing
+       translateX(tx) then scaleX(-1) about the box's midpoint — so wandererWalkL2R's tx
+       values are the negation of the plain visualLeft position used by wandererWalkR2L
+       below, not the same numbers. The fixed-px overshoot (380px) on the non-vw side of
+       each keyframe has to clear the box's own width (336px, up to ~353px at max
+       --fw-scale) so he's fully offscreen — not just faded to 0 opacity while still
+       partway in view — before/after the visible crossing; it was 90px/110px back when
+       the box itself was only ~90px wide, and never got bumped when the box grew, which
+       is why he used to visibly fade in/out mid-screen instead of beyond the edge.
+       Opacity holds at var(--fw-opacity) the whole crossing — JS sets it per-sighting
+       from --fw-scale (0.5 far – 0.9 near), so close sightings read as solid and far
+       ones fade toward the same half-seen haze as the blur. */
+    @keyframes wandererWalkL2R {
+      0%   { transform: scaleX(-1) translateX(380px); opacity: 0; }
+      5%   { opacity: var(--fw-opacity, 0.7); }
+      95%  { opacity: var(--fw-opacity, 0.7); }
+      100% { transform: scaleX(-1) translateX(calc(-100vw - 20px)); opacity: 0; }
+    }
+    @keyframes wandererWalkR2L {
+      0%   { transform: translateX(calc(100vw + 20px)); opacity: 0; }
+      5%   { opacity: var(--fw-opacity, 0.7); }
+      95%  { opacity: var(--fw-opacity, 0.7); }
+      100% { transform: translateX(-380px); opacity: 0; }
+    }
+
+    /* Per-sighting size lives on this wrapper (not .frost-wanderer itself) so it
+       doesn't fight the walk animation's own transform — same reason the anglerfish
+       keeps --sm-scale on its own .sm-scale wrapper. transform-origin is bottom-center
+       (the feet), not center, so shrinking for distance keeps the figure's feet
+       anchored to the ground line instead of sinking/floating as it resizes. */
+    .frost-wanderer .fw-scale {
+      position: absolute;
+      inset: 0;
+      transform: scale(var(--fw-scale, 0.6));
+      transform-origin: 50% 100%;
+    }
+
+    /* Single sprite layer stepping through the 50-frame strip — the rise-fall bob and
+       stride swing are already baked into the source frames (a real walk-cycle capture),
+       so there's no separate synthetic bob/swing animation layered on top the way the
+       old limb rig needed; that would just double up on motion already in the art.
+       Percentage background-size/position (rather than hardcoded px) is the standard
+       sprite-strip trick: with background-size at N*100% and the position eased from 0%
+       to 100%, the browser's own (containerWidth - backgroundWidth) percentage math
+       lands exactly on each frame boundary regardless of the element's actual rendered
+       size, so this keeps working no matter what width/height .frost-wanderer ends up
+       at. */
+    .frost-wanderer .fw-sprite {
+      position: absolute;
+      inset: 0;
+      background-image: url('../assets/img/creatures/yeti-walk.webp');
+      background-repeat: no-repeat;
+      background-size: 5000% 100%;
+      animation: wandererFrames 2s steps(49) infinite;
+    }
+    @keyframes wandererFrames {
+      from { background-position: 0% 0; }
+      to   { background-position: 100% 0; }
+    }
+

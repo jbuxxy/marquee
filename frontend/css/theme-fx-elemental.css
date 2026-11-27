@@ -1,0 +1,813 @@
+    /* Volcanic — organic pulsing lava-glow blobs rising from the bottom edge (no volcano/mountain
+       imagery anymore, and no straight-edged diagonal "light pillar" streaks either — an earlier
+       pass had those, but geometric bars don't read as "lava light," they read as stage
+       spotlights. Several overlapping, irregularly-sized/positioned radial-gradient blobs anchored
+       along the bottom instead — same "layer several soft alpha shapes" principle as Galaxy's
+       milky-way dust lanes, just warm and glowing rather than dark). Embers live in .volcano-embers
+       (added in index.html): 17 individually-sized dedicated elements, each with its own
+       randomized size, horizontal position, rise speed/delay/easing, and brightness-flicker
+       speed/delay (nth-child overrides), same architecture as the Matrix rain columns. A heat-
+       shimmer wobble on the page content itself (not just this ambient glow) lives further down
+       (card hover section, the .heat-mirage-t1..t5 rules) — applied directly to whichever
+       .page-wrapper content is currently in the bottom 25% of the viewport, at an intensity tier
+       scaled by how deep into that zone it is — see updateHeatMirageZone in theme.js. */
+    [data-theme="volcanic"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 46% 40% at 14% 100%, rgba(255,90,20,0.30), transparent 68%),
+        radial-gradient(ellipse 38% 32% at 34% 100%, rgba(255,140,50,0.22), transparent 65%),
+        radial-gradient(ellipse 50% 42% at 58% 100%, rgba(255,86,34,0.26), transparent 68%),
+        radial-gradient(ellipse 34% 28% at 82% 100%, rgba(255,120,40,0.24), transparent 64%),
+        radial-gradient(ellipse 42% 36% at 97% 100%, rgba(255,90,20,0.2), transparent 66%);
+      animation: volcanicPulse 4.5s ease-in-out infinite;
+    }
+    [data-theme="volcanic"] .theme-fx::after {
+      background:
+        radial-gradient(ellipse 30% 26% at 24% 100%, rgba(255,60,10,0.22), transparent 62%),
+        radial-gradient(ellipse 36% 30% at 47% 100%, rgba(255,150,40,0.18), transparent 64%),
+        radial-gradient(ellipse 28% 24% at 70% 100%, rgba(255,90,20,0.2), transparent 62%),
+        radial-gradient(ellipse 32% 27% at 90% 100%, rgba(255,110,30,0.16), transparent 63%);
+      animation: volcanicCrackFlicker 3.2s ease-in-out infinite;
+    }
+    /* Irregular multi-stop flicker instead of one smooth sine breath — real firelight doesn't
+       pulse on a clean rhythm, it flares and dips unevenly. Reused by both .theme-fx's ambient
+       glow and .magma-glow-band's opacity, on different durations, so the two never visibly sync. */
+    @keyframes volcanicPulse {
+      0%   { opacity: 0.72; }
+      18%  { opacity: 0.88; }
+      33%  { opacity: 0.79; }
+      50%  { opacity: 1; }
+      64%  { opacity: 0.85; }
+      81%  { opacity: 0.93; }
+      100% { opacity: 0.72; }
+    }
+    @keyframes volcanicCrackFlicker{ 0%,100% { opacity: 0.5; } 45% { opacity: 1; } 55% { opacity: 0.6; } 80% { opacity: 0.9; } }
+
+    /* z-index:5, not 0 — same reasoning as the Galaxy comets: embers rise straight up
+       through the card grid, and at z-index:0 they'd spend most of their climb hidden
+       behind every card they pass behind.
+       17 embers, each individually sized/timed/tinted so they never read as a repeating grid —
+       same architecture as the Matrix rain columns. `emberRise` is `linear` for every ember, not
+       eased — an earlier version put `ease-out`/a decelerating cubic-bezier on a subset for
+       physics variety, but `animation-timing-function` on a multi-stop keyframe applies to EACH
+       segment between stops individually, not once over the whole animation (the exact bug this
+       codebase already hit once with the Galaxy comet, see the comment at line ~1486) — so those
+       embers visibly decelerated, snapped, and decelerated again at every one of emberRise's 6
+       stops, reading as a repeating "zoom-slow-zoom" instead of one smooth climb. Variety comes
+       from per-ember duration/drift/size instead, which doesn't have that failure mode.
+       Occasional spark bursts (.ember-spark-particle, JS-triggered) are layered on top — see
+       initEmberSparks in theme.js: a single shared random-interval scheduler picks ONE random
+       ember and breaks it into 2-3 fragments flying in random directions, so sparks appear
+       scattered and rare rather than a uniform per-ember loop. (A brief self-shrink on the
+       sparking ember itself was tried here and reverted — even eased, a 0.55x dip and recovery
+       within well under a second read as the ember dropping then popping back rather than losing
+       mass smoothly, so the source ember now stays visually untouched during a spark; only the
+       fragments move.) */
+    .volcano-embers { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; display: none; }
+    [data-theme="volcanic"] .volcano-embers { display: block; }
+    .ember {
+      position: absolute;
+      bottom: -4%;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation: emberRise linear infinite, emberFlicker ease-in-out infinite;
+    }
+    /* Multi-stop wobble instead of one straight diagonal — real embers tumble, they don't
+       slide on rails. Each stop nudges the lateral offset a bit past/short of the overall
+       --drift endpoint (zigzag) and swings the rotation back and forth, so the path reads
+       as a fragment of glowing coal turning over as it rises, not a particle on a fixed
+       track. Still lands on the same final --drift/scale/opacity every ember already had,
+       so none of the per-ember nth-child overrides below need to change. */
+    @keyframes emberRise {
+      0%   { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 0; }
+      8%   { opacity: 1; }
+      20%  { transform: translate(calc(var(--drift, 12px) * 0.15 + 5px), -18vh) rotate(35deg) scale(0.92); }
+      40%  { transform: translate(calc(var(--drift, 12px) * 0.4 - 6px), -42vh) rotate(-20deg) scale(0.82); }
+      60%  { transform: translate(calc(var(--drift, 12px) * 0.65 + 6px), -68vh) rotate(50deg) scale(0.7); }
+      80%  { opacity: 0.85; transform: translate(calc(var(--drift, 12px) * 0.85 - 4px), -92vh) rotate(-15deg) scale(0.58); }
+      100% { transform: translate(var(--drift, 12px), -110vh) rotate(40deg) scale(0.5); opacity: 0; }
+    }
+    @keyframes emberFlicker {
+      0%, 100% { filter: brightness(1) saturate(1); }
+      50%      { filter: brightness(1.7) saturate(1.3); }
+    }
+    /* Spark burst — when a random ember sparks, it breaks into 2-3 small fragments that fly off
+       in DIFFERENT random directions and fade, like a real spark shower off glowing coal, not one
+       uniform flare. A single fixed ::after flare (or a handful of preset-direction classes)
+       can't give each fragment its own random angle/distance, so these are real DOM nodes
+       (.ember-spark-particle) created on demand by initEmberSparks (theme.js), each with its own
+       randomized --sx/--sy endpoint set as an inline custom property, sharing one keyframe. Each
+       particle removes itself from the DOM on animationend (see theme.js) — nothing accumulates. */
+    .ember-spark-particle {
+      position: absolute; left: 50%; top: 50%;
+      width: 3px; height: 3px;
+      margin-left: -1.5px; margin-top: -1.5px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff 0%, #ffe9b0 45%, transparent 100%);
+      pointer-events: none;
+      animation: emberSparkFly 0.85s ease-out forwards;
+    }
+    /* Scale changes gradually across the WHOLE duration (0.8 -> 1.1 -> 0.75 -> 0.4) instead of
+       jumping from 0.5 to 1.0 in the first 15% of a much shorter animation — that earlier version
+       crammed the whole size swing into ~60ms and read as a jarring zoom-flash rather than a
+       spark drifting away. */
+    @keyframes emberSparkFly {
+      0%   { opacity: 0;    transform: translate(0, 0) scale(0.8); }
+      10%  { opacity: 1;    transform: translate(calc(var(--sx, 8px) * 0.2), calc(var(--sy, -8px) * 0.2)) scale(1.1); }
+      55%  { opacity: 0.75; transform: translate(calc(var(--sx, 8px) * 0.7), calc(var(--sy, -8px) * 0.7)) scale(0.75); }
+      100% { opacity: 0;    transform: translate(var(--sx, 8px), var(--sy, -8px)) scale(0.4); }
+    }
+    [data-theme="volcanic"] .ember:nth-child(1) {
+      left: 3.5%; width: 4.8px; height: 4.8px; --drift: -22px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 8.2s, 1.6s;
+      animation-delay: -1.5s, -1.0s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(2) {
+      left: 8.2%; width: 3.4px; height: 3.4px; --drift: 14px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 6.7s, 1.9s;
+      animation-delay: -4.2s, -0.4s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(3) {
+      left: 14.8%; width: 5.6px; height: 5.6px; --drift: -28px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 10.5s, 1.3s;
+      animation-delay: -7.8s, -1.2s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(4) {
+      left: 19.3%; width: 2.6px; height: 2.6px; --drift: 9px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 5.3s, 2.1s;
+      animation-delay: -0.6s, -0.7s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(5) {
+      left: 26.7%; width: 6.4px; height: 6.4px; --drift: -16px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 11.8s, 0.9s;
+      animation-delay: -9.1s, -0.3s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(6) {
+      left: 31.2%; width: 3.8px; height: 3.8px; --drift: 25px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 7.4s, 1.7s;
+      animation-delay: -2.3s, -1.5s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(7) {
+      left: 38.9%; width: 4.2px; height: 4.2px; --drift: -12px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 9.6s, 1.1s;
+      animation-delay: -5.9s, -0.9s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(8) {
+      left: 44.1%; width: 2.9px; height: 2.9px; --drift: 20px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 6.1s, 2.0s;
+      animation-delay: -1.0s, -0.2s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(9) {
+      left: 50.6%; width: 7.0px; height: 7.0px; --drift: -30px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 12.4s, 1.4s;
+      animation-delay: -10.5s, -1.1s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(10) {
+      left: 56.8%; width: 3.3px; height: 3.3px; --drift: 17px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 5.8s, 1.8s;
+      animation-delay: -3.4s, -0.6s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(11) {
+      left: 63.4%; width: 5.1px; height: 5.1px; --drift: -19px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 8.9s, 1.2s;
+      animation-delay: -6.6s, -1.3s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(12) {
+      left: 68.9%; width: 2.4px; height: 2.4px; --drift: 11px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 4.6s, 2.3s;
+      animation-delay: -0.2s, -1.8s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(13) {
+      left: 74.2%; width: 6.7px; height: 6.7px; --drift: -24px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 13.1s, 1.0s;
+      animation-delay: -11.7s, -0.5s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(14) {
+      left: 80.5%; width: 3.6px; height: 3.6px; --drift: 27px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 7.0s, 1.5s;
+      animation-delay: -2.9s, -1.4s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(15) {
+      left: 86.1%; width: 4.9px; height: 4.9px; --drift: -14px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 9.2s, 1.9s;
+      animation-delay: -4.7s, -0.8s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(16) {
+      left: 91.7%; width: 3.0px; height: 3.0px; --drift: 21px;
+      background: radial-gradient(circle, #fff8e8 0%, rgba(255,196,110,0.95) 35%, rgba(255,110,30,0.7) 70%, transparent 100%);
+      animation-duration: 6.4s, 2.2s;
+      animation-delay: -1.8s, -0.1s;
+    }
+    [data-theme="volcanic"] .ember:nth-child(17) {
+      left: 96.8%; width: 5.4px; height: 5.4px; --drift: -26px;
+      background: radial-gradient(circle, #fff 0%, rgba(255,230,180,0.95) 30%, rgba(255,150,60,0.6) 70%, transparent 100%);
+      animation-duration: 10.9s, 1.3s;
+      animation-delay: -8.3s, -1.6s;
+    }
+
+    /* Magma glow band — no literal volcano/mountain anymore, just the suggestion that lava is
+       glowing somewhere below/behind the bottom edge of the viewport: a warm gradient wash
+       confined to roughly the bottom 26% of the screen. Purely decorative tint, no distortion of
+       its own — sits behind the card grid like the rest of the ambient background layers. The
+       actual heat-mirage distortion of the page CONTENT is a separate element, .heat-mirage-
+       overlay (right below), kept deliberately independent so each can be tuned/reasoned about on
+       its own rather than one element trying to be both a visible glow AND an invisible distortion
+       lens at once. */
+    .magma-glow-band {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 26vh;
+      pointer-events: none; z-index: -1; display: none;
+    }
+    [data-theme="volcanic"] .magma-glow-band { display: block; }
+    [data-theme="volcanic"] .magma-glow-band {
+      background:
+        radial-gradient(ellipse 70% 100% at 28% 100%, rgba(255,120,40,0.28), transparent 70%),
+        radial-gradient(ellipse 60% 90% at 74% 100%, rgba(255,90,20,0.24), transparent 68%),
+        linear-gradient(0deg, rgba(255,110,40,0.2) 0%, rgba(255,80,20,0.08) 40%, transparent 100%);
+      animation: volcanicPulse 5s ease-in-out infinite;
+    }
+    /* Heat-mirage — a shimmer applied to whatever real content currently sits in the bottom ~25%
+       of the viewport. Went through two SVG-filter-based attempts first: `backdrop-filter:
+       url(#svgFilter)` (an element sitting on top, sampling/distorting whatever's behind it),
+       which turned out to be a known cross-browser gap — inconsistent even in Chromium,
+       unsupported in Safari/Firefox entirely. Switching to plain `filter: url(#svgFilter)` applied
+       directly to the real elements sidestepped THAT gap, but feDisplacementMap (the primitive
+       actually doing the pixel displacement) has its own separate, confirmed WebKit bug (wrong
+       color-space handling) that silently no-ops on iOS Safari regardless of how the filter is
+       invoked. No practical workaround exists within an SVG-displacement approach, so this is now
+       a plain `rotate`/`scale` wobble (5 keyframe/class pairs below) — the same class of technique
+       as this theme's own volcanicHeatShimmer/volcanicTextShimmer, proven to render identically
+       everywhere. updateHeatMirageZone() (theme.js) tracks scroll position and toggles one of 5
+       intensity-tier classes (.heat-mirage-t1..t5, below) on whichever .page-wrapper direct
+       children (header/greeting, search bar, each divider, each card grid) currently fall within
+       the bottom 25% of the viewport — deliberately "everything" rather than just cards, excluding
+       only .bottom-bar (a sibling of .page-wrapper, never a target). */
+    /* Divider headers — molten lava-gradient text fill (sweeping background-position) layered
+       with a lighter-amplitude sibling of volcanicHeatShimmer (full amplitude reads as "wobbly"
+       at header text size, not "heat haze"). Scoped to .dl-text so "Coming Soon" (the one header
+       not wrapped in .dl-text) is excluded automatically, same mechanism every other theme's
+       divider effect already relies on.
+       For a seamless loop (no visible jump when the animation restarts), the gradient is a
+       `repeating-linear-gradient` whose stop list already starts and ends on the same color
+       (#ffe9b0 at both 0% and 100%), so consecutive periods tile with no color seam — then
+       background-size is a FIXED px width (one exact period, not a percentage of the element),
+       and the sweep animates background-position-x by exactly that same px distance. Since one
+       full period-shift looks pixel-identical to zero shift, frame 100% == frame 0%, so the
+       infinite loop never snaps. */
+    [data-theme="volcanic"] .dl-text {
+      display: inline-block;
+      background-image: repeating-linear-gradient(100deg,
+        #ffe9b0 0%, #ffb347 18%, #ff8c28 34%, #ff5622 50%,
+        #ff8c28 66%, #ffb347 82%, #ffe9b0 100%);
+      background-size: 110px 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 12px rgba(255,90,20,0.35);
+      animation: volcanicLavaTextSweep 6s linear infinite, volcanicTextShimmer 3.4s ease-in-out infinite;
+    }
+    @keyframes volcanicLavaTextSweep {
+      0%   { background-position-x: 0px; }
+      100% { background-position-x: 110px; }
+    }
+    @keyframes volcanicTextShimmer {
+      0%, 100% { transform: skewX(0deg) scaleY(1); }
+      25%      { transform: skewX(0.6deg) scaleY(1.008); }
+      50%      { transform: skewX(-0.4deg) scaleY(0.995); }
+      75%      { transform: skewX(0.3deg) scaleY(1.005); }
+    }
+    /* Heat-mirage — applied directly to real page-content elements, to ALL of .page-wrapper's
+       direct children (header/greeting, search bar, each divider, each card grid — "everything"
+       the user asked for, not just cards) except .bottom-bar (a sibling of .page-wrapper, never
+       targeted). updateHeatMirageZone (theme.js) tracks scroll position continuously and picks
+       one of 5 discrete intensity tiers per element based on how deep into the bottom-25%-of-
+       viewport zone it currently sits — t1 barely inside the zone (near the 25%-up boundary) up
+       to t5 right at the very bottom edge — so the shimmer visibly strengthens as content scrolls
+       further down, rather than snapping on/off at a single threshold.
+       Genuine pixel-displacement ripple via an SVG feTurbulence+feDisplacementMap filter (defined
+       in index.html, referenced here through plain `filter:url()` — an earlier version tried
+       `backdrop-filter:url()` and hit a confirmed cross-browser gap there). A plain CSS
+       rotate/scale wobble was tried as a cross-platform-safe replacement (feDisplacementMap has
+       its own longstanding WebKit bug, #105929, that silently breaks it on iOS Safari), but the
+       wobble looked worse on desktop, so this reverts back to the SVG filter at the user's
+       explicit request — accepting that iOS stays unaffected either way. */
+    [data-theme="volcanic"] .heat-mirage-t1 { filter: url(#volcanicHeatMirage1); }
+    [data-theme="volcanic"] .heat-mirage-t2 { filter: url(#volcanicHeatMirage2); }
+    [data-theme="volcanic"] .heat-mirage-t3 { filter: url(#volcanicHeatMirage3); }
+    [data-theme="volcanic"] .heat-mirage-t4 { filter: url(#volcanicHeatMirage4); }
+    [data-theme="volcanic"] .heat-mirage-t5 { filter: url(#volcanicHeatMirage5); }
+    /* Card hover — creeping magma cracks (mirrors Frost's --frost-creep growing-mask technique,
+       inverted to spread upward from the bottom-left corner, heat rising through the card) and a
+       warm rim-glow. Heating on hover is fast, cooling back down on unhover is slower — same
+       asymmetric fast-in/slow-out shape as Frost's freeze/defrost, for the opposite physical
+       reason. The crack geometry went through a couple of redesigns this session: a dense 4x4-
+       grid polygonal lattice (matching a real cracked-lava-crust reference photo literally) read
+       as too geometric/regular up close — too many perfectly straight-ish segments meeting at
+       sharp grid-like intersections, not organic fracturing. Settled on a sparser, hand-authored
+       branching network instead (one jagged trunk from the corner plus 6 branches sprouting off
+       it at varied points, echoing real thermal-contraction cracks — the trunk's stroke-width is
+       noticeably heavier than the branches' at both the glow-pass and core-pass layers, so it
+       reads as the dominant fissure the branches split off of, not just another line of equal
+       weight) PLUS a "furry" edge quality:
+       the whole crack group sits inside an outer SVG `filter="url(#furry)"` — a fine-grained
+       feTurbulence (high baseFrequency, small-scale noise) feeding a feDisplacementMap with a
+       modest scale — so every line's edge is subtly frayed/irregular rather than a clean vector
+       stroke, closer to how a real crack's edge actually looks under magnification than a
+       geometrically perfect curve. Drawn ONLY in warm lava colors (a wide blurred amber stroke,
+       via a separate inner feGaussianBlur, under a crisp lighter-amber core stroke) — no dark/
+       black stroke anywhere, so it reads as glowing molten rock rather than an outlined crack.
+       The trunk starts at the literal corner (0,100) of the viewBox, matching the mask ellipses'
+       0% x-origin below, so the crack visibly begins flush with the card's own edge rather than a
+       few percent inset. The crack layer holds still — no shimmer/wobble animation here (that's a
+       separate concern from the SVG's own static "furry" edge texture), only the mask growth
+       itself animates.
+       z-index:-1 (not a positive tier) deliberately paints this BEHIND the card's non-positioned
+       icon/label/description content and above only the card's own background — the same
+       negative-z-index-on-a-position:relative-card technique already used by .watch-wave
+       (below, in the card-extras section) for the identical "glow under content" effect. */
+    @property --magma-creep { syntax: '<number>'; inherits: false; initial-value: 0; }
+    [data-theme="volcanic"] .card::before,
+    [data-theme="volcanic"] .watch-card::before {
+      content: "";
+      position: absolute; inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      z-index: -1;
+      --magma-creep: 0;
+      transition: --magma-creep 3.2s ease-out;
+      filter: drop-shadow(0 0 4px rgba(255,140,50,0.85));
+      background:
+        url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj4KICA8ZGVmcz4KICAgIDxmaWx0ZXIgaWQ9Imdsb3ciIHg9Ii01MCUiIHk9Ii01MCUiIHdpZHRoPSIyMDAlIiBoZWlnaHQ9IjIwMCUiPgogICAgICA8ZmVHYXVzc2lhbkJsdXIgc3RkRGV2aWF0aW9uPSIyLjQiLz4KICAgIDwvZmlsdGVyPgogICAgPGZpbHRlciBpZD0iZnVycnkiIHg9Ii0zMCUiIHk9Ii0zMCUiIHdpZHRoPSIxNjAlIiBoZWlnaHQ9IjE2MCUiPgogICAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC4yOCIgbnVtT2N0YXZlcz0iMiIgc2VlZD0iNCIgcmVzdWx0PSJuIi8+CiAgICAgIDxmZURpc3BsYWNlbWVudE1hcCBpbj0iU291cmNlR3JhcGhpYyIgaW4yPSJuIiBzY2FsZT0iMi42IiB4Q2hhbm5lbFNlbGVjdG9yPSJSIiB5Q2hhbm5lbFNlbGVjdG9yPSJHIi8+CiAgICA8L2ZpbHRlcj4KICA8L2RlZnM+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWx0ZXI9InVybCgjZnVycnkpIj4KICAgIDxnIHN0cm9rZT0iI2Q5NTIwZiIgb3BhY2l0eT0iMC44IiBmaWx0ZXI9InVybCgjZ2xvdykiPgogICAgICA8cGF0aCBzdHJva2Utd2lkdGg9IjQuNCIgZD0iTTAsMTAwIEw4LDg2IEw0LDcyIEwxMiw2MCBMNyw0NiBMMTYsMzQgTDExLDIwIEwxOCw2Ii8+CiAgICAgIDxnIHN0cm9rZS13aWR0aD0iMi44Ij4KICAgICAgICA8cGF0aCBkPSJNMTIsNjAgTDI4LDY0IEw0MCw1NiIvPgogICAgICAgIDxwYXRoIGQ9Ik03LDQ2IEwyMiw0MiBMMzQsNDggTDQ2LDM4Ii8+CiAgICAgICAgPHBhdGggZD0iTTE2LDM0IEwzMCwzMCBMNDIsMjAiLz4KICAgICAgICA8cGF0aCBkPSJNNCw3MiBMMTgsNzggTDMwLDcyIi8+CiAgICAgICAgPHBhdGggZD0iTTExLDIwIEwyNiwxNiBMMzYsNiIvPgogICAgICAgIDxwYXRoIGQ9Ik0yOCw2NCBMNTIsNjAgTDY0LDUyIEw3NCw2MCIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8ZyBzdHJva2U9IiNmZmFiNGQiPgogICAgICA8cGF0aCBzdHJva2Utd2lkdGg9IjEuNyIgZD0iTTAsMTAwIEw4LDg2IEw0LDcyIEwxMiw2MCBMNyw0NiBMMTYsMzQgTDExLDIwIEwxOCw2Ii8+CiAgICAgIDxnIHN0cm9rZS13aWR0aD0iMS4wIj4KICAgICAgICA8cGF0aCBkPSJNMTIsNjAgTDI4LDY0IEw0MCw1NiIvPgogICAgICAgIDxwYXRoIGQ9Ik03LDQ2IEwyMiw0MiBMMzQsNDggTDQ2LDM4Ii8+CiAgICAgICAgPHBhdGggZD0iTTE2LDM0IEwzMCwzMCBMNDIsMjAiLz4KICAgICAgICA8cGF0aCBkPSJNNCw3MiBMMTgsNzggTDMwLDcyIi8+CiAgICAgICAgPHBhdGggZD0iTTExLDIwIEwyNiwxNiBMMzYsNiIvPgogICAgICAgIDxwYXRoIGQ9Ik0yOCw2NCBMNTIsNjAgTDY0LDUyIEw3NCw2MCIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4K'),
+        linear-gradient(135deg, rgba(255,90,20,0.08), rgba(255,140,50,0.05) 50%, transparent 80%);
+      background-size: 100% 100%, auto;
+      background-repeat: no-repeat, no-repeat;
+      -webkit-mask-image:
+        radial-gradient(ellipse max(0px, calc(var(--magma-creep) * 640px)) 100px at 0% 100%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--magma-creep) - 0.08) * 700px)) 105px at 0% 78%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--magma-creep) - 0.16) * 660px)) 100px at 0% 54%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--magma-creep) - 0.24) * 680px)) 105px at 0% 30%, black 55%, transparent 100%);
+      mask-image:
+        radial-gradient(ellipse max(0px, calc(var(--magma-creep) * 640px)) 100px at 0% 100%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--magma-creep) - 0.08) * 700px)) 105px at 0% 78%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--magma-creep) - 0.16) * 660px)) 100px at 0% 54%, black 55%, transparent 100%),
+        radial-gradient(ellipse max(0px, calc((var(--magma-creep) - 0.24) * 680px)) 105px at 0% 30%, black 55%, transparent 100%);
+    }
+    [data-theme="volcanic"] .card:hover::before,
+    [data-theme="volcanic"] .watch-card:hover::before {
+      --magma-creep: 1;
+      transition: --magma-creep 1.8s ease-out;
+    }
+    [data-theme="volcanic"] .card,
+    [data-theme="volcanic"] .watch-card {
+      transition: box-shadow 1.8s ease-out;
+    }
+    [data-theme="volcanic"] .card:hover,
+    [data-theme="volcanic"] .watch-card:hover {
+      box-shadow: 0 0 18px 2px rgba(255,90,20,0.35), 0 0 4px 1px rgba(255,160,60,0.5);
+    }
+
+
+    /* Royal Gold — soft purple/gold vignette + a single warm gold-foil diagonal sweep
+       (distinct softness/color from Cyberpunk's hard neon scan-bar) + static sparkle
+       dots (opacity-twinkle only, no drift — distinct from Galaxy's drifting stars) */
+    [data-theme="royal"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(224,180,70,0.16), transparent 65%),
+        radial-gradient(ellipse 60% 45% at 50% 100%, rgba(150,90,220,0.14), transparent 70%);
+      animation: royalGlowPulse 8s ease-in-out infinite;
+    }
+    [data-theme="royal"] .theme-fx::before {
+      background: linear-gradient(120deg, transparent 15%, rgba(255,238,180,0.05) 35%, rgba(255,238,180,0.55) 48%, rgba(224,180,70,0.35) 52%, rgba(255,238,180,0.05) 65%, transparent 85%);
+      background-size: 260% 260%;
+      animation: royalFoilSweep 10s ease-in-out infinite;
+    }
+    @keyframes royalGlowPulse     { 0%,100% { opacity: 0.8; } 50% { opacity: 1; } }
+    @keyframes royalFoilSweep     { 0%,100% { background-position: 0% 0%; } 50% { background-position: 100% 45%; } }
+
+    /* Royal Gold — real gold-dust motes (DOM elements, .royal-dust-field added in
+       index.html), replacing an earlier version that baked 7 sparkle dots into one
+       shared tiled background-image: every dot in that version moved in rigid lockstep
+       (same static image, same background-position drift), the exact "too uniform, reads
+       as passive" problem this session already diagnosed and rewrote for Frost's snow.
+       Real independent elements read as genuinely alive instead.
+       Wander, not rise — unlike Frost's snow/Volcanic's embers (both travel one overall
+       direction top-to-bottom or bottom-to-top), these motes drift in small 2D loops
+       around a fixed spot (same --fx/--fy technique as Firefly's fireflies) so they read
+       as dust suspended in still air catching light, not falling/rising particles. Slower/
+       more unhurried than Firefly's own wander-blink though, matching the "light catching
+       a rotating gold bracelet, not a fast arc" pacing already established for Royal's
+       card-hover ring. Two concurrent animations per mote: the small wander loop, and an
+       independent brightness "flare" — the same flash-of-a-crystal-facet-catching-light
+       technique the old sparkle twinkle used, just now per-mote instead of baked into a
+       shared tile. */
+    .royal-dust-field { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; display: none; }
+    [data-theme="royal"] .royal-dust-field { display: block; }
+    .royal-dust {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fff6df 0%, rgba(255,235,170,0.9) 45%, rgba(224,180,70,0.5) 75%, transparent 100%);
+      opacity: var(--dust-op, 0.5);
+      animation: royalDustWander ease-in-out infinite, royalDustFlare ease-in-out infinite;
+    }
+    @keyframes royalDustWander {
+      0%   { transform: translate(0, 0); }
+      25%  { transform: translate(calc(var(--fx, 18px) * 0.6), calc(var(--fy, -14px) * 0.5)); }
+      50%  { transform: translate(calc(var(--fx, 18px) * -0.2), var(--fy, -14px)); }
+      75%  { transform: translate(calc(var(--fx, 18px) * -0.7), calc(var(--fy, -14px) * 0.3)); }
+      100% { transform: translate(0, 0); }
+    }
+    @keyframes royalDustFlare {
+      0%, 100% { filter: brightness(1); }
+      48%      { filter: brightness(1); }
+      52%      { filter: brightness(2); }
+      60%      { filter: brightness(1.1); }
+    }
+
+    [data-theme="royal"] .royal-dust:nth-child(1) {
+      top: 5.1%; left: 12.7%; width: 1.9px; height: 1.9px; --fx: -12.2px; --fy: -15.5px; --dust-op: 0.6;
+      animation-duration: 11.7s, 4.2s;
+      animation-delay: -11.5s, -0.3s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(2) {
+      top: 24.8%; left: 71.6%; width: 2.1px; height: 2.1px; --fx: -25.9px; --fy: -9.7px; --dust-op: 0.62;
+      animation-duration: 20.7s, 5.0s;
+      animation-delay: -7.1s, -2.0s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(3) {
+      top: 57.7%; left: 25.4%; width: 2.5px; height: 2.5px; --fx: 19.4px; --fy: -21.4px; --dust-op: 0.64;
+      animation-duration: 14.3s, 8.2s;
+      animation-delay: -3.0s, -8.1s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(4) {
+      top: 6.7%; left: 71.8%; width: 2.8px; height: 2.8px; --fx: -13.3px; --fy: 18.2px; --dust-op: 0.42;
+      animation-duration: 17.7s, 4.2s;
+      animation-delay: -4.0s, -1.5s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(5) {
+      top: 34.1%; left: 39.6%; width: 2.4px; height: 2.4px; --fx: 25.4px; --fy: -19.1px; --dust-op: 0.46;
+      animation-duration: 12.1s, 6.7s;
+      animation-delay: -7.6s, -4.6s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(6) {
+      top: 12.4%; left: 20.3%; width: 2.9px; height: 2.9px; --fx: 21.1px; --fy: -17.4px; --dust-op: 0.45;
+      animation-duration: 13.7s, 8.4s;
+      animation-delay: -11.5s, -1.0s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(7) {
+      top: 22.2%; left: 33.7%; width: 1.9px; height: 1.9px; --fx: -19.0px; --fy: -11.7px; --dust-op: 0.66;
+      animation-duration: 17.6s, 5.0s;
+      animation-delay: -16.9s, -0.9s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(8) {
+      top: 93.1%; left: 16.4%; width: 1.3px; height: 1.3px; --fx: 23.8px; --fy: 16.9px; --dust-op: 0.36;
+      animation-duration: 11.3s, 7.6s;
+      animation-delay: -1.6s, -5.3s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(9) {
+      top: 91.6%; left: 74.9%; width: 1.7px; height: 1.7px; --fx: 15.6px; --fy: -9.4px; --dust-op: 0.55;
+      animation-duration: 15.4s, 4.7s;
+      animation-delay: -15.3s, -2.7s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(10) {
+      top: 59.2%; left: 89.7%; width: 2.8px; height: 2.8px; --fx: -25.1px; --fy: 17.7px; --dust-op: 0.54;
+      animation-duration: 16.7s, 7.5s;
+      animation-delay: -8.6s, -3.8s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(11) {
+      top: 24.4%; left: 20.5%; width: 2.3px; height: 2.3px; --fx: 21.5px; --fy: 12.6px; --dust-op: 0.48;
+      animation-duration: 16.3s, 5.0s;
+      animation-delay: -5.7s, -1.5s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(12) {
+      top: 38.1%; left: 75.4%; width: 1.3px; height: 1.3px; --fx: -21.7px; --fy: -10.0px; --dust-op: 0.48;
+      animation-duration: 13.7s, 7.6s;
+      animation-delay: -5.9s, -4.2s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(13) {
+      top: 25.8%; left: 76.0%; width: 2.5px; height: 2.5px; --fx: -10.5px; --fy: 11.6px; --dust-op: 0.42;
+      animation-duration: 19.8s, 6.0s;
+      animation-delay: -7.3s, -4.9s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(14) {
+      top: 38.6%; left: 20.9%; width: 1.6px; height: 1.6px; --fx: 14.8px; --fy: 9.6px; --dust-op: 0.43;
+      animation-duration: 21.6s, 7.5s;
+      animation-delay: -19.1s, -6.7s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(15) {
+      top: 44.7%; left: 64.0%; width: 2.4px; height: 2.4px; --fx: 10.5px; --fy: 10.2px; --dust-op: 0.63;
+      animation-duration: 20.0s, 5.4s;
+      animation-delay: -19.6s, -1.5s;
+    }
+    [data-theme="royal"] .royal-dust:nth-child(16) {
+      top: 29.6%; left: 86.5%; width: 1.6px; height: 1.6px; --fx: 16.5px; --fy: -11.3px; --dust-op: 0.4;
+      animation-duration: 17.6s, 8.2s;
+      animation-delay: -13.5s, -5.5s;
+    }
+
+    /* Retro CRT — rebuilt from scratch. The old version was a perspective checkerboard
+       floor (Synthwave's own signature trick, just squares instead of lines) plus a soft
+       color scan-bar sweep (structurally identical to Cyberpunk's), recolored pastel —
+       genuinely zero CRT-specific visual language, and it even reused Synthwave's exact
+       pink literal. This version leans on the three things that actually read as "CRT
+       monitor" and nothing else does: an RGB subpixel/aperture-grille mask (the single
+       most recognizable CRT cue, and previously completely absent), a screen-curvature
+       vignette (dark toward the corners, like curved glass), and a thin fast raster
+       scanline sweep standing in for the electron beam — deliberately thinner/faster than
+       Cyberpunk's soft band so it doesn't read as the same trick. No perspective floor at
+       all now — that stays Synthwave's alone. Keeps the pastel palette identity (this was
+       never meant to be a dark neon theme) via the sky wash baked into the same base
+       layer as the vignette. */
+    [data-theme="retrocrt"] .theme-fx {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 140% 90% at 50% 50%, transparent 55%, rgba(20,10,25,0.35) 100%),
+        linear-gradient(180deg, rgba(255,209,102,0.16) 0%, rgba(255,110,199,0.13) 35%, rgba(0,194,168,0.12) 70%, transparent 100%);
+      background-size: 100% 100%, 100% 220%;
+      animation: retroSkyDrift 16s ease-in-out infinite alternate, retroRollFlicker 9s steps(1) infinite;
+    }
+    [data-theme="retrocrt"] .theme-fx::before {
+      /* Static on purpose — real CRT aperture-grille stripes don't move, only the beam
+         sweeping behind them does. Tiny 4px repeat (1px per R/G/B + 1px gap) at very low
+         opacity so it reads as texture, not a garish stripe pattern. */
+      background-image: repeating-linear-gradient(90deg,
+        rgba(255,60,60,0.05) 0px, rgba(255,60,60,0.05) 1px,
+        rgba(60,220,90,0.05) 1px, rgba(60,220,90,0.05) 2px,
+        rgba(60,120,255,0.05) 2px, rgba(60,120,255,0.05) 3px,
+        transparent 3px, transparent 4px);
+      background-size: 4px 100%;
+    }
+    [data-theme="retrocrt"] .theme-fx::after {
+      inset: auto; left: 0; right: 0; height: 5px; top: -5px;
+      background: linear-gradient(180deg, transparent, rgba(255,255,255,0.6) 45%, rgba(0,194,168,0.5) 55%, transparent);
+      filter: blur(0.5px);
+      animation: retroScanSweep 2.4s linear infinite;
+    }
+    @keyframes retroSkyDrift  { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 0 -20%; } }
+    @keyframes retroScanSweep { from { transform: translateY(0); } to { transform: translateY(calc(100vh + 5px)); } }
+    /* A rare (every 9s), brief vertical roll + brightness dip — a weak-signal CRT
+       "vertical hold" glitch — layered on the base wash/vignette rather than real UI
+       content, so it reads as the screen itself hiccuping without ever displacing
+       anything the user is actually trying to read. */
+    @keyframes retroRollFlicker {
+      0%, 89%, 100% { opacity: 1; transform: translateY(0); }
+      90%           { opacity: 0.55; transform: translateY(-10px); }
+      91%           { opacity: 1; transform: translateY(6px); }
+      92%           { transform: translateY(-2px); }
+      93%           { transform: translateY(0); }
+    }
+
+    /* Retro CRT — occasional channel-glitch burst, the "signature" viewport-wide effect
+       (index.html has the full rationale for why this technique, not an SVG filter). A
+       dedicated overlay (.theme-fx already owns both ::before and ::after for this theme,
+       so a third layer needs its own element) sitting above the card grid, at rest fully
+       invisible (opacity:0). A repeating-linear-gradient RGB triad (the exact same
+       red/green/blue values as this theme's own aperture-grille mask above, just far more
+       visible here) is blended with `mix-blend-mode: overlay` and `backdrop-filter`
+       (contrast/saturate/hue-rotate — plain CSS filter functions, reliably supported
+       everywhere including iOS Safari, unlike the SVG feDisplacementMap that broke the
+       volcanic heat-mirage on WebKit) so the distortion reads as hitting the real content
+       behind it. `clip-path: inset()` slices it into a handful of shifting horizontal
+       bands with small translateX jumps between steps — same "instant-cut steps(1), not a
+       tween" technique as Cyberpunk's own pre-fire card glitch, just scoped to the whole
+       viewport instead of one card. A 300s (5min) cycle with the actual burst packed into
+       its last ~0.3%, same "long loop, rare event" trick this theme's own roll-flicker
+       above already uses, keeps it a surprise rather than a predictable metronome. */
+    .retro-glitch-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 5; display: none; }
+    [data-theme="retrocrt"] .retro-glitch-overlay { display: block; }
+    [data-theme="retrocrt"] .retro-glitch-overlay {
+      opacity: 0;
+      background: repeating-linear-gradient(0deg,
+        rgba(255,60,60,0.3) 0px, rgba(255,60,60,0.3) 2px,
+        rgba(60,220,90,0.25) 2px, rgba(60,220,90,0.25) 4px,
+        rgba(60,120,255,0.3) 4px, rgba(60,120,255,0.3) 6px,
+        transparent 6px, transparent 10px);
+      mix-blend-mode: overlay;
+      backdrop-filter: contrast(1.5) saturate(1.8) hue-rotate(6deg);
+      -webkit-backdrop-filter: contrast(1.5) saturate(1.8) hue-rotate(6deg);
+      animation: retroChannelGlitch 300s steps(1) infinite;
+    }
+    @keyframes retroChannelGlitch {
+      0%, 99.7%    { opacity: 0; transform: translateX(0);   clip-path: inset(0 0 0 0); }
+      99.75%       { opacity: 0.9;  transform: translateX(-6px); clip-path: inset(12% 0 58% 0); }
+      99.8%        { opacity: 0.6;  transform: translateX(4px);  clip-path: inset(55% 0 15% 0); }
+      99.85%       { opacity: 0.95; transform: translateX(-4px); clip-path: inset(4% 0 82% 0); }
+      99.9%        { opacity: 0.4;  transform: translateX(3px);  clip-path: inset(72% 0 4% 0); }
+      99.95%, 100% { opacity: 0; transform: translateX(0);   clip-path: inset(0 0 0 0); }
+    }
+
+    /* Pixel — "8-bit rain": chunky square blocks fall in clean straight vertical lines
+       (no tumble/wobble — that's Autumn/Sakura/Volcanic's language, not this theme's),
+       and unlike every other theme's eased/linear motion, both the drops and the glow
+       wash move on `steps()` timing so the animation itself reads as frame-stepped and
+       blocky rather than smooth. Real DOM elements (.pixel-drop, added in index.html),
+       same "each independently tuned" architecture as Volcanic's embers/the old Autumn
+       leaves, just with hard corners and no rotation. */
+    [data-theme="pixel"] .theme-fx {
+      opacity: 1;
+      background: repeating-linear-gradient(180deg,
+        rgba(255,51,85,0.05) 0px, rgba(255,51,85,0.05) 2px,
+        transparent 2px, transparent 4px);
+      animation: pixelGlowPulse 1.6s steps(2) infinite;
+    }
+    @keyframes pixelGlowPulse { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
+
+    /* z-index:1, not the 5 most ambient effects use — .page-wrapper (the cards/carousels)
+       sits at z-index:2, so rain needs to stay behind real page content instead of
+       raining down on top of it. */
+    .pixel-rain { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; display: none; }
+    [data-theme="pixel"] .pixel-rain { display: block; }
+    .pixel-drop {
+      position: absolute;
+      top: 0;
+      border-radius: 0;
+      animation: pixelRainFall linear infinite;
+      animation-timing-function: steps(8);
+    }
+    /* Straight vertical fall only (translateY, no X drift/rotation) — 4 stops instead of
+       Autumn's 6+hold path, since rain doesn't land/settle, it just exits the bottom of
+       the viewport and loops. `steps(8)` on the whole animation (set on .pixel-drop
+       above, not per-keyframe) is what actually produces the blocky motion — with only 4
+       keyframes the browser would otherwise smoothly interpolate translateY every frame;
+       `steps()` forces it to jump between 8 discrete positions across the run instead. */
+    @keyframes pixelRainFall {
+      0%   { transform: translateY(-8vh); opacity: 0; }
+      6%   { opacity: 1; }
+      90%  { opacity: 1; }
+      100% { transform: translateY(108vh); opacity: 0; }
+    }
+    [data-theme="pixel"] .pixel-drop:nth-child(1) { left: 2%; width: 4px; height: 12px; background: rgba(255,51,85,0.9); animation-duration: 8.4s; animation-delay: -3.6s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(2) { left: 7%; width: 5px; height: 10px; background: rgba(62,201,255,0.85); animation-duration: 10.2s; animation-delay: -7.8s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(3) { left: 13%; width: 4px; height: 14px; background: rgba(255,224,102,0.85); animation-duration: 9.0s; animation-delay: -1.2s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(4) { left: 19%; width: 6px; height: 11px; background: rgba(255,51,85,0.88); animation-duration: 11.4s; animation-delay: -9.9s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(5) { left: 25%; width: 4px; height: 13px; background: rgba(62,201,255,0.82); animation-duration: 7.8s; animation-delay: -5.4s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(6) { left: 31%; width: 5px; height: 10px; background: rgba(255,224,102,0.8); animation-duration: 10.8s; animation-delay: -6.3s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(7) { left: 37%; width: 4px; height: 15px; background: rgba(255,51,85,0.9); animation-duration: 9.6s; animation-delay: -2.7s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(8) { left: 43%; width: 6px; height: 11px; background: rgba(62,201,255,0.85); animation-duration: 8.7s; animation-delay: -10.8s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(9) { left: 49%; width: 4px; height: 12px; background: rgba(255,224,102,0.85); animation-duration: 10.5s; animation-delay: -4.5s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(10) { left: 55%; width: 5px; height: 14px; background: rgba(255,51,85,0.86); animation-duration: 8.1s; animation-delay: -8.7s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(11) { left: 61%; width: 4px; height: 10px; background: rgba(62,201,255,0.88); animation-duration: 11.7s; animation-delay: -1.8s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(12) { left: 67%; width: 6px; height: 13px; background: rgba(255,224,102,0.82); animation-duration: 9.3s; animation-delay: -11.7s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(13) { left: 73%; width: 4px; height: 11px; background: rgba(255,51,85,0.9); animation-duration: 7.8s; animation-delay: -3.3s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(14) { left: 78%; width: 5px; height: 15px; background: rgba(62,201,255,0.85); animation-duration: 11.1s; animation-delay: -7.2s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(15) { left: 84%; width: 4px; height: 10px; background: rgba(255,224,102,0.85); animation-duration: 9.0s; animation-delay: -0.6s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(16) { left: 89%; width: 6px; height: 12px; background: rgba(255,51,85,0.88); animation-duration: 10.2s; animation-delay: -9.3s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(17) { left: 94%; width: 4px; height: 14px; background: rgba(62,201,255,0.82); animation-duration: 8.4s; animation-delay: -5.1s; }
+    [data-theme="pixel"] .pixel-drop:nth-child(18) { left: 97%; width: 5px; height: 11px; background: rgba(255,224,102,0.8); animation-duration: 9.9s; animation-delay: -8.4s; }
+
+    /* Pixel only: an pixel robot who walks along the footer toolbar every ~45s+, in a
+       random direction — same "single creature, JS-randomized appearance, crosses on a
+       timer" architecture as the Deep Ocean anglerfish/Frost yeti (.sea-monster/
+       .frost-wanderer above), built the same way as the yeti: a real 3-frame walk-cycle
+       sprite strip (one of assets/img/creatures/pixel-hero-*.png, picked at random per walk, and
+       keyed to transparent) stepped via background-position instead of relying on the
+       GIF's own baked-in frame timing, which can't be synced to how fast he's actually
+       moving on screen.
+       Unlike the yeti (a background presence at z-index:0, behind the card grid), Walker
+       needs to be genuinely ON TOP of .bottom-bar (z-index:10) — z-index:11 here, so he
+       visibly rests on the bar's surface rather than vanishing behind it. His vertical
+       anchor is a plain `bottom: Npx` custom property (not baked into the animated
+       `transform`), so he's automatically safe from the mobile address-bar-collapse bug
+       that transform-baked `dvh` values suffer from: a plain layout property just
+       re-resolves correctly on every reflow, no extra plumbing needed. js/ui/theme.js
+       measures .bottom-bar's real rendered height and sets --pm-bottom so his feet land
+       on its surface regardless of toolbar height. */
+    .pixel-walker {
+      position: fixed;
+      left: 0;
+      bottom: var(--pm-bottom, 2px);
+      width: 63px;
+      height: 63px;
+      --pm-duration: 14s;  /* JS derives from viewport width so walking speed (px/s) stays constant on any screen size */
+      --pm-stride: 0.55s;  /* JS derives from that same speed so the leg cycle matches how fast he's actually moving, not sliding/moonwalking */
+      pointer-events: none;
+      z-index: 11;
+      opacity: 0;
+      display: none;
+    }
+    [data-theme="pixel"] .pixel-walker { display: block; }
+    [data-theme="pixel"] .pixel-walker.walk-l2r {
+      animation: walkerWalkL2R var(--pm-duration, 14s) linear forwards;
+    }
+    [data-theme="pixel"] .pixel-walker.walk-r2l {
+      animation: walkerWalkR2L var(--pm-duration, 14s) linear forwards;
+    }
+    /* Click/tap-to-jump — .pixel-walker is `pointer-events:none` at rest (nothing to click
+       when he's invisible), only switched to `auto` while an actual walk is in progress so
+       there's something real underneath the cursor. jumpWalker() in theme.js adds .jumping
+       on click/tap; these compound selectors re-list the SAME walk keyframe alongside the
+       new walkerJumpArc one rather than letting a separate `.jumping { animation: ... }`
+       rule win the cascade and silently replace (not add to) the walking animation — the
+       `animation` shorthand doesn't merge across rules, only the highest-specificity/last
+       one applies, so both animations have to be named together in one rule to run
+       concurrently. walkerJumpArc itself only ever touches the INDEPENDENT `translate`
+       property (not `transform`, which walkerWalkL2R/R2L already own for the horizontal
+       slide + direction flip) — same "compose instead of clobber" trick as this session's
+       earlier rotate/scale wobble work, so he keeps walking horizontally through the jump
+       rather than freezing in place mid-air. */
+    [data-theme="pixel"] .pixel-walker.walk-l2r,
+    [data-theme="pixel"] .pixel-walker.walk-r2l {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    [data-theme="pixel"] .pixel-walker.walk-l2r.jumping {
+      animation: walkerWalkL2R var(--pm-duration, 14s) linear forwards, walkerJumpArc 0.5s ease;
+    }
+    [data-theme="pixel"] .pixel-walker.walk-r2l.jumping {
+      animation: walkerWalkR2L var(--pm-duration, 14s) linear forwards, walkerJumpArc 0.5s ease;
+    }
+    /* Per-stop `animation-timing-function` (not one curve for the whole 0-100% span) —
+       animation-timing-function on a multi-stop keyframe applies PER-SEGMENT regardless of
+       whether it's set once on the animation shorthand or per-stop like this (the same
+       mechanic that caused the ember "zoom-slow-zoom" bug earlier this session, just used
+       deliberately here instead of by accident): ease-out on the rise (quick off the
+       ground, decelerating into the peak), linear across the hang (no visible change
+       either way, both stops sit at the same height), ease-in on the fall (accelerating
+       into the landing like gravity) — a real jump arc, not one flat curve stretched
+       across a rise-hang-fall shape it was never designed for. */
+    @keyframes walkerJumpArc {
+      0%   { translate: 0 0;      animation-timing-function: ease-out; }
+      35%  { translate: 0 -24px;  animation-timing-function: linear; }
+      60%  { translate: 0 -24px;  animation-timing-function: ease-in; }
+      100% { translate: 0 0; }
+    }
+    /* Freezes whatever walk-cycle leg frame walkerFrames happened to be on the instant
+       .jumping was added — the classic NES "static pose hangs in the air" jump read,
+       rather than his legs continuing to cycle while airborne. Resumes on its own the
+       moment .jumping is removed (no separate "unpause" step needed — animation-play-state
+       just stops being forced to `paused` once this selector no longer matches). */
+    [data-theme="pixel"] .pixel-walker.jumping .pm-sprite {
+      animation-play-state: paused;
+    }
+
+    /* The sprite frames face screen-right (the source GIF's default running pose) —
+       opposite of the yeti, whose frames lead left — so here it's RIGHT-to-LEFT that
+       needs the scaleX(-1) flip, not left-to-right. For an unflipped element,
+       translateX(X) is screen position directly (X increasing = moving right). Flipping
+       inverts that relationship (X increasing = moving LEFT instead), so the flipped
+       keyframe's start/end values aren't the unflipped ones with the sign just negated —
+       same lesson already worked out for the yeti/anglerfish's own L2R/R2L pairs. 83px
+       (63px box + 20px margin) is what clears the box fully offscreen before/after the
+       visible crossing. */
+    @keyframes walkerWalkL2R {
+      0%   { transform: translateX(-83px); opacity: 0; }
+      5%   { opacity: 1; }
+      95%  { opacity: 1; }
+      100% { transform: translateX(calc(100vw + 20px)); opacity: 0; }
+    }
+    @keyframes walkerWalkR2L {
+      0%   { transform: scaleX(-1) translateX(calc(-100vw - 20px)); opacity: 0; }
+      5%   { opacity: 1; }
+      95%  { opacity: 1; }
+      100% { transform: scaleX(-1) translateX(83px); opacity: 0; }
+    }
+
+    /* Single sprite layer stepping through the 3-frame strip, same percentage
+       background-size/position technique as the yeti's .fw-sprite above (background-size
+       at N*100% with position eased 0%→100% lands exactly on frame boundaries regardless
+       of the element's rendered size). image-rendering:pixelated here isn't the Pixel
+       theme's usual "small source blown up" trick (this sprite is native-resolution) —
+       it's what keeps the source art's own hard pixel edges crisp instead of the browser
+       softening them on scale, matching the sprites' blocky 8-bit linework. */
+    .pixel-walker .pm-sprite {
+      position: absolute;
+      inset: 0;
+      background-image: var(--pw-sheet, url('../assets/img/creatures/pixel-hero-blaster.png'));
+      background-repeat: no-repeat;
+      background-size: 300% 100%;
+      image-rendering: pixelated;
+      image-rendering: -moz-crisp-edges;
+      animation: walkerFrames var(--pm-stride, 0.55s) steps(3) infinite;
+    }
+    /* steps(3), and "to" at 150% rather than 100% — NOT the naive steps(N-1)-to-100%
+       pattern the yeti's 50-frame .fw-sprite uses above. That pattern only ever holds
+       N-1 of N frames (confirmed empirically: a `steps(n)` timing function on a looping
+       animation never visibly holds its very endpoint value — the jump to it happens at
+       the exact instant the next iteration also restarts at 0%). Losing 1 frame out of
+       50 is imperceptible, which is why it went unnoticed there; losing 1 of Walker's
+       only 3 frames meant his 3rd walk pose never once displayed, just an endless
+       alternation between the other two — read as a stray "bar" snapping in front of him
+       every other step rather than a third leg position. Setting "to" at 150% (100% *
+       3/2) with steps(3) makes the 3 subintervals land exactly on the 0%/50%/100% frame
+       boundaries instead — background-position 150% is never actually held (same
+       instant-only endpoint quirk, just relocated somewhere past the last real frame
+       where it's harmless) so this only ever paints frames 0, 1, and 2. */
+    @keyframes walkerFrames {
+      from { background-position: 0% 0; }
+      to   { background-position: 150% 0; }
+    }
+

@@ -3,114 +3,77 @@ const { sendJson } = require('../lib/http');
 const { configStore } = require('../config');
 const logger = require('../lib/logger');
 
-// AUDIOBOOK RECOMMENDATIONS — same-author matches off ABS (AudioBookShelf)
-// listening history, searched via RMAB's (ReadMeABook) own free-text
-// /api/audiobooks/search. Two INDEPENDENTLY optional services
-// feed this: ABS supplies the listening-history seeds, RMAB supplies the
-// search/matching — if either is unconfigured, the whole feature returns an
-// empty result (200, not an error) rather than partially degrading, matching
-// every other optional-service graceful-degradation contract in marquee.
-const RECOMMENDATIONS_CACHE_MS = 60 * 60 * 1000;
-const RECOMMENDATIONS_HISTORY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-const ADULT_GENRE_KEYWORDS = ['erotica', 'erotic'];
+// AUDIOBOOK RECOMMENDATIONS — straight from Llibro's recommendations feed
+// (GET /api/recommendations, X-Api-Key). Llibro builds them from Audible's own lists:
+// similar titles for what people are listening to (AudioBookShelf progress and Plex
+// history), the next book in series the library has, what the library's books have in
+// common, and Audible's bestseller charts for the library's main genres. It has already
+// left out everything the library owns (any edition) or has requested, adult titles,
+// other languages and pre-orders, so nothing is filtered here.
+//
+// Per person: Llibro knows Plex accounts, so a Plex visitor gets their own picks
+// (?plexId=); anyone else gets the household's. If Llibro isn't configured the feature
+// returns an empty result (200, not an error), like every other optional service.
+const RECOMMENDATIONS_CACHE_MS = 30 * 60 * 1000;
+// Llibro answers from memory once its shelves are built; the very first build after it
+// starts takes a few seconds of Audible lookups.
+const LLIBRO_TIMEOUT_MS = 60 * 1000;
 
-// Not per-account — ABS listening history here is read as a shared household
-// signal, same "any authenticated visitor unlocks it" precedent as ABS's own
-// existing Recently Added "books" tab (frontend/js/carousel.js), which has
-// no per-account gating either.
-const audiobookRecommendationCache = new Map(); // 'shared' -> {items, basedOnBooks, computedAt}
-let audiobookRecInFlight = null;
+const cache = new Map(); // key -> { items, basedOnBooks, computedAt }
+const inFlight = new Map(); // key -> Promise
 
-function normTitle(t) {
-  return String(t ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+async function computeAudiobookRecommendations(plexId) {
+  const llibro = configStore.resolved().services.llibro;
+  const q = plexId ? `?plexId=${encodeURIComponent(plexId)}` : '';
+  const data = await fetchJson(`${llibro.url.replace(/\/+$/, '')}/api/recommendations${q}`, {
+    headers: { 'X-Api-Key': llibro.apiKey },
+    timeoutMs: LLIBRO_TIMEOUT_MS,
+  });
+  const items = (data?.items || []).filter((r) => r.asin && r.title).slice(0, 40).map((r) => ({
+    asin: r.asin,
+    title: r.title,
+    author: r.author || (r.authors || []).join(', '),
+    coverUrl: r.coverUrl || null,
+    description: r.description || null,
+    genres: (r.genres || []).slice(0, 5),
+    // The book in Llibro, ready to request.
+    url: r.url || null,
+  }));
+  return { items, basedOnBooks: (data?.basedOn || []).slice(0, 3) };
 }
 
-async function fetchAbsListeningHistorySeeds() {
-  const abs = configStore.resolved().services.abs;
-  const data = await fetchJson(`${abs.url}/api/sessions?itemsPerPage=500`, { headers: { Authorization: `Bearer ${abs.apiKey}` } })
-    .catch(() => null);
-  const sessions = [...(data?.sessions ?? [])].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
-  const cutoff = Date.now() - RECOMMENDATIONS_HISTORY_WINDOW_MS;
-  const seen = new Set(), seeds = [];
-  for (const s of sessions) {
-    if (s.updatedAt && s.updatedAt < cutoff) continue;
-    const author = s.mediaMetadata?.authors?.[0]?.name;
-    if (!author || seen.has(author)) continue;
-    seen.add(author);
-    seeds.push({ author, title: s.displayTitle || s.mediaMetadata?.title || '' });
-    if (seeds.length >= 8) break;
-  }
-  return seeds;
-}
-
-async function fetchRmabSearchResults(query) {
-  const rmab = configStore.resolved().services.rmab;
-  const data = await fetchJson(`${rmab.url}/api/audiobooks/search?q=${encodeURIComponent(query)}`, {
-    headers: { Authorization: `Bearer ${rmab.apiToken}` },
-  }).catch(() => null);
-  return data?.results ?? [];
-}
-
-async function computeAudiobookRecommendations() {
-  const seeds = await fetchAbsListeningHistorySeeds();
-  if (!seeds.length) return { items: [], basedOnBooks: [] };
-  const perSeed = await Promise.all(seeds.map((seed) => fetchRmabSearchResults(seed.author)));
-
-  // Deduped by normalized TITLE, not asin — the same book in a different
-  // language/format is a separate asin/catalog entry, which would otherwise
-  // show up as an apparent duplicate.
-  const seen = new Set(), out = [];
-  outer:
-  for (let i = 0; i < perSeed.length; i += 1) {
-    const seedAuthorNorm = normTitle(seeds[i].author);
-    for (const r of perSeed[i]) {
-      if (!r.author || !normTitle(r.author).includes(seedAuthorNorm)) continue;
-      if (r.isAvailable || r.requestStatus || !r.asin) continue;
-      if (r.language && normTitle(r.language) !== 'english') continue;
-      if ((r.genres || []).some((g) => ADULT_GENRE_KEYWORDS.some((k) => g.toLowerCase().includes(k)))) continue;
-      const titleKey = normTitle(r.title || '');
-      if (!titleKey || seen.has(titleKey)) continue;
-      seen.add(titleKey);
-      out.push({
-        asin: r.asin, title: r.title || '', author: r.author, coverUrl: r.coverArtUrl || null,
-        description: r.description || null, genres: (r.genres || []).slice(0, 5),
-      });
-      if (out.length >= 20) break outer;
-    }
-  }
-  return { items: out, basedOnBooks: seeds.slice(0, 3).map((s) => s.title).filter(Boolean) };
-}
-
-async function handleAudiobookRecommendations(res) {
-  if (!configStore.isServiceConfigured('abs') || !configStore.isServiceConfigured('rmab')) {
+async function handleAudiobookRecommendations(res, session) {
+  if (!configStore.isServiceConfigured('llibro')) {
     return sendJson(res, 200, { items: [], basedOnBooks: [] });
   }
-
-  const cacheKey = 'audiobooks:shared';
-  let entry = audiobookRecommendationCache.get(cacheKey);
-  const stale = !entry || (Date.now() - entry.computedAt) > RECOMMENDATIONS_CACHE_MS;
-  if (stale) {
-    if (!audiobookRecInFlight) {
-      audiobookRecInFlight = (async () => {
+  const plexId = session?.plexAccountId ? String(session.plexAccountId) : '';
+  const key = plexId ? `plex:${plexId}` : 'household';
+  let entry = cache.get(key);
+  if (!entry || Date.now() - entry.computedAt > RECOMMENDATIONS_CACHE_MS) {
+    let p = inFlight.get(key);
+    if (!p) {
+      p = (async () => {
         try {
-          const computed = await computeAudiobookRecommendations();
+          const computed = await computeAudiobookRecommendations(plexId);
+          // An empty answer keeps the last good list (Llibro was briefly unreachable).
+          if (!computed.items.length && cache.get(key)?.items.length) return cache.get(key);
           return { ...computed, computedAt: Date.now() };
         } catch (err) {
-          logger.warn('audiobook recommendations pipeline error:', err.message);
-          return audiobookRecommendationCache.get(cacheKey) || { items: [], basedOnBooks: [], computedAt: 0 };
+          logger.warn('audiobook recommendations from Llibro:', err.message);
+          return cache.get(key) || { items: [], basedOnBooks: [], computedAt: 0 };
         }
-      })();
-      audiobookRecInFlight.finally(() => { audiobookRecInFlight = null; });
+      })().finally(() => inFlight.delete(key));
+      inFlight.set(key, p);
     }
-    entry = await audiobookRecInFlight;
-    audiobookRecommendationCache.set(cacheKey, entry);
+    entry = await p;
+    cache.set(key, entry);
   }
   sendJson(res, 200, { items: entry.items, basedOnBooks: entry.basedOnBooks });
 }
 
 setInterval(() => {
   const now = Date.now();
-  for (const [key, rec] of audiobookRecommendationCache) if (now - rec.computedAt > 24 * 60 * 60 * 1000) audiobookRecommendationCache.delete(key);
+  for (const [key, rec] of cache) if (now - rec.computedAt > 24 * 60 * 60 * 1000) cache.delete(key);
 }, 60 * 60 * 1000).unref();
 
 module.exports = { handleAudiobookRecommendations };

@@ -1,18 +1,18 @@
-// WAVEFORM MODE — Spectrum/EQ: one cluster per thread (spine + one per
-// configured service) of VU-meter style bars, bar heights eased toward
-// pseudo-spectrum targets sampled from the shared oscillators, with a
-// decaying peak-hold cap.
-window.MarqueeWaveform.eq = (function () {
+// ════════════════════════════════════════════════════════════════════
+// WAVEFORM MODE — Spectrum/EQ: one cluster per activity source of VU-meter
+// style bars, bar heights eased toward pseudo-spectrum targets sampled
+// from the shared oscillators, with a decaying peak-hold cap. No spine
+// cluster — the server line is exclusive to sin/organic.
+// ════════════════════════════════════════════════════════════════════
+window.MarqueeWaveform.eq = (function() {
   const BAR_COUNT = 7;
-  const clusters = {};
-
-  function ensureCluster(key) {
-    if (!clusters[key]) clusters[key] = Array.from({ length: BAR_COUNT }, () => ({ cur: 0, target: 0, peak: 0 }));
-    return clusters[key];
-  }
+  const clusters = {}; // strand key -> bars
+  const barsFor = key => clusters[key] || (clusters[key] = Array.from({ length: BAR_COUNT }, () => ({ cur: 0, target: 0, peak: 0 })));
 
   function reset() {
-    for (const key in clusters) for (const bar of clusters[key]) { bar.cur = 0; bar.target = 0; bar.peak = 0; }
+    for (const key in clusters) {
+      for (const bar of clusters[key]) { bar.cur = 0; bar.target = 0; bar.peak = 0; }
+    }
   }
 
   function roundRectPath(ctx, x, y, w, h, r) {
@@ -27,21 +27,24 @@ window.MarqueeWaveform.eq = (function () {
   }
 
   function draw(ctx, w, h, counts, colors) {
-    const { osc, THREADS } = window.MarqueeWaveform._shared;
-    const total = counts.total;
-    const order = ['spine', ...THREADS.filter((t) => !t.spine).map((t) => t.key)];
+    const { osc, strandKeys } = window.MarqueeWaveform._shared;
+    const order = strandKeys();
+    if (!order.length) return;
     const clusterW = w / order.length;
     const barGap = 2;
     const barW = Math.max(2, (clusterW - barGap * (BAR_COUNT + 1)) / BAR_COUNT);
 
     order.forEach((key, ci) => {
-      const own = key === 'spine' ? null : counts[key] || 0;
+      const own = counts[key] || 0;
       const col = colors[key];
-      const ampScale = key === 'spine' ? h * Math.min(0.15 + total * 0.05, 0.60) : h * Math.min(0.10 + own * 0.13, 0.60);
-      const alpha = key === 'spine' ? Math.min(0.35 + total * 0.05, 1.0) : Math.min(0.30 + own * 0.14, 1.0);
-      const glow = key === 'spine' ? 2 + total * 0.5 : 2 + (own || 0) * 1.2;
+      // Full "fill strength" at own === 4 — bar height, brightness, and
+      // glow all cap out there instead of climbing indefinitely.
+      const ownCap = Math.min(own, 4);
+      const ampScale = h * (0.10 + ownCap * 0.19);
+      const alpha = Math.min(0.30 + ownCap * 0.175, 1.0);
+      const glow = 2 + ownCap * 1.2;
 
-      const bars = ensureCluster(key);
+      const bars = barsFor(key);
       const clusterX = ci * clusterW;
       for (let i = 0; i < BAR_COUNT; i++) {
         const bar = bars[i];

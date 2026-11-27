@@ -47,7 +47,7 @@ build step, nothing to edit by hand.
 | | |
 |---|---|
 | <img alt="Light theme" src="docs/screenshots/dashboard-light.webp"> | <img alt="Synthwave theme" src="docs/screenshots/theme-synthwave.webp"> |
-| Light theme | One of 15 themes |
+| Light theme | One of 19 themes |
 | <img alt="Live map" src="docs/screenshots/live-map.webp"> | <img alt="Activity heat map" src="docs/screenshots/activity.webp"> |
 | Live map of active streams | Activity calendar, 24-hour grid and geo heat map |
 | <img alt="Admin settings" src="docs/screenshots/admin.webp"> | <img alt="Mobile" src="docs/screenshots/mobile.webp" width="260"> |
@@ -72,14 +72,19 @@ build step, nothing to edit by hand.
   Signed-in visitors never see other viewers' IP addresses, file paths or
   email addresses. Only you, the owner, see everything.
 - **Recommendations** from each visitor's own watch history (via Seerr/TMDB),
-  plus audiobooks from AudioBookShelf history (via ReadMeABook).
+  plus audiobooks from [Llibro](https://github.com/jbuxxy/llibro): similar
+  titles for what they're listening to, next in series, and popular books in
+  the genres the library reads.
 - **Stats and maps**: viewing stats and an activity heat map from Tautulli
   (Plex) or Jellystat (Jellyfin), and a live map of where streams are coming
   from.
 - **Search** across Plex, Jellyfin, AudioBookShelf and Seerr at once.
-- **Make it yours**: 15 themes, seasonal effects, your own logo and name,
-  custom link cards (Mealie, Homepage, anything), PDF guides for your users,
-  and per-library exclusions (hide home videos everywhere).
+- **Make it yours**: 19 themes (several with animated scenes), seasonal effects, your own logo and name,
+  PDF guides for your users, and per-library exclusions (hide home videos everywhere).
+- **Add any app**, Frunk-style: Mealie, Homepage, your own tools, as cards or bottom-bar
+  links with logos and colors filled in automatically. An app can also take over
+  audiobook and music links (for example a LlamaAmp player).
+- **Owner sign-in with an authenticator code**, behind a hidden crown.
 - **Only what you use**: every card and feature appears only when its service
   is configured. One media server and Seerr is enough to start.
 - **Secure by default**: no default password, hashed credentials, CSRF
@@ -154,7 +159,8 @@ URL*, used only for the "Open" links visitors click.
 | Jellystat | Stats and heat map for Jellyfin | Jellystat → Settings → **API Keys** |
 | TMDB | Richer detail popups | themoviedb.org → Settings → API → **API Read Access Token** |
 | Trakt | More accurate *Coming Soon* dates | trakt.tv/oauth/applications → New application → **Client ID** |
-| ReadMeABook | Audiobook recommendations (with AudioBookShelf) | ReadMeABook settings → API token |
+| Last.fm | Artist bios in music popups | last.fm/api/account/create → **API key** |
+| Llibro | Audiobooks request card and audiobook recommendations | Llibro → Settings → General → **API Key** |
 
 Every setting, environment variable and toggle is listed in
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
@@ -278,6 +284,16 @@ MARQUEE_CONFIG_DIR=./config npm start
 Issues and pull requests are welcome. Please run `npm test` before opening a PR;
 it includes a check that keeps the Content-Security-Policy intact (no inline
 scripts or `onclick=` handlers).
+
+## Credits
+
+- Plex, Jellyfin and AudioBookShelf logos from
+  [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)
+  (Apache 2.0); the names and logos belong to their respective owners.
+- Theme fonts from Google Fonts (SIL Open Font License / Apache 2.0), served from
+  Marquee itself — see [frontend/assets/fonts/LICENSE.md](frontend/assets/fonts/LICENSE.md).
+- Map tiles by [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, © OpenStreetMap contributors.
+- Artist genres from [MusicBrainz](https://musicbrainz.org); optional bios from Last.fm.
 
 ## License
 

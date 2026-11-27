@@ -9,7 +9,8 @@ const routeModules = {
   tautulli: require('./tautulli'),
   jellystat: require('./jellystat'),
   tmdb: require('./tmdb'),
-  rmab: require('./rmab'),
+  lastfm: require('./musicInfo'),
+  llibro: require('./llibro'),
 };
 
 function isConfigured(serviceKey) {

@@ -1,11 +1,12 @@
 const crypto = require('crypto');
-const { fetchJson } = require('./httpProxy');
-const { sanitizePlexSessionsForGuest, sanitizeJellyfinSessionsForGuest } = require('./guestRedact');
+const { sanitizePlexSessionsForGuest, sanitizeJellyfinSessionsForGuest, sanitizeAbsSessionsForGuest } = require('./guestRedact');
+const { fetchJson, testUpstream } = require('./httpProxy');
 const { isPlexSectionExcluded } = require('./libraryFilter');
 const { configStore } = require('../config');
 const { peekVisitorSession } = require('../auth/visitorSession');
 const logger = require('./logger');
 const { redactForSession } = require('./memberRedact');
+const activity = require('./activity');
 
 // PUSH ARCHITECTURE — one upstream feed per media server, fanned out to every connected
 // browser over Server-Sent Events, instead of every tab polling Plex/Jellyfin itself.
@@ -14,12 +15,17 @@ const { redactForSession } = require('./memberRedact');
 //   Jellyfin: a single server-side poll of /Sessions — 3s while anyone is watching the
 //             page, 30s otherwise. Jellyfin's WebSocket would be cheaper, but it never
 //             sends `Sessions` messages to API-key connections, only to user sessions.
-const sharedState = { plex: null, jellyfin: null }; // last-known raw (unredacted) state
+//   ABS:      one server-side poll (10s with viewers, 60s otherwise) merging its online
+//             users, recent listening sessions and user names, instead of every tab
+//             making those three calls itself.
+// Health for every card (Seerr, Llibro, custom links…) is checked here too, once a
+// minute, and pushed with the media servers' in `event: status`.
+const sharedState = { plex: null, jellyfin: null, abs: null }; // last-known raw (unredacted) state
 const sseSubscribers = new Set(); // { res, token, ip }
 
 // null = not configured, true = reachable, false = failing. Sent to browsers as
 // `event: status` so the header dots reflect the server's real view of each service.
-const serviceHealth = { plex: null, jellyfin: null };
+const serviceHealth = { plex: null, jellyfin: null, abs: null };
 
 function writeAll(frame) {
   for (const sub of sseSubscribers) {
@@ -44,7 +50,11 @@ function payloadFor(service, token) {
   const raw = sharedState[service];
   if (raw === null) return null;
   const session = token ? peekVisitorSession(token) : null;
-  if (!session) return service === 'plex' ? sanitizePlexSessionsForGuest(raw) : sanitizeJellyfinSessionsForGuest(raw);
+  if (!session) {
+    if (service === 'plex') return sanitizePlexSessionsForGuest(raw);
+    if (service === 'abs') return sanitizeAbsSessionsForGuest(raw);
+    return sanitizeJellyfinSessionsForGuest(raw);
+  }
   return redactForSession(raw, session);
 }
 
@@ -156,7 +166,107 @@ function scheduleJellyfinPoll() {
 function onSubscriberAdded() {
   if (sseSubscribers.size === 1) {
     refreshJellyfinSessions().finally(scheduleJellyfinPoll);
+    refreshAbsSessions().finally(scheduleAbsPoll);
+    checkCardHealth().finally(scheduleHealth);
+    activity.onSubscriberAdded();
   }
+}
+
+// ── AudioBookShelf ───────────────────────────────────────────────────────
+// Some clients never appear in /users/online, so recent /sessions are merged in too
+// (updated within 5 minutes), de-duplicated by session id, and each gets its username.
+const ABS_FAST_MS = 10000;
+const ABS_IDLE_MS = 60000;
+const ABS_RECENT_MS = 5 * 60 * 1000;
+let absTimer = null, absFailures = 0, absSig = '';
+let absUsers = { at: 0, map: {} };
+
+async function refreshAbsSessions() {
+  if (!configStore.isServiceConfigured('abs')) {
+    setHealth('abs', null);
+    sharedState.abs = null;
+    absSig = '';
+    return;
+  }
+  const abs = configStore.resolved().services.abs;
+  const opts = { headers: { Authorization: `Bearer ${abs.apiKey}` }, timeoutMs: 8000 };
+  try {
+    const [online, recent] = await Promise.all([
+      fetchJson(`${abs.url}/api/users/online`, opts),
+      fetchJson(`${abs.url}/api/sessions?itemsPerPage=10&page=0&sort=updatedAt&desc=1`, opts).catch(() => null),
+    ]);
+    const names = {};
+    for (const u of online?.usersOnline || []) if (u.id && u.username) names[u.id] = u.username;
+    let sessions = (online?.usersOnline || []).flatMap((u) => u.openSessions || []);
+    const seen = new Set(sessions.map((x) => x.id));
+    for (const x of online?.openSessions || []) if (!seen.has(x.id)) { sessions.push(x); seen.add(x.id); }
+    const cutoff = Date.now() - ABS_RECENT_MS;
+    for (const x of recent?.sessions || []) {
+      const ts = x.updatedAt || x.lastUpdate || 0;
+      if ((ts > 1e10 ? ts : ts * 1000) > cutoff && !seen.has(x.id)) { sessions.push(x); seen.add(x.id); }
+    }
+    // User names change rarely: refresh the id → name map at most every 10 minutes.
+    if (sessions.some((x) => x.userId && !names[x.userId] && !absUsers.map[x.userId]) && Date.now() - absUsers.at > 10 * 60 * 1000) {
+      const users = await fetchJson(`${abs.url}/api/users`, opts).catch(() => null);
+      if (users) absUsers = { at: Date.now(), map: Object.fromEntries((users.users || []).filter((u) => u.id && u.username).map((u) => [u.id, u.username])) };
+    }
+    sessions = sessions.map((x) => ({ ...x, username: names[x.userId] || absUsers.map[x.userId] || x.user?.username || x.username || null }));
+    absFailures = 0;
+    setHealth('abs', true);
+    sharedState.abs = { sessions };
+    const sig = JSON.stringify(sessions.map((x) => [x.id, x.libraryItemId, Math.floor((x.currentTime || 0) / 10)]));
+    if (sig !== absSig) { absSig = sig; broadcastSSE('abs'); }
+  } catch (err) {
+    absFailures += 1;
+    setHealth('abs', false);
+    if (absFailures === 1 || absFailures % 20 === 0) logger.warn('ABS sessions poll failed:', err.message);
+    if (absFailures >= 2 && sharedState.abs?.sessions?.length) {
+      sharedState.abs = { sessions: [] };
+      absSig = '';
+      broadcastSSE('abs');
+    }
+  }
+}
+
+function scheduleAbsPoll() {
+  clearTimeout(absTimer);
+  absTimer = setTimeout(async () => {
+    await refreshAbsSessions();
+    scheduleAbsPoll();
+  }, sseSubscribers.size > 0 ? ABS_FAST_MS : ABS_IDLE_MS);
+  absTimer.unref();
+}
+
+// ── Card health (Seerr, Llibro, custom card links) ──────────────────
+// Up = the service answered at all below 500 (a login page or 401 still means it's up).
+const HEALTH_FAST_MS = 60000;
+const HEALTH_IDLE_MS = 5 * 60 * 1000;
+let healthTimer = null;
+
+async function checkCardHealth() {
+  const { getCustomLinks } = require('../routes/customLinks');
+  const checks = [];
+  for (const key of ['seerr', 'llibro']) {
+    if (!configStore.isServiceConfigured(key)) { setHealth(key, null); continue; }
+    checks.push(require('../services/registry').testService(key).then((r) => setHealth(key, !!r.ok)).catch(() => setHealth(key, false)));
+  }
+  const links = getCustomLinks().filter((l) => !l.service && (l.placement === 'card' || l.placement === 'watch') && /^https?:\/\//i.test(l.url));
+  const linkKeys = new Set(links.map((l) => `link-${String(l.id).replace(/[^A-Za-z0-9_-]/g, '')}`));
+  for (const k of Object.keys(serviceHealth)) if (k.startsWith('link-') && !linkKeys.has(k)) delete serviceHealth[k];
+  for (const l of links) {
+    const key = `link-${String(l.id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+    checks.push(testUpstream(l.url, { timeoutMs: 6000 }).then((r) => setHealth(key, !!r.status && r.status < 500)));
+  }
+  await Promise.allSettled(checks);
+}
+
+function scheduleHealth() {
+  clearTimeout(healthTimer);
+  healthTimer = setTimeout(async () => {
+    await checkCardHealth();
+    scheduleHealth();
+  }, sseSubscribers.size > 0 ? HEALTH_FAST_MS : HEALTH_IDLE_MS);
+  healthTimer.unref();
 }
 
 const PLEX_WEBHOOK_RELEVANT_EVENTS = new Set([
@@ -182,6 +292,9 @@ async function startPush() {
   await getOrCreateSeerrWebhookSecret();
   refreshPlexSessions();
   refreshJellyfinSessions().finally(scheduleJellyfinPoll);
+  refreshAbsSessions().finally(scheduleAbsPoll);
+  checkCardHealth().finally(scheduleHealth);
+  activity.startActivity(sseSubscribers);
   setInterval(refreshPlexSessions, 30000).unref();
 }
 

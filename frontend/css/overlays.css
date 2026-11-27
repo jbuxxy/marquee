@@ -1,0 +1,269 @@
+    /* ── Shared media-detail popup (all carousels, js/ui/carousel/media-detail.js) ── */
+    /* Backdrop/open-state mirrors #np-detail-overlay (css/layout.css) under a new id so
+       it never collides with an already-open now-playing detail popup. Card content
+       reuses .np-detail-card and its children verbatim (css/layout.css) — no visual
+       differences needed, so only the overlay id itself is new here. */
+    #media-detail-overlay {
+      position: fixed; inset: 0; z-index: 10010;
+      display: flex; align-items: center; justify-content: center;
+      /* Same fixed-blur + opacity fade as #np-detail-overlay. */
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.28s;
+      padding: 1rem;
+    }
+    #media-detail-overlay.open {
+      opacity: 1; pointer-events: auto;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    #media-detail-overlay.open .np-detail-card { opacity: 1; transform: none; }
+
+    /* ── Command Palette (? key) ─────────────────────────────────── */
+    #cmd-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.58); z-index: 600;
+      display: flex; align-items: flex-start; justify-content: center; padding-top: 16vh;
+      opacity: 0; pointer-events: none; transition: opacity 0.14s;
+    }
+    .theme-light-family #cmd-overlay { background: rgba(0,0,0,0.32); }
+    #cmd-overlay.open { opacity: 1; pointer-events: auto; }
+    #cmd-modal {
+      width: min(580px, 96vw); background: var(--bg3);
+      border: 1px solid var(--border2); border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      overflow: hidden; backdrop-filter: blur(18px);
+    }
+    .theme-light-family #cmd-modal { background: rgba(255,255,255,0.92); box-shadow: 0 12px 40px rgba(0,0,0,0.2); }
+    #cmd-drag-handle { display: none; } /* bottom-sheet-only affordance, shown in the mobile media query below */
+    #cmd-input-wrap {
+      display: flex; align-items: center; gap: 10px;
+      padding: 13px 16px; border-bottom: 1px solid var(--border2);
+    }
+    #cmd-icon { font-size: 1rem; color: var(--accent); flex-shrink: 0; }
+    #cmd-input {
+      flex: 1; background: none; border: none; outline: none;
+      font-size: 0.95rem; color: var(--text-hi); font-family: var(--mono);
+      caret-color: var(--accent);
+    }
+    #cmd-input::placeholder { color: var(--text-dim); }
+    #cmd-hint {
+      background: rgba(255,255,255,0.07); border: 1px solid var(--border2);
+      color: var(--text-dim); font-size: 0.6rem; padding: 2px 7px;
+      border-radius: 5px; font-family: var(--mono); flex-shrink: 0;
+    }
+    .theme-light-family #cmd-hint { background: rgba(0,0,0,0.04); }
+    #cmd-close-btn { display: none; } /* mobile-only stand-in for the Esc hint, which has no equivalent on a touch keyboard */
+    #cmd-results { max-height: 360px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 6px 0; }
+    .cmd-section-label {
+      font-size: 0.55rem; font-family: var(--mono); letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--text-dim); padding: 6px 16px 3px;
+    }
+    .cmd-item {
+      display: flex; align-items: center; gap: 10px; padding: 8px 16px;
+      cursor: pointer; border: none; background: none; width: 100%; text-align: left;
+      color: var(--text-hi); font-size: 0.82rem; transition: background 0.1s;
+      font-family: var(--font);
+    }
+    .cmd-item:hover, .cmd-item.focused {
+      background: rgba(var(--theme-accent-rgb, 41,171,226), 0.1);
+    }
+    .cmd-item-icon { font-size: 1rem; color: var(--accent); flex-shrink: 0; width: 18px; text-align: center; }
+    .cmd-item-label { flex: 1; }
+    .cmd-item-hint { font-size: 0.6rem; color: var(--text-dim); font-family: var(--mono); }
+    /* Guest-locked palette entries — dimmed and inert, same treatment as the bottom-bar
+       buttons they mirror (#anon-btn/#heatmap-btn/etc.), but still visible/focusable so
+       guests can see what unlocks once signed in. */
+    .cmd-item.cmd-item-locked { opacity: 0.4; cursor: not-allowed; }
+    .cmd-item.cmd-item-locked:hover, .cmd-item.cmd-item-locked.focused { background: none; }
+    .cmd-no-results { padding: 18px 16px; color: var(--text-dim); font-size: 0.8rem; font-style: italic; }
+
+    @media (max-width: 600px) {
+      /* Bottom-sheet style: slides up from bottom, input sticky at top */
+      #cmd-overlay { padding: 0; align-items: flex-end; }
+      #cmd-modal {
+        width: 100%; max-height: calc(100dvh - 8px);
+        border-radius: 18px 18px 0 0; border-bottom: none;
+        display: flex; flex-direction: column;
+        /* Modal is the ONE scroll container — nested scroll in overflow:hidden breaks iOS */
+        overflow-y: scroll; overflow-x: hidden;
+        -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+        box-shadow: 0 -6px 36px rgba(0,0,0,0.55);
+        transform: translateY(100%);
+        transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+      }
+      #cmd-overlay.open #cmd-modal { transform: translateY(0); }
+      /* Drag handle — a real element (not decorative ::before) so command-palette.js can
+         wire up swipe-down-to-dismiss; touch-action:none stops the browser's own scroll
+         gesture from grabbing the touch before our JS does (the modal itself scrolls, so
+         without this the handle just scrolled the list instead of closing anything).
+         var(--text-dim) at 0.5 opacity instead of the old rgba(255,255,255,0.18) — that was
+         nearly invisible to begin with, and fully invisible on the light theme's white-ish
+         modal background. Still just a secondary affordance — #cmd-close-btn below is the
+         guaranteed way to close, since a gesture nobody notices shouldn't be the only one. */
+      #cmd-drag-handle {
+        display: block; flex-shrink: 0;
+        width: 38px; height: 4px; border-radius: 2px;
+        background: var(--text-dim); opacity: 0.5; margin: 10px auto 2px;
+        touch-action: none;
+      }
+      /* Input row sticks to top of the scrolling modal */
+      #cmd-input-wrap {
+        position: sticky; top: 0; z-index: 1;
+        background: var(--bg3);
+      }
+      .theme-light-family #cmd-input-wrap { background: rgba(255,255,255,0.95); }
+      #cmd-hint { display: none; }
+      /* Esc has no touch-keyboard equivalent, so swap the kbd hint for an actual button —
+         sized for touch (not the ~24px desktop-hover buttons elsewhere in this file), since
+         this is the only guaranteed close affordance on mobile. */
+      #cmd-close-btn {
+        display: flex; align-items: center; justify-content: center;
+        width: 36px; height: 36px; margin: -6px -8px -6px 0; flex-shrink: 0;
+        background: none; border: none; color: var(--text-dim); font-size: 1rem;
+        border-radius: 50%;
+      }
+      #cmd-close-btn:active { background: rgba(128,128,128,0.15); }
+      /* Results are NOT a scroll container — the modal handles it */
+      #cmd-results { max-height: none; overflow: visible; }
+    }
+
+    /* ── Keyboard Shortcuts overlay ─────────────────────────────── */
+    #shortcuts-overlay {
+      position: fixed; inset: 0; z-index: 600;
+      background: rgba(0,0,0,0.55);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.16s;
+    }
+    .theme-light-family #shortcuts-overlay { background: rgba(0,0,0,0.3); }
+    #shortcuts-overlay.open { opacity: 1; pointer-events: auto; }
+    #shortcuts-modal {
+      background: var(--bg3); border: 1px solid var(--border2);
+      border-radius: 14px; width: min(480px, 92vw);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+      overflow: hidden;
+    }
+    .theme-light-family #shortcuts-modal { background: rgba(255,255,255,0.94); box-shadow: 0 12px 40px rgba(0,0,0,0.18); }
+    #shortcuts-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem; font-weight: 600; color: var(--text-hi);
+      letter-spacing: 0.02em;
+    }
+    #shortcuts-header i { color: var(--accent); margin-right: 6px; }
+    #shortcuts-close {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-lo); font-size: 0.85rem; padding: 2px 6px;
+      border-radius: 4px; transition: color 0.15s;
+    }
+    #shortcuts-close:hover { color: var(--text-hi); }
+    #shortcuts-body { padding: 10px 8px 14px; }
+    .sc-group { margin-bottom: 8px; }
+    .sc-group-label {
+      font-size: 0.58rem; font-family: var(--mono); letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--text-dim);
+      padding: 4px 8px 2px;
+    }
+    .sc-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 5px 8px; border-radius: 6px;
+      font-size: 0.76rem; color: var(--text-md);
+      transition: background 0.12s;
+    }
+    .sc-row:hover { background: rgba(255,255,255,0.04); }
+    .theme-light-family .sc-row:hover { background: rgba(0,0,0,0.04); }
+    .sc-keys { display: flex; gap: 4px; align-items: center; flex-shrink: 0; width: 110px; justify-content: flex-end; }
+    .sc-key {
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--bg2); border: 1px solid var(--border2);
+      border-radius: 5px; padding: 1px 6px; min-width: 22px;
+      font-size: 0.65rem; font-family: var(--mono); color: var(--text-hi);
+      box-shadow: 0 1px 0 var(--border2);
+    }
+    .theme-light-family .sc-key { background: #fff; border-color: #c8c8d8; box-shadow: 0 1px 0 #c8c8d8; }
+    .sc-plus { color: var(--text-dim); font-size: 0.6rem; }
+    .sc-desc { flex: 1; }
+
+    /* ── Now Casting fullscreen overlay (desktop only) ───────────── */
+    #casting-overlay {
+      display: none; position: fixed; inset: 0; z-index: 900;
+      background: #000; overflow: hidden;
+    }
+    #casting-overlay.open { display: flex; align-items: center; justify-content: center; }
+    #casting-bg {
+      position: absolute; inset: 0; background-size: cover; background-position: center;
+      filter: blur(40px) brightness(0.35) saturate(1.6);
+      transform: scale(1.1);
+      transition: background-image 0.6s ease;
+    }
+    #casting-content {
+      position: relative; z-index: 1; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 18px;
+      padding: 0 2rem;
+    }
+    #casting-label {
+      font-size: 0.7rem; font-family: var(--mono); letter-spacing: 0.22em;
+      text-transform: uppercase; color: var(--accent); opacity: 0.85;
+      display: flex; align-items: center; gap: 6px;
+    }
+    #casting-poster {
+      height: min(52vh, 340px); width: auto; border-radius: 10px;
+      box-shadow: 0 16px 60px rgba(0,0,0,0.7);
+      object-fit: cover;
+      animation: castingFadeIn 0.55s ease both;
+    }
+    @keyframes castingFadeIn { from { opacity:0; transform:scale(0.94); } to { opacity:1; transform:scale(1); } }
+    #casting-title {
+      font-size: clamp(1.4rem, 3.5vw, 2.6rem); font-weight: 700; color: #fff;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.8); letter-spacing: -0.01em; max-width: 700px;
+    }
+    #casting-meta {
+      font-size: 0.85rem; color: rgba(255,255,255,0.6); font-family: var(--mono);
+      letter-spacing: 0.08em;
+    }
+    #casting-dots {
+      display: flex; gap: 8px; margin-top: 4px;
+    }
+    .casting-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.25);
+      cursor: pointer; transition: background 0.2s, transform 0.2s;
+    }
+    .casting-dot.active { background: var(--accent); transform: scale(1.3); }
+    #casting-close {
+      position: fixed;
+      top: max(18px, calc(env(safe-area-inset-top) + 10px));
+      right: max(22px, calc(env(safe-area-inset-right) + 14px));
+      z-index: 2;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+      color: rgba(255,255,255,0.7); font-size: 0.72rem; font-family: var(--mono);
+      letter-spacing: 0.08em; padding: 5px 12px; border-radius: 20px; cursor: pointer;
+      transition: background 0.18s, color 0.18s;
+    }
+    #casting-close kbd {
+      background: rgba(255,255,255,0.12); border-radius: 4px;
+      padding: 1px 5px; font-size: 0.68rem;
+    }
+    #casting-close:hover { background: rgba(255,255,255,0.14); color: #fff; }
+    @media (max-width: 600px) {
+      #casting-content { padding: 0 1.1rem; gap: 14px; }
+      #casting-poster { height: min(42vh, 280px); }
+      #casting-close kbd { display: none; } /* no Esc key on mobile — the button itself is the affordance */
+      /* Desktop's 5px/12px padding + 0.72rem text is a ~24px-tall hit target — too small
+         to reliably tap. Bigger padding/text here instead of a hidden hit-area overlay
+         since this button already sits away from other controls (top-right, alone). */
+      #casting-close { padding: 11px 18px; font-size: 0.8rem; }
+    }
+
+    /* ── Live Map: globe button in now-playing bar ────────────────── */
+    .np-map-btn {
+      background: none; border: none; cursor: pointer; padding: 0 4px;
+      color: var(--text-dim); font-size: 1rem; line-height: 1;
+      transition: color 0.2s, transform 0.2s;
+      display: flex; align-items: center;
+    }
+    .np-map-btn:hover { color: var(--accent); transform: scale(1.15); }
+    .np-map-btn.active { color: var(--accent); }
+

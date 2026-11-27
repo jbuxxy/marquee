@@ -41,18 +41,89 @@ const IMAGE_TYPES = new Set(['Primary', 'Backdrop', 'Thumb', 'Logo', 'Banner', '
 async function handleImage(req, res, params, cfg) {
   if (!requireVisitorAuth(req, res)) return;
   const { query } = parse(req.url, true);
-  const { id, type } = query;
-  if (typeof id !== 'string' || !SAFE_ID.test(id) || typeof type !== 'string' || !IMAGE_TYPES.has(type)) {
+  const id = query.itemId ?? query.id;
+  const type = query.imageType ?? query.type ?? 'Primary';
+  const size = (v) => (typeof v === 'string' && /^\d{1,4}$/.test(v) ? v : null);
+  if (typeof id !== 'string' || !SAFE_ID.test(id) || typeof type !== 'string' || !IMAGE_TYPES.has(type)
+      || (query.tag !== undefined && !/^[0-9a-f]{1,64}$/i.test(query.tag))) {
     return sendJson(res, 400, { error: 'invalid image request' });
   }
-  await forwardImage(res, `${cfg.url}/Items/${id}/Images/${type}?maxHeight=600`, auth(cfg).headers);
+  const qs = new URLSearchParams();
+  qs.set('maxHeight', size(query.maxHeight) || (size(query.maxWidth) ? '' : '600'));
+  if (size(query.maxWidth)) qs.set('maxWidth', size(query.maxWidth));
+  if (!qs.get('maxHeight')) qs.delete('maxHeight');
+  if (query.tag) qs.set('tag', query.tag);
+  await forwardImage(res, `${cfg.url}/Items/${id}/Images/${type}?${qs}`, auth(cfg).headers);
 }
 
-// Hard-gated like Plex search: an open search would let a guest enumerate the library.
-async function handleSearch(req, res, params, cfg) {
-  if (!requireVisitorAuth(req, res)) return;
+// Libraries and recently added items. A signed-in Jellyfin visitor reads with their own
+// token, so Jellyfin applies their library access. Everyone else (guests, or a Plex visitor
+// on a site that browses Jellyfin) reads with the server key: guests get titles hidden,
+// signed-in visitors the usual member redaction. Admin-excluded libraries are removed.
+let foldersCache = { at: 0, folders: [], excludedIds: new Set() };
+async function libraryFolders(cfg) {
+  if (Date.now() - foldersCache.at < 10 * 60 * 1000) return foldersCache;
+  const folders = await fetchJson(`${cfg.url}/Library/VirtualFolders`, auth(cfg)).catch(() => null);
+  if (Array.isArray(folders)) {
+    const excludedIds = new Set(folders.filter((f) => (f.Locations || []).some((loc) => isJellyfinPathExcluded(loc))).map((f) => f.ItemId));
+    foldersCache = { at: Date.now(), folders, excludedIds };
+  }
+  return foldersCache;
+}
+const ownJellyfin = (session) => session?.provider === 'jellyfin' && session.jellyfinToken ? session : null;
+
+async function handleLibraries(req, res, params, cfg) {
+  const session = getVisitorSession(req);
+  const { folders, excludedIds } = await libraryFolders(cfg);
+  let items;
+  if (ownJellyfin(session)) {
+    let views;
+    try {
+      views = await fetchJson(`${cfg.url}/Users/${session.jellyfinUserId}/Views`, { headers: jellyfinAuthHeaders(session.jellyfinToken) });
+    } catch {
+      return sendJson(res, 502, { error: 'upstream unavailable' });
+    }
+    items = (views?.Items || []).map((v) => ({ Id: v.Id, Name: v.Name, CollectionType: v.CollectionType }));
+  } else {
+    items = folders.map((f) => ({ Id: f.ItemId, Name: f.Name, CollectionType: f.CollectionType }));
+  }
+  sendJson(res, 200, { Items: items.filter((v) => v.Id && !excludedIds.has(v.Id)) });
+}
+
+async function handleRecentlyAdded(req, res, params, cfg) {
+  const session = getVisitorSession(req);
   const { query } = parse(req.url, true);
-  const term = typeof query.query === 'string' ? query.query.slice(0, 200) : '';
+  if (typeof query.parentId !== 'string' || !SAFE_ID.test(query.parentId)) return sendJson(res, 400, { error: 'parentId required' });
+  if ((await libraryFolders(cfg)).excludedIds.has(query.parentId)) return sendJson(res, 200, []);
+  let data;
+  try {
+    if (ownJellyfin(session)) {
+      const qs = new URLSearchParams({ ParentId: query.parentId, Limit: '50', Fields: 'DateCreated,Path' });
+      data = await fetchJson(`${cfg.url}/Users/${session.jellyfinUserId}/Items/Latest?${qs}`, { headers: jellyfinAuthHeaders(session.jellyfinToken) });
+    } else {
+      const qs = new URLSearchParams({
+        ParentId: query.parentId, Recursive: 'true', CollapseBoxSetItems: 'false', Limit: '50',
+        IncludeItemTypes: 'Movie,Series,Episode,MusicAlbum', SortBy: 'DateCreated', SortOrder: 'Descending', Fields: 'DateCreated,Path',
+      });
+      data = (await fetchJson(`${cfg.url}/Items?${qs}`, auth(cfg)))?.Items;
+    }
+  } catch {
+    return sendJson(res, 502, { error: 'upstream unavailable' });
+  }
+  const items = (Array.isArray(data) ? data : []).filter((it) => !isJellyfinPathExcluded(it.Path));
+  if (!session) return sendJson(res, 200, sanitizeJellyfinLatestForGuest(items));
+  sendForViewer(req, res, items);
+}
+
+// A Jellyfin visitor searches as themselves (Jellyfin applies their library access);
+// a Plex visitor matching titles against Jellyfin uses the server key.
+async function handleSearch(req, res, params, cfg) {
+  const session = requireVisitorAuth(req, res);
+  if (!session) return;
+  const { query } = parse(req.url, true);
+  const raw = query.q ?? query.query;
+  const term = typeof raw === 'string' ? raw.trim().slice(0, 200) : '';
+  if (!term) return sendJson(res, 200, { Items: [] });
   const limit = /^\d{1,3}$/.test(query.limit || '') ? query.limit : '40';
   const qs = new URLSearchParams({
     searchTerm: term,
@@ -60,7 +131,9 @@ async function handleSearch(req, res, params, cfg) {
     Recursive: 'true',
     IncludeItemTypes: 'Movie,Series,Episode,MusicAlbum,Audio',
   });
-  await relayForViewer(req, res, `${cfg.url}/Items?${qs.toString()}`, auth(cfg));
+  const own = session.provider === 'jellyfin' && session.jellyfinToken;
+  const url = own ? `${cfg.url}/Users/${session.jellyfinUserId}/Items?${qs}` : `${cfg.url}/Items?${qs}`;
+  await relayForViewer(req, res, url, own ? { headers: jellyfinAuthHeaders(session.jellyfinToken) } : auth(cfg));
 }
 
 const SAFE_ITEM_TYPES = /^[A-Za-z,]+$/;
@@ -112,5 +185,7 @@ module.exports = {
     { method: 'GET', matcher: '/api/jellyfin/search', handler: handleSearch },
     { method: 'GET', matcher: '/api/jellyfin/latest', handler: handleLatest },
     { method: 'GET', matcher: '/api/jellyfin/library-folders', handler: handleLibraryFolders },
+    { method: 'GET', matcher: '/api/jellyfin/libraries', handler: handleLibraries },
+    { method: 'GET', matcher: '/api/jellyfin/recentlyAdded', handler: handleRecentlyAdded },
   ],
 };

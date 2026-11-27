@@ -1,0 +1,406 @@
+    /* ── REQUEST CARDS ──────────────────────────────────────────── */
+    .cards-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; margin-bottom: 12px;
+    }
+
+    .card {
+      background: var(--card-surface);
+      backdrop-filter: var(--card-glass);
+      -webkit-backdrop-filter: var(--card-glass);
+      border: 0.5px solid var(--border);
+      border-radius: 16px; padding: 1.35rem 1.35rem 1.1rem;
+      text-decoration: none; display: flex; flex-direction: column; gap: 10px;
+      transition: border-color 0.18s, background 0.18s, transform 0.18s, box-shadow 0.18s;
+      position: relative; overflow: hidden; cursor: pointer;
+    }
+    .card[data-disabled] { pointer-events: none; cursor: not-allowed; }
+    .card[data-disabled] .card-label,
+    .card[data-disabled] .card-desc,
+    .card[data-disabled] .icon-wrap,
+    .card[data-disabled] .card-arrow { opacity: 0.28; }
+
+    .card-animate { opacity: 0; animation: cardFadeUp 2s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .card-animate:nth-child(1) { animation-delay: 0.05s; }
+    .card-animate:nth-child(2) { animation-delay: 0.12s; }
+    .card-animate:nth-child(3) { animation-delay: 0.19s; }
+    .card-animate:nth-child(4) { animation-delay: 0.26s; }
+
+    .watch-animate { opacity: 0; animation: cardFadeUp 2s cubic-bezier(0.16,1,0.3,1) forwards; }
+    .watch-animate:nth-child(1) { animation-delay: 0.33s; }
+    .watch-animate:nth-child(2) { animation-delay: 0.40s; }
+    .watch-animate:nth-child(3) { animation-delay: 0.47s; }
+
+    .card:not([data-disabled]):hover { transform: translateY(-3px); }
+    .card:not([data-disabled]):hover .card-desc { color: var(--text-lo); }
+    .card:not([data-disabled]):hover .card-arrow { color: var(--text-lo); }
+
+    .card.movies:not([data-disabled]):hover  .card-arrow  { color: var(--gold);   }
+    .card.books:not([data-disabled]):hover   .card-arrow  { color: var(--purple); }
+    .card.accent-green:not([data-disabled]):hover .card-arrow  { color: var(--green);  }
+    .card.accent-orange:not([data-disabled]):hover .card-arrow  { color: var(--orange);   }
+
+    .card.movies:not([data-disabled]):hover  { border-color: #e5a00d50; background: rgba(229,160,13,0.06);  box-shadow: 0 12px 32px -10px rgba(229,160,13,0.18);  }
+    .card.books:not([data-disabled]):hover   { border-color: #cb86ff50; background: rgba(203,134,255,0.06); box-shadow: 0 12px 32px -10px rgba(203,134,255,0.18); }
+    .card.accent-orange:not([data-disabled]):hover { border-color: #e5832550; background: rgba(229,131,37,0.06);  box-shadow: 0 12px 32px -10px rgba(229,131,37,0.18);  }
+    .card.accent-green:not([data-disabled]):hover { border-color: #83c02a50; background: rgba(131,192,42,0.06);  box-shadow: 0 12px 32px -10px rgba(131,192,42,0.18);  }
+
+    .card-shine {
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px; opacity: 0; transition: opacity 0.2s;
+    }
+    .card.movies .card-shine  { background: linear-gradient(90deg, transparent, var(--gold),   transparent); }
+    .card.books .card-shine   { background: linear-gradient(90deg, transparent, var(--purple), transparent); }
+    .card.accent-orange .card-shine { background: linear-gradient(90deg, transparent, var(--orange),   transparent); }
+    .card.accent-green .card-shine { background: linear-gradient(90deg, transparent, var(--green),  transparent); }
+    .card:not([data-disabled]):hover .card-shine { opacity: 1; }
+
+    .icon-wrap {
+      width: 42px; height: 42px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; font-size: 20px;
+    }
+    .movies .icon-wrap  { background: rgba(229,160,13,0.1);  color: var(--gold);    }
+    .books .icon-wrap   { background: rgba(203,134,255,0.1); color: var(--purple);  }
+    .accent-green .icon-wrap { background: rgba(131,192,42,0.1);  color: var(--green);   }
+    .accent-orange .icon-wrap { background: rgba(229,131,37,0.1);  color: var(--orange);    }
+
+    /* Dracula recolor — the request-card categories normally keep their gold/purple/
+       green/orange "recognition mark" colors identical across every theme on purpose
+       (see the --gold/--purple/--green/--orange comment up in the :root token block),
+       but the user explicitly asked for these to match the vampire palette too, so
+       Dracula gets its own exception here. Overriding the vars alone recolors every
+       var(--gold)-style consumer (card-arrow hover, card-shine, icon color) automatically;
+       the --card-*-rgb vars below feed the shared icon-wrap/hover/carousel-tab rules
+       defined once, further down this section (same family — deep red/violet/magenta/
+       wine — as the watch-card platform recolor in js/nowplaying.js's
+       PLATFORM_PALETTES.dracula). */
+    [data-theme="dracula"] {
+      --gold:   #b8203a;
+      --purple: #8b2fc9;
+      --green:  #c2185b;
+      --orange: #7a1f3d;
+      --indigo: #5c1a4a;
+      --card-movies-rgb: 184,32,58;
+      --card-books-rgb: 139,47,201;
+      --card-green-rgb: 194,24,91;
+      --card-orange-rgb: 122,31,61;
+      --card-tv-rgb: 92,26,74;
+    }
+
+    /* Matrix recolor — same exception as Dracula above: the user asked for the request-card
+       categories to match the theme too, so Matrix gets its own override. Unlike Dracula
+       (which picked its own independent "vampire family" hues, only loosely related to its
+       watch-card recolor), Matrix mirrors js/nowplaying.js's PLATFORM_PALETTES.matrix
+       exactly — per the :root comment above, --gold/--purple/--green ARE platform-brand
+       colors (Plex/ABS/music-service) that just happen to stay unthemed everywhere else;
+       the default theme's own values are already an exact match for
+       PLATFORM_PALETTES.dark.plex/abs/music, so Matrix keeps that same discipline: gold
+       (movies, Seerr) = Plex's chartreuse, purple (books, Llibro) = ABS's teal-green,
+       green card = the music entry's pale mint-white (the "freshly spawned" bright rain
+       glyph). --orange card still has no platform-palette counterpart — same as
+       in every other theme — so it keeps its own independent amber, the closest thing to a
+       second "classic terminal phosphor" color alongside green. The --card-*-rgb vars
+       below feed the shared icon-wrap/hover/carousel-tab rules defined once, further down
+       this section. */
+    [data-theme="matrix"] {
+      --gold:   #b4ff3c;
+      --purple: #00ff99;
+      --green:  #d2ffe1;
+      --orange: #ffb300;
+      --indigo: #0d8a4a;
+      --card-movies-rgb: 180,255,60;
+      --card-books-rgb: 0,255,153;
+      --card-green-rgb: 210,255,225;
+      --card-orange-rgb: 255,179,0;
+      --card-tv-rgb: 13,138,74;
+    }
+
+    /* Noir recolor — same exception as Dracula/Matrix above, but pulling every hue down to
+       a shade of gray instead of a different accent family: an explicit "everything other
+       than the stoplight and the cigarette hover should be black and white" request.
+       Overriding the vars alone recolors every var(--gold)-style consumer (card-arrow hover,
+       card-shine sweep, icon color) automatically; the hardcoded rgba literals below
+       (icon-wrap background, hover background/border/shadow) don't reference a var, so
+       they're restated with matching gray values, reusing the theme's own --text-md/-lo/
+       -dim/near-text-hi tones for consistency with the rest of the palette. */
+    [data-theme="noir"] {
+      --gold:   #c8c4ba;
+      --purple: #8a8578;
+      --green:  #e8e4da;
+      --orange: #625e54;
+      --indigo: #a8a498;
+      --amber:  #b0ac9f;
+      --status-requested: #c8c4ba;
+      --status-confirmed: #a8a498;
+      --status-queued:    #c8c6c0;
+      --status-available: #e8e4da;
+      /* Brand marks (Plex/ABS/Jellyfin) are fixed in every other theme, but Noir is the
+         declared exception — it stays fully grayscale, no carve-outs, same rule already
+         applied to --gold/--purple/etc. above and to --status-requested/etc. Reusing this
+         theme's existing gold/purple grays for Plex/ABS keeps the same "which platform"
+         legibility Plex-gold/ABS-purple gave elsewhere, just desaturated; Jellyfin gets its
+         own close-but-distinct gray since it never had an existing Noir analog to reuse. */
+      --brand-plex:     #c8c4ba;
+      --brand-abs:      #8a8578;
+      --brand-jellyfin: #9c9890;
+    }
+    /* --indigo isn't a request-card category color (no .icon-wrap/.card consumer), just the
+       TV carousel-tab filter and the App Guide resource-pill (index.html sets that one's
+       --pill-color directly to var(--indigo) inline) — the var override above recolors both
+       automatically, but .active-tv's own background/border-color are hardcoded rgba
+       literals same as the request-card hovers, so they need restating too. */
+    [data-theme="noir"] .carousel-tab.active-tv { background: rgba(168,164,152,0.1); border-color: #a8a49850; }
+    /* Same hardcoded-rgba-literal issue as .active-tv above, just missed the first pass — the
+       other 4 carousel-tab active variants (movies/music/books/generic "ALL") never got
+       restated, so their pill background+border stayed in each category's original color even
+       though `color` itself already goes gray via the var overrides. */
+    [data-theme="noir"] .carousel-tab.active-movies { background: rgba(200,196,186,0.1); border-color: #c8c4ba50; }
+    [data-theme="noir"] .carousel-tab.active-music  { background: rgba(232,228,218,0.1); border-color: #e8e4da50; }
+    [data-theme="noir"] .carousel-tab.active-books  { background: rgba(138,133,120,0.1); border-color: #8a857850; }
+    [data-theme="noir"] .carousel-tab.active        { background: rgba(200,196,186,0.1); border-color: #c8c4ba50; }
+    [data-theme="noir"] .movies .icon-wrap  { background: rgba(200,196,186,0.14); }
+    [data-theme="noir"] .books .icon-wrap   { background: rgba(138,133,120,0.14); }
+    [data-theme="noir"] .accent-green .icon-wrap { background: rgba(232,228,218,0.14); }
+    [data-theme="noir"] .accent-orange .icon-wrap { background: rgba(98,94,84,0.16);    }
+    [data-theme="noir"] .card.movies:not([data-disabled]):hover  { border-color: #c8c4ba50; background: rgba(200,196,186,0.07); box-shadow: 0 12px 32px -10px rgba(200,196,186,0.18); }
+    [data-theme="noir"] .card.books:not([data-disabled]):hover   { border-color: #8a857850;  background: rgba(138,133,120,0.07); box-shadow: 0 12px 32px -10px rgba(138,133,120,0.18); }
+    [data-theme="noir"] .card.accent-orange:not([data-disabled]):hover { border-color: #625e5450;  background: rgba(98,94,84,0.08);    box-shadow: 0 12px 32px -10px rgba(98,94,84,0.2);    }
+    /* Bottom toolbar: two more hardcoded (non-var) colors slipped through the monochrome pass.
+       .seasonal-btn.active is a literal #ff8c00 (orange), not a --gold/--orange var consumer,
+       so the palette override block above never touched it. #mq-corner-action.is-logout reads
+       var(--offline), the sitewide status-dot red — correct semantically everywhere else, but
+       noir's "everything gray except the cigarette ember and stoplight" rule doesn't carve out
+       an exception for it. */
+    [data-theme="noir"] .seasonal-btn.active { color: var(--text-hi); }
+    [data-theme="noir"] #mq-corner-action.is-logout { color: var(--text-lo); }
+    /* Same status-dot-var issue as is-logout above, just --online (green) instead of --offline
+       (red) — the "Signed in as ___" pill's check icon. */
+    [data-theme="noir"] #mq-signed-in i.ti-user-check { color: var(--text-lo); }
+    [data-theme="noir"] .card.accent-green:not([data-disabled]):hover { border-color: #e8e4da50;  background: rgba(232,228,218,0.07); box-shadow: 0 12px 32px -10px rgba(232,228,218,0.18); }
+
+    /* Icons/logos/thumbnails that DON'T route through a --gold/--purple/--green/--orange
+       var (real <img> posters/covers/service logos, tabler icon glyphs, the site
+       wordmark) get a blanket grayscale filter instead — the surgical var-override above
+       only reaches things that already reference those 4 vars. Scoped to leaf elements, not
+       a shared ancestor: .greeting/.dl-text (the cigarette-hover exception) live inside the
+       same .page-wrapper as all of this, and a CSS filter on an ancestor can't be selectively
+       undone by a descendant, so graying out a wrapping container would have taken the
+       cigarette ember down with it. .noir-passerby is excluded since it already has its own
+       filter (brightness(0), already effectively monochrome — this would just be redundant). */
+    [data-theme="noir"] .logo-img,
+    [data-theme="noir"] .icon-wrap,
+    [data-theme="noir"] img:not(.noir-passerby) {
+      filter: grayscale(1);
+    }
+    /* Cinco de Mayo's donkey piñata (js/seasonal/cincodemayo.js) is the one seasonal effect
+       rendered as a real <img> (an extracted PNG) instead of inline SVG, so it's the only
+       piece of seasonal flair the blanket img rule above catches — everything else in the
+       scene (banner, the other two piñata designs) is SVG and was never grayscaled. Seasonal
+       effects should read the same regardless of theme, so give the donkey the same kind of
+       exception .noir-passerby already gets. */
+    [data-theme="noir"] .sf-pinata img {
+      filter: none;
+    }
+    /* .logo-img also runs an always-on `logoFlicker` animation (26s, unrelated to theme)
+       that keyframes `filter` itself (brightness + an intentional blue drop-shadow wink at
+       93%) — a running animation's per-frame value for a property always wins over any
+       static rule for that same property, so the grayscale(1) above was being silently
+       overridden every frame. Turning the animation off for noir and hardcoding the hover
+       glow's color to gray are both needed to actually keep the logo monochrome. */
+    [data-theme="noir"] .logo-img {
+      animation: none;
+    }
+    @media (hover: hover) {
+      /* Tighter/dimmer than the dark-theme original this was recolored from (14px/30px spread,
+         0.55/0.25 opacity) — that version leans on blue-vs-white hue contrast to read as a
+         clean halo against the letters, which noir's all-gray palette can't do. Combined with
+         .header's transparent background (by design, so the window scene shows through behind
+         the text), the wide pale spread was blending with the window's blinds bands into one
+         washed-out rectangular blob instead of a halo hugging the letters. Pulling the radius
+         in and dropping the opacity keeps the glow legible as a glow. */
+      [data-theme="noir"] .logo-wrap:hover .logo-img {
+        filter: grayscale(1) brightness(1.15) drop-shadow(0 0 4px rgba(200,198,192,0.5)) drop-shadow(0 0 9px rgba(200,198,192,0.2));
+      }
+    }
+
+    /* Per-theme media-type recolor (cyberpunk through pirate) — same pattern as the
+       Dracula/Matrix/Noir blocks above: --gold/--purple/--green/--orange/--indigo recolor
+       every var()-driven consumer automatically (card-arrow hover, card-shine, icon color,
+       .req-poster-icon.tv, .carousel-item.*.carousel-new-badge) — but rather than each theme also restating its
+       own copy of .icon-wrap backgrounds/.card:hover border-background-shadow/
+       .carousel-tab.active-X background-border as hardcoded literals, the --card-*-rgb
+       vars in each block below feed one shared set of those rules, defined once right
+       after the last theme here. */
+    [data-theme="cyberpunk"] {
+      --gold: #ffd60a; --purple: #8b5cf6; --green: #a6ff00; --orange: #ff8300; --indigo: #6e5aff;
+      --card-movies-rgb: 255,214,10;
+      --card-books-rgb: 139,92,246;
+      --card-green-rgb: 166,255,0;
+      --card-orange-rgb: 255,131,0;
+      --card-tv-rgb: 110,90,255;
+    }
+
+    [data-theme="synthwave"] {
+      --gold: #ffa64d; --purple: #a78bfa; --green: #3ddc97; --orange: #ff6f3c; --indigo: #6c5ce7;
+      --card-movies-rgb: 255,166,77;
+      --card-books-rgb: 167,139,250;
+      --card-green-rgb: 61,220,151;
+      --card-orange-rgb: 255,111,60;
+      --card-tv-rgb: 108,92,231;
+    }
+
+    [data-theme="nord"] {
+      --gold: #ebcb8b; --purple: #b48ead; --green: #a3be8c; --orange: #d08770; --indigo: #5e81ac;
+      --card-movies-rgb: 235,203,139;
+      --card-books-rgb: 180,142,173;
+      --card-green-rgb: 163,190,140;
+      --card-orange-rgb: 208,135,112;
+      --card-tv-rgb: 94,129,172;
+    }
+
+    [data-theme="solarized"] {
+      --gold: #b58900; --purple: #6c71c4; --green: #859900; --orange: #cb4b16; --indigo: #268bd2;
+      --card-movies-rgb: 181,137,0;
+      --card-books-rgb: 108,113,196;
+      --card-green-rgb: 133,153,0;
+      --card-orange-rgb: 203,75,22;
+      --card-tv-rgb: 38,139,210;
+    }
+
+    [data-theme="abyss"] {
+      --gold: #ffb040; --purple: #8c78ff; --green: #50e68c; --orange: #ff7a45; --indigo: #3f8fd6;
+      --card-movies-rgb: 255,176,64;
+      --card-books-rgb: 140,120,255;
+      --card-green-rgb: 80,230,140;
+      --card-orange-rgb: 255,122,69;
+      --card-tv-rgb: 63,143,214;
+    }
+
+    [data-theme="galaxy"] {
+      --gold: #ffc85a; --purple: #b45cff; --green: #5cffb4; --orange: #ff8a5c; --indigo: #7a5cff;
+      --card-movies-rgb: 255,200,90;
+      --card-books-rgb: 180,92,255;
+      --card-green-rgb: 92,255,180;
+      --card-orange-rgb: 255,138,92;
+      --card-tv-rgb: 122,92,255;
+    }
+
+    [data-theme="frost"] {
+      --gold: #eba028; --purple: #8288e6; --green: #3cbea0; --orange: #d97a3d; --indigo: #4a6fd0;
+      --card-movies-rgb: 235,160,40;
+      --card-books-rgb: 130,136,230;
+      --card-green-rgb: 60,190,160;
+      --card-orange-rgb: 217,122,61;
+      --card-tv-rgb: 74,111,208;
+    }
+
+    [data-theme="volcanic"] {
+      --gold: #ffb028; --purple: #9c3f7a; --green: #8a9a3a; --orange: #ff8c28; --indigo: #5a4f78;
+      --card-movies-rgb: 255,176,40;
+      --card-books-rgb: 156,63,122;
+      --card-green-rgb: 138,154,58;
+      --card-orange-rgb: 255,140,40;
+      --card-tv-rgb: 90,79,120;
+    }
+
+    [data-theme="royal"] {
+      --gold: #e0b446; --purple: #965ade; --green: #46be78; --orange: #b4783c; --indigo: #5e4ab8;
+      --card-movies-rgb: 224,180,70;
+      --card-books-rgb: 150,90,222;
+      --card-green-rgb: 70,190,120;
+      --card-orange-rgb: 180,120,60;
+      --card-tv-rgb: 94,74,184;
+    }
+
+    [data-theme="retrocrt"] {
+      --gold: #ffd166; --purple: #aa82ff; --green: #39ff88; --orange: #ff9152; --indigo: #6e8cff;
+      --card-movies-rgb: 255,209,102;
+      --card-books-rgb: 170,130,255;
+      --card-green-rgb: 57,255,136;
+      --card-orange-rgb: 255,145,82;
+      --card-tv-rgb: 110,140,255;
+    }
+
+    [data-theme="pixel"] {
+      --gold: #ffe066; --purple: #9b3ce8; --green: #50dc78; --orange: #ff8c3c; --indigo: #4a5cff;
+      --card-movies-rgb: 255,224,102;
+      --card-books-rgb: 155,60,232;
+      --card-green-rgb: 80,220,120;
+      --card-orange-rgb: 255,140,60;
+      --card-tv-rgb: 74,92,255;
+    }
+
+    [data-theme="sakura"] {
+      --gold: #ffc88c; --purple: #aaa0e6; --green: #8fbf7a; --orange: #e8825a; --indigo: #7a6ec8;
+      --card-movies-rgb: 255,200,140;
+      --card-books-rgb: 170,160,230;
+      --card-green-rgb: 143,191,122;
+      --card-orange-rgb: 232,130,90;
+      --card-tv-rgb: 122,110,200;
+    }
+
+    [data-theme="firefly"] {
+      --gold: #e6b45a; --purple: #8a6ec0; --green: #5ac88c; --orange: #e8934a; --indigo: #4a6ec0;
+      --card-movies-rgb: 230,180,90;
+      --card-books-rgb: 138,110,192;
+      --card-green-rgb: 90,200,140;
+      --card-orange-rgb: 232,147,74;
+      --card-tv-rgb: 74,110,192;
+    }
+
+    [data-theme="pirate"] {
+      --gold: #e8b054; --purple: #5c4a78; --green: #5a8a6e; --orange: #b06a3a; --indigo: #6a8aa6;
+      --card-movies-rgb: 232,176,84;
+      --card-books-rgb: 92,74,120;
+      --card-green-rgb: 90,138,110;
+      --card-orange-rgb: 176,106,58;
+      --card-tv-rgb: 106,138,166;
+    }
+
+    /* Shared by every themed block above except Noir (dracula through pirate) — each
+       one only defines --card-movies-rgb/--card-books-rgb/--card-green-rgb/
+       --card-orange-rgb/--card-tv-rgb; these rules turn those into the actual
+       icon-wrap/hover/carousel-tab styling. Noir keeps its own literal versions instead
+       (its box-shadow alphas are deliberately 0.02 lower across the board, and several
+       other rules in its block key off the same colors) rather than fold in as a partial
+       exception here. Dark/Light are excluded too — they never override --gold/etc. at
+       all, so they have no --card-*-rgb vars either, and matching them here without the
+       :not()s would make `rgba(var(--card-movies-rgb), ...)` resolve against an
+       undefined variable — an invalid color, which computes to fully transparent and
+       silently wins over the real base-theme rule above via equal selector specificity
+       plus later source order (caught live: it flattened every icon-wrap on Dark/Light/
+       Noir to transparent before this exclusion was added). */
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .movies .icon-wrap  { background: rgba(var(--card-movies-rgb),  0.14); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .books .icon-wrap   { background: rgba(var(--card-books-rgb),   0.14); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .accent-green .icon-wrap { background: rgba(var(--card-green-rgb), 0.14); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .accent-orange .icon-wrap { background: rgba(var(--card-orange-rgb), 0.16); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .card.movies:not([data-disabled]):hover  { border-color: rgba(var(--card-movies-rgb),  0.3137); background: rgba(var(--card-movies-rgb),  0.07); box-shadow: 0 12px 32px -10px rgba(var(--card-movies-rgb),  0.2);  }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .card.books:not([data-disabled]):hover   { border-color: rgba(var(--card-books-rgb),   0.3137); background: rgba(var(--card-books-rgb),   0.07); box-shadow: 0 12px 32px -10px rgba(var(--card-books-rgb),   0.2);  }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .card.accent-orange:not([data-disabled]):hover { border-color: rgba(var(--card-orange-rgb), 0.3137); background: rgba(var(--card-orange-rgb), 0.08); box-shadow: 0 12px 32px -10px rgba(var(--card-orange-rgb), 0.22); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .card.accent-green:not([data-disabled]):hover { border-color: rgba(var(--card-green-rgb), 0.3137); background: rgba(var(--card-green-rgb), 0.07); box-shadow: 0 12px 32px -10px rgba(var(--card-green-rgb), 0.2);  }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .carousel-tab.active-movies { background: rgba(var(--card-movies-rgb),  0.1); border-color: rgba(var(--card-movies-rgb),  0.3137); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .carousel-tab.active-tv     { background: rgba(var(--card-tv-rgb),      0.1); border-color: rgba(var(--card-tv-rgb),      0.3137); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .carousel-tab.active-music  { background: rgba(var(--card-green-rgb), 0.1); border-color: rgba(var(--card-green-rgb), 0.3137); }
+    [data-theme]:not([data-theme="dark"]):not([data-theme="light"]):not([data-theme="noir"]) .carousel-tab.active-books  { background: rgba(var(--card-books-rgb),   0.1); border-color: rgba(var(--card-books-rgb),   0.3137); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; padding-right: 18px; }
+    .card-label { font-size: 0.9375rem; font-weight: 500; color: var(--text-hi); }
+    .card-desc  { font-size: 0.8125rem; color: var(--text-dim); line-height: 1.45; transition: color 0.18s; }
+    .card-arrow { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; transition: color 0.18s; }
+
+
+    /* Admin-defined custom link cards whose color doesn't match a built-in accent
+       (server/lib/renderIndex.js sets --card-rgb from the link's color). */
+    .card.custom:not([data-disabled]):hover .card-arrow { color: rgb(var(--card-rgb)); }
+    .card.custom:not([data-disabled]):hover {
+      border-color: rgba(var(--card-rgb), 0.3137); background: rgba(var(--card-rgb), 0.06);
+      box-shadow: 0 12px 32px -10px rgba(var(--card-rgb), 0.18);
+    }
+    .card.custom .card-shine { background: linear-gradient(90deg, transparent, rgb(var(--card-rgb)), transparent); }
+    .card.custom .icon-wrap { background: rgba(var(--card-rgb), 0.1); color: rgb(var(--card-rgb)); }
+    .card .mdi::before { line-height: 1; }
+
+    /* App logos (Dashboard Icons / Simple Icons, served by Marquee) */
+    .icon-wrap .app-logo-card { width: 22px; height: 22px; object-fit: contain; display: block; }
+    .bar-link-logo { display: inline-flex; align-items: center; font-size: 17px; }
+    .bar-link-logo .app-logo-bar { width: 18px; height: 18px; object-fit: contain; }
+    [data-theme="pixel"] .app-logo { image-rendering: pixelated; }

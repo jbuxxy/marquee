@@ -68,19 +68,23 @@ async function handleLibrarySearch(req, res, params, cfg) {
   if (typeof id !== 'string' || !SAFE_ID.test(id)) return sendJson(res, 400, { error: 'invalid library id' });
   const { query } = parse(req.url, true);
   const q = typeof query.q === 'string' ? query.q : '';
-  await relayForViewer(req, res, `${cfg.url}/api/libraries/${id}/search?q=${encodeURIComponent(q.slice(0, 200))}`, { headers: absHeaders(cfg) });
+  const limit = /^\d{1,2}$/.test(query.limit || '') ? `&limit=${query.limit}` : '';
+  await relayForViewer(req, res, `${cfg.url}/api/libraries/${id}/search?q=${encodeURIComponent(q.slice(0, 200))}${limit}`, { headers: absHeaders(cfg) });
 }
+
+// Item id from the path (/api/abs/item/:id) or the query (/api/abs/item?itemId=).
+const itemIdFrom = (req, params) => params.id ?? parse(req.url, true).query.itemId;
 
 async function handleItem(req, res, params, cfg) {
   if (!requireVisitorAuth(req, res)) return;
-  const { id } = params;
+  const id = itemIdFrom(req, params);
   if (typeof id !== 'string' || !SAFE_ID.test(id)) return sendJson(res, 400, { error: 'invalid item id' });
   await relayForViewer(req, res, `${cfg.url}/api/items/${id}?expanded=1`, { headers: absHeaders(cfg) });
 }
 
 async function handleCover(req, res, params, cfg) {
   if (!requireVisitorAuth(req, res)) return;
-  const { id } = params;
+  const id = itemIdFrom(req, params);
   if (typeof id !== 'string' || !SAFE_ID.test(id)) return sendJson(res, 400, { error: 'invalid item id' });
   const { query } = parse(req.url, true);
   const width = /^\d{1,4}$/.test(query.width || '') ? `?width=${Math.min(parseInt(query.width, 10), 2000)}` : '';
@@ -96,5 +100,7 @@ module.exports = {
     { method: 'GET', matcher: /^\/api\/abs\/library\/(?<id>[^/]+)\/search$/, handler: handleLibrarySearch },
     { method: 'GET', matcher: /^\/api\/abs\/item\/(?<id>[^/]+)$/, handler: handleItem },
     { method: 'GET', matcher: /^\/api\/abs\/cover\/(?<id>[^/]+)$/, handler: handleCover },
+    { method: 'GET', matcher: '/api/abs/cover', handler: handleCover },
+    { method: 'GET', matcher: '/api/abs/item', handler: handleItem },
   ],
 };

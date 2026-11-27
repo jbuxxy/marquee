@@ -54,6 +54,17 @@ private deployment.
   re-verified with Plex/Jellyfin daily. Signing out of a Jellyfin session
   also revokes its Jellyfin access token.
 
+## Owner sign-in with an authenticator code
+
+Optional, set up in `/admin` → Security (or `OWNER_TOTP_SECRET`). On the dashboard a
+crown in the bottom bar opens a code prompt after three quick taps; a valid 6-digit code
+from an authenticator app gives the owner view and signs in to `/admin`. Each code works
+once, failures lock out the address and, after 30 an hour from anywhere, everyone; the
+endpoint only accepts JSON. The secret is stored in `/config/settings.json` (or the
+environment) and is never sent to the browser; the setup QR code is drawn in the browser
+from a pinned, integrity-checked library. Turning it off ends owner sessions started with
+a code within a day.
+
 ## What each viewer can see
 
 - **Guests** (not signed in) get whitelisted fields only: titles are replaced
@@ -64,8 +75,8 @@ private deployment.
   is replaced with an opaque token (the live map still works: the server
   resolves tokens when geolocating), and file paths and email addresses are
   removed.
-- **The owner** (the admin session, the Plex account that owns the server, or
-  a Jellyfin administrator) sees everything.
+- **The owner** (the admin session, the authenticator-code sign-in, the Plex
+  account that owns the server, or a Jellyfin administrator) sees everything.
 
 ## Browser hardening
 

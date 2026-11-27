@@ -1,36 +1,39 @@
+// ════════════════════════════════════════════════════════════════════
 // WAVEFORM MODE — Sonar ripple: concentric rings expanding outward from
-// canvas center. Spine emits a steady heartbeat train; each configured
-// service emits its own ring train scaled by its own stream count.
-window.MarqueeWaveform.sonar = (function () {
-  const rings = { spine: [] };
+// canvas center. Each platform emits its own ring train scaled by its
+// own stream count. No spine ring — the server line is exclusive to
+// sin/organic.
+// ════════════════════════════════════════════════════════════════════
+window.MarqueeWaveform.sonar = (function() {
+  const rings = {}; // strand key -> expanding rings
 
   function reset() {
     for (const k in rings) rings[k].length = 0;
   }
 
   function draw(ctx, w, h, counts, colors) {
-    const { THREADS } = window.MarqueeWaveform._shared;
     const cx = w / 2, cy = h / 2;
     const maxR = Math.max(w, h) * 0.75;
 
-    const sources = [{ key: 'spine', own: null, col: colors.spine }];
-    for (const t of THREADS) {
-      if (t.spine) continue;
-      if (!rings[t.key]) rings[t.key] = [];
-      sources.push({ key: t.key, own: counts[t.key] || 0, col: colors[t.key] });
-    }
+    const sources = window.MarqueeWaveform._shared.strandKeys()
+      .map(key => ({ key, own: counts[key] || 0, col: colors[key] }));
 
     for (const src of sources) {
-      const arr = rings[src.key];
-      const own = src.own;
-      const spawnRate = src.key === 'spine' ? 0.018 + counts.total * 0.002 : 0.008 + own * 0.05;
+      const arr = rings[src.key] || (rings[src.key] = []);
+      // Full "fill strength" at own === 4 — spawn rate, ring speed, width,
+      // glow, and starting brightness all cap out there.
+      const ownCap = Math.min(src.own, 4);
+      const spawnRate = 0.008 + ownCap * 0.05;
       if (Math.random() < spawnRate) {
-        arr.push({ r: 2, startAlpha: src.key === 'spine' ? Math.min(0.30 + counts.total * 0.03, 0.9) : Math.min(0.35 + own * 0.18, 1.0) });
+        arr.push({
+          r: 2,
+          startAlpha: Math.min(0.35 + ownCap * 0.1625, 1.0),
+        });
       }
 
-      const growSpeed = src.key === 'spine' ? 0.55 + counts.total * 0.05 : 0.55 + own * 0.35;
-      const lineW = src.key === 'spine' ? 1.2 + counts.total * 0.15 : 0.8 + own * 0.8;
-      const glow = src.key === 'spine' ? 2 + counts.total * 0.4 : 2 + own * 0.4;
+      const growSpeed = 0.55 + ownCap * 0.35;
+      const lineW     = 0.8 + ownCap * 0.8;
+      const glow      = 2 + ownCap * 0.4;
 
       for (let i = arr.length - 1; i >= 0; i--) {
         const ring = arr[i];
@@ -39,9 +42,9 @@ window.MarqueeWaveform.sonar = (function () {
         if (alpha <= 0.02 || ring.r > maxR) { arr.splice(i, 1); continue; }
         ctx.save();
         ctx.strokeStyle = `rgba(${src.col},${alpha})`;
-        ctx.lineWidth = lineW;
+        ctx.lineWidth   = lineW;
         ctx.shadowColor = `rgba(${src.col},${Math.min(alpha * 0.7, 0.6)})`;
-        ctx.shadowBlur = glow;
+        ctx.shadowBlur  = glow;
         ctx.beginPath();
         ctx.arc(cx, cy, ring.r, 0, Math.PI * 2);
         ctx.stroke();

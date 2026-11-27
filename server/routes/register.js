@@ -52,6 +52,10 @@ module.exports = function register(router) {
   router.get('/api/server-stats', handleServerStats);
   geo.registerRoutes(router);
   digitalDates.registerRoutes(router);
+  require('../services/musicInfo').registerRoutes(router);
+  require('./ownerAuth').registerRoutes(router);
+  require('../services/appIcons').registerRoutes(router);
+  require('../lib/activity').registerRoutes(router);
   registerServiceRoutes(router);
 
   router.post('/api/visitor-auth/pin', handlePinCreate);

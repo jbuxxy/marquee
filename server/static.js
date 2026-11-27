@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { CONFIG_DIR, configStore } = require('./config');
+const { renderIndex } = require('./lib/renderIndex');
 
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 const BRANDING_DIR = path.join(CONFIG_DIR, 'branding');
@@ -15,6 +16,15 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.pdf': 'application/pdf',
+  '.md': 'text/markdown; charset=utf-8',
 };
 
 // Branding lookup order: an uploaded file for this exact asset, then (for the light/dark
@@ -27,12 +37,12 @@ const BRANDING_OVERRIDES = {
   '/branding/favicon': { candidates: ['favicon.ico', 'favicon.png'], fallback: 'brand/marquee-mark-32.png' },
 };
 
-function resolveBrandingAsset(res, override) {
+function resolveBrandingAsset(req, res, override) {
   for (const name of override.candidates) {
     const candidatePath = path.join(BRANDING_DIR, name);
-    if (fs.existsSync(candidatePath)) return serveFile(res, candidatePath);
+    if (fs.existsSync(candidatePath)) return serveFile(req, res, candidatePath);
   }
-  return serveFile(res, path.join(FRONTEND_DIR, 'public', override.fallback));
+  return serveFile(req, res, path.join(FRONTEND_DIR, 'public', override.fallback));
 }
 
 const PAGE_ALIASES = {
@@ -73,7 +83,12 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
-function serveFile(res, filePath) {
+const ASSETS_DIR = path.join(FRONTEND_DIR, 'assets') + path.sep;
+
+// Static files with conditional requests (304 on a matching ETag) and byte ranges (iOS
+// Safari won't play <video> without them). Theme media and fonts under /assets may be
+// cached for a week; code and pages revalidate on every load, which costs a 304.
+function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -81,13 +96,36 @@ function serveFile(res, filePath) {
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, {
+    const etag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
+    const headers = {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
-      ETag: `"${stat.size}-${stat.mtimeMs}"`,
+      'Cache-Control': filePath.startsWith(ASSETS_DIR) ? 'public, max-age=604800' : 'no-cache',
+      ETag: etag,
+      'Accept-Ranges': 'bytes',
       ...SECURITY_HEADERS,
-    });
-    fs.createReadStream(filePath).pipe(res);
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    let start = 0, end = stat.size - 1, status = 200;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      if (range[1]) { start = parseInt(range[1], 10); if (range[2]) end = Math.min(parseInt(range[2], 10), end); }
+      else start = Math.max(0, stat.size - parseInt(range[2], 10)); // suffix range: last N bytes
+      if (start > end || start >= stat.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stat.size}`, ...SECURITY_HEADERS });
+        res.end();
+        return;
+      }
+      status = 206;
+      headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
+    }
+    headers['Content-Length'] = end - start + 1;
+    res.writeHead(status, headers);
+    if (req.method === 'HEAD') { res.end(); return; }
+    fs.createReadStream(filePath, { start, end }).pipe(res);
   });
 }
 
@@ -99,7 +137,7 @@ function serveStatic(req, res, pathname) {
   }
 
   const override = BRANDING_OVERRIDES[pathname];
-  if (override) return resolveBrandingAsset(res, override);
+  if (override) return resolveBrandingAsset(req, res, override);
 
   // The dashboard is only reachable once Seerr + at least one of Plex/Jellyfin
   // are actually configured (whether via env vars or the admin UI) — until
@@ -118,13 +156,30 @@ function serveStatic(req, res, pathname) {
   }
 
   const requestPath = pathname === '/' ? '/index.html' : (PAGE_ALIASES[pathname] || pathname);
+
+  // The dashboard is rendered with the site's settings filled in (server/lib/renderIndex.js).
+  if (requestPath === '/index.html') {
+    let page;
+    try {
+      page = renderIndex();
+    } catch (err) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      res.end('Failed to render page');
+      return;
+    }
+    const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: page.etag, ...SECURITY_HEADERS };
+    if (req.headers['if-none-match'] === page.etag) { res.writeHead(304, headers); res.end(); return; }
+    res.writeHead(200, headers);
+    res.end(req.method === 'HEAD' ? undefined : page.html);
+    return;
+  }
   const resolved = resolveWithinBase(FRONTEND_DIR, requestPath);
   if (!resolved) {
     res.writeHead(400, { 'Content-Type': 'text/plain' });
     res.end('Bad request');
     return;
   }
-  serveFile(res, resolved);
+  serveFile(req, res, resolved);
 }
 
 module.exports = { serveStatic, CONTENT_SECURITY_POLICY };

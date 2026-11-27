@@ -4,6 +4,7 @@ const { readJsonBody, sendJson } = require('../lib/http');
 const { getVisitorSession, requireVisitorAuth } = require('../auth/requireVisitorAuth');
 const { CSRF_COOKIE: VISITOR_CSRF_COOKIE } = require('../auth/visitorSession');
 const { verifyCsrf } = require('../auth/csrf');
+const { configStore } = require('../config');
 const { createWindowLimiter } = require('../auth/rateLimit');
 const { sanitizeSeerrRequestsForGuest, lockedMediaDetail } = require('../lib/guestRedact');
 const { broadcastSignal } = require('../lib/push');
@@ -18,31 +19,64 @@ function test(cfg) {
   return testUpstream(`${cfg.url}/api/v1/status`, { headers: seerrHeaders(cfg) });
 }
 
-async function handleRequests(req, res, params, cfg) {
-  const { query } = parse(req.url, true);
-  const qs = new URLSearchParams();
-  if (query.take) qs.set('take', query.take);
-  if (query.skip) qs.set('skip', query.skip);
-  if (query.filter) qs.set('filter', query.filter);
-  const suffix = qs.toString() ? `?${qs}` : '';
+// One shared copy of the request list instead of a Seerr call per tab per poll. Kept
+// current by the Seerr webhook and by our own request creation (refreshRequestsSoon), with
+// a 5-minute expiry as the safety net for a missed webhook.
+const REQUESTS_TTL_MS = 5 * 60 * 1000;
+let requestsCache = { key: '', data: null, at: 0 };
+let requestsInFlight = null;
+let refreshDebounce = null;
+
+function seerrCfg() { return configStore.resolved().services.seerr; }
+
+function loadRequests(force = false) {
+  const cfg = seerrCfg();
+  const key = `${cfg.url}|${cfg.apiKey}`;
+  if (!force && requestsCache.key === key && requestsCache.data && Date.now() - requestsCache.at < REQUESTS_TTL_MS) {
+    return Promise.resolve(requestsCache.data);
+  }
+  if (requestsInFlight) return requestsInFlight;
+  requestsInFlight = fetchJson(`${cfg.url}/api/v1/request?take=150&sort=added&filter=all`, { headers: seerrHeaders(cfg) })
+    .then((data) => {
+      if (!Array.isArray(data?.results)) throw new Error('unexpected Seerr response');
+      requestsCache = { key, data, at: Date.now() };
+      return data;
+    })
+    .finally(() => { requestsInFlight = null; });
+  return requestsInFlight;
+}
+
+// Debounced refresh, then tell every open tab to re-read the (now fresh) list.
+function refreshRequestsSoon() {
+  if (!configStore.isServiceConfigured('seerr')) return;
+  clearTimeout(refreshDebounce);
+  refreshDebounce = setTimeout(() => {
+    loadRequests(true).then(() => broadcastSignal('requests-changed')).catch(() => {});
+  }, 2000);
+}
+
+async function handleRequests(req, res) {
   let data;
   try {
-    data = await fetchJson(`${cfg.url}/api/v1/request${suffix}`, { headers: seerrHeaders(cfg) });
-  } catch (err) {
-    return sendJson(res, 502, { error: 'upstream unavailable' });
+    data = await loadRequests();
+  } catch {
+    if (!requestsCache.data) return sendJson(res, 502, { error: 'upstream unavailable' });
+    data = requestsCache.data; // stale beats nothing
   }
-  const session = getVisitorSession(req);
-  if (!session) return sendJson(res, 200, sanitizeSeerrRequestsForGuest(data));
+  if (!getVisitorSession(req)) return sendJson(res, 200, sanitizeSeerrRequestsForGuest(data));
   sendForViewer(req, res, data);
 }
 
+// Signed-in only: results say which titles are already on the server.
 async function handleSearch(req, res, params, cfg) {
+  if (!requireVisitorAuth(req, res)) return;
   const { query } = parse(req.url, true);
   if (typeof query.query !== 'string' || !query.query.trim()) {
     return sendJson(res, 400, { error: 'query parameter required' });
   }
-  const upstreamUrl = `${cfg.url}/api/v1/search?query=${encodeURIComponent(query.query)}`;
-  await forward(res, upstreamUrl, { headers: seerrHeaders(cfg) });
+  const page = /^\d{1,3}$/.test(query.page || '') ? query.page : '1';
+  const upstreamUrl = `${cfg.url}/api/v1/search?query=${encodeURIComponent(query.query.trim().slice(0, 200))}&page=${page}`;
+  await relayForViewer(req, res, upstreamUrl, { headers: seerrHeaders(cfg) });
 }
 
 // Overseerr/Jellyseerr permission bitmask — mirrored here (Seerr has no documented "what
@@ -80,6 +114,10 @@ async function seerrUsers(cfg) {
 // user id for Jellyfin logins (Jellyseerr). null when the account was never imported.
 async function resolveSeerrUser(session, cfg) {
   const users = await seerrUsers(cfg);
+  // The owner (authenticator sign-in) requests as Seerr's first admin user.
+  if (session.provider === 'owner') {
+    return users.filter((u) => (u.permissions || 0) & PERM.ADMIN).sort((a, b) => a.id - b.id)[0] || null;
+  }
   if (session.provider === 'plex' && session.plexAccountId != null) {
     return users.find((u) => u.plexId === session.plexAccountId) || null;
   }
@@ -221,24 +259,24 @@ async function handleCreateRequest(req, res, params, cfg) {
     }
   }
 
-  // Tell any connected tabs (including this requester's own) to re-fetch the
-  // requests list now, rather than waiting on Seerr's webhook round-trip.
-  broadcastSignal('requests-changed');
+  // Refresh the shared list and tell every tab (including this requester's) to re-read it.
+  refreshRequestsSoon();
 
   sendJson(res, 200, { ...primary, also4k });
 }
 
 async function handleMovie(req, res, params, cfg) {
   if (!getVisitorSession(req)) return sendJson(res, 200, lockedMediaDetail());
-  await forward(res, `${cfg.url}/api/v1/movie/${params.id}`, { headers: seerrHeaders(cfg) });
+  await relayForViewer(req, res, `${cfg.url}/api/v1/movie/${params.id}`, { headers: seerrHeaders(cfg) });
 }
 
 async function handleTv(req, res, params, cfg) {
   if (!getVisitorSession(req)) return sendJson(res, 200, lockedMediaDetail());
-  await forward(res, `${cfg.url}/api/v1/tv/${params.id}`, { headers: seerrHeaders(cfg) });
+  await relayForViewer(req, res, `${cfg.url}/api/v1/tv/${params.id}`, { headers: seerrHeaders(cfg) });
 }
 
 module.exports = {
+  refreshRequestsSoon,
   test,
   routes: [
     { method: 'GET', matcher: '/api/seerr/requests', handler: handleRequests },

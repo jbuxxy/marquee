@@ -1,36 +1,679 @@
-#np-map-panel {
-  position: fixed; left: 50%; bottom: 0; transform: translateX(-50%) translateY(100%);
-  width: min(820px, 100vw); height: var(--map-height, 380px); background: var(--bg-elevated);
-  border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0;
-  box-shadow: var(--shadow); z-index: 550; transition: transform 0.3s ease; display: flex; flex-direction: column;
-}
-#np-map-panel.open { transform: translateX(-50%) translateY(0); max-height: var(--map-height, 380px); }
+    /* ── Live Map: panel ──────────────────────────────────────────── */
+    #np-map-panel {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: min(820px, 98vw);
+      background: var(--bg2); border: 1px solid var(--border2);
+      border-bottom: none; border-radius: 16px 16px 0 0;
+      z-index: 199; /* below now-playing-bar (z:200) */
+      max-height: 0; overflow: hidden;
+      transition: max-height 0.38s cubic-bezier(0.16,1,0.3,1),
+                  box-shadow 0.3s;
+      backdrop-filter: blur(14px);
+      display: flex; flex-direction: column;
+      height: var(--map-height, 440px);
+    }
+    #np-map-panel.open {
+      max-height: var(--map-height, 440px);
+      box-shadow: 0 -4px 32px rgba(0,0,0,0.5);
+    }
+    .theme-light-family #np-map-panel { background: rgba(255,255,255,0.88); border-color: var(--border); }
+    .theme-light-family #np-map-panel.open { box-shadow: 0 -4px 24px rgba(0,0,0,0.18); }
 
-#np-map-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: ns-resize; }
-.np-map-mode-wrap { display: flex; gap: 6px; }
-.np-map-mode-btn {
-  background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: 999px;
-  padding: 3px 12px; font-size: 0.78rem; cursor: pointer;
-}
-.np-map-mode-btn.active { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
-.np-network-style-btn {
-  background: transparent; border: 1px solid var(--border); color: var(--text-muted); border-radius: 999px;
-  padding: 3px 12px; font-size: 0.78rem; cursor: pointer;
-}
-.np-map-status { flex: 1; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
-.np-map-close-btn { background: transparent; border: none; color: var(--text-muted); cursor: pointer; }
+    #np-map-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+      border-bottom: 1px solid var(--border2);
+      flex-shrink: 0;
+    }
+    .np-map-mode-wrap { display: flex; gap: 4px; flex-shrink: 0; }
+    .np-map-mode-btn {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border2);
+      color: var(--text-dim); font-size: 0.68rem; font-family: var(--mono);
+      letter-spacing: 0.04em; padding: 3px 9px; border-radius: 20px; cursor: pointer;
+      transition: all 0.18s; display: flex; align-items: center; gap: 4px;
+    }
+    .np-map-mode-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+    .np-map-mode-btn.active { background: rgba(var(--theme-accent-rgb, 41,171,226), 0.14); color: var(--accent); border-color: rgba(var(--theme-accent-rgb, 41,171,226), 0.5); }
+    .theme-light-family .np-map-mode-btn { background: rgba(0,0,0,0.04); border-color: var(--border); }
 
-#np-map-container { flex: 1; position: relative; overflow: hidden; }
-#np-geo-div, #np-network-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .np-map-status {
+      margin-left: auto; font-size: 0.62rem; font-family: var(--mono);
+      color: var(--text-dim); opacity: 0.75;
+      /* The mode buttons and close button are interactive and must stay fully on-screen —
+         this is just a status readout, so it's the one that gives way (truncates) when the
+         header is too narrow, instead of the safe-area padding squeezing the Network button
+         off the edge. */
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .np-map-close-btn {
+      background: none; border: none; cursor: pointer; color: var(--text-dim);
+      font-size: 0.85rem; padding: 2px 6px; border-radius: 6px; line-height: 1;
+      transition: color 0.18s, background 0.18s;
+      flex-shrink: 0;
+    }
+    .np-map-close-btn:hover { color: var(--text-hi); background: rgba(255,255,255,0.08); }
 
-.np-geo-dot {
-  width: 10px; height: 10px; border-radius: 50%; background: rgba(41, 171, 226, 0.9);
-  box-shadow: 0 0 8px rgba(41, 171, 226, 0.8); border: 1px solid #fff;
-}
-.np-geo-dot-home { background: rgba(160, 200, 230, 0.95); }
-.np-geo-dot-group { display: flex; align-items: center; justify-content: center; font-size: 9px; color: #fff; font-weight: 700; }
+    #np-map-container {
+      flex: 1; width: 100%; position: relative;
+      background: var(--bg3);
+    }
+    /* Leaflet attribution minimal styling */
+    #np-map-container .leaflet-control-attribution {
+      font-size: 0.5rem !important; opacity: 0.45; background: transparent !important;
+      color: var(--text-dim) !important;
+    }
+    #np-map-container .leaflet-control-attribution a { color: var(--text-dim) !important; }
 
-.np-geo-popup { display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem; }
-.np-geo-popup-row { display: flex; flex-direction: column; gap: 1px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
-.np-geo-popup-row:last-child { border-bottom: none; padding-bottom: 0; }
-.np-geo-popup-svc { color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase; }
+    /* Network mode canvas */
+    #np-network-canvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+    }
+
+    /* Network map hub icon (orbit/radar/matrix) — orbit.svg's rings/dots are fill/stroke
+       "currentColor" so this can recolor it directly, same idea as .np-geo-server-lottie.
+       Near-white reads clearly against the dark map tiles; against the light tile set it
+       reads flat/washed out, so a darker value is used there instead. */
+    .np-net-hub-lottie svg { color: rgb(243, 243, 243); }
+    .theme-light-family .np-net-hub-lottie svg { color: rgb(40, 44, 52); }
+
+    /* Orbit mode stream label — animated media icon + masked name, DOM
+       overlay positioned over the canvas so it can reuse the marquee's
+       CSS-animated icons (equalizer / TV / book / film strip). */
+    .np-orbit-label-chip {
+      position: absolute;
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 7px 1px 2px;
+      border-radius: 9px;
+      background: rgba(10,10,16,0.78); /* no backdrop blur: it re-ran every frame over the animating canvas */
+      border: 0.5px solid currentColor;
+      cursor: pointer;
+      pointer-events: auto;
+      left: 0; top: 0; /* positioned by transform from js/map/network.js */
+      transition: background 0.15s;
+      z-index: 5; /* stays above the hub icon (z-index:1) regardless of DOM order */
+    }
+    .np-orbit-label-chip:hover { background: rgba(10,10,16,0.88); }
+    .theme-light-family .np-orbit-label-chip { background: rgba(255,255,255,0.75); }
+    .theme-light-family .np-orbit-label-chip:hover { background: rgba(255,255,255,0.92); }
+    .np-orbit-icon-mini {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 11px; height: 14px; flex-shrink: 0; overflow: hidden;
+    }
+    .np-orbit-icon-mini > * { transform: scale(0.55); transform-origin: center; }
+    .np-orbit-label-name {
+      font: 8.5px var(--mono, monospace);
+      color: inherit;
+      white-space: nowrap;
+    }
+
+    /* Matrix-mode floating data-shard card — sits inside the canvas-drawn hex frame;
+       purely visual (pointer-events:none), the canvas owns click/drag for this mode. */
+    .np-matrix-card {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      width: 116px;
+      padding: 3px 10px;
+      /* Opaque enough that each card is a self-contained visual unit — at the old 0.55
+         opacity, overlapping cards blended together and a card's text could read as
+         floating on top of a neighboring card's background instead of being cleanly
+         layered behind/in-front of it as one solid piece. Scan-line texture layered
+         underneath the fill — cheap, static, no per-frame canvas cost — for a circuit-
+         board/CRT read rather than a flat panel. */
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 3px),
+        rgba(8,8,13,0.94);
+      border: 0.5px solid currentColor;
+      /* The hex "data shard" frame lives here now (as a clip-path), not as a separate
+         canvas-drawn shape — canvas is one flat layer that always sits BELOW every DOM
+         element, so a canvas hex frame for the "front" node could never actually cover a
+         DOM card belonging to a "behind" node (DOM always wins), leaving the two halves of
+         each entry unable to consistently stack together as one unit. Putting the frame and
+         the text in the same DOM element fixes that — the whole entry now has one z-index. */
+      clip-path: polygon(7.35% 0%, 92.65% 0%, 100% 50%, 92.65% 100%, 7.35% 100%, 0% 50%);
+      backdrop-filter: blur(2px);
+      /* Ambient glow in the node's own color — box-shadow doesn't respect clip-path (it'd
+         glow in a rectangle, ignoring the hex silhouette), drop-shadow does. Idle state
+         breathes gently so it reads as "alive" tech, not a static label; glitch-* classes
+         below win the cascade (two classes beat one) and take over `animation` while firing. */
+      filter: drop-shadow(0 0 5px currentColor);
+      z-index: 5;
+      animation: matrixIdlePulse 6s ease-in-out infinite alternate;
+    }
+    /* Nested inner hex ring — same silhouette, inset, for a double-frame circuit-board look */
+    .np-matrix-card::before {
+      content: "";
+      position: absolute; inset: 3px;
+      border: 0.5px solid currentColor;
+      opacity: 0.45;
+      clip-path: polygon(7.35% 0%, 92.65% 0%, 100% 50%, 92.65% 100%, 7.35% 100%, 0% 50%);
+      pointer-events: none;
+    }
+    /* Diagonal accent ticks flaring off the card's two flat-top vertices */
+    .np-matrix-card::after {
+      content: "";
+      position: absolute; inset: 0;
+      background:
+        linear-gradient(115deg, currentColor 0 1px, transparent 1.5px) 0 0 / 16% 6px no-repeat,
+        linear-gradient(65deg,  currentColor 0 1px, transparent 1.5px) 100% 0 / 16% 6px no-repeat;
+      opacity: 0.8;
+      pointer-events: none;
+    }
+    @keyframes matrixIdlePulse {
+      from { filter: drop-shadow(0 0 4px currentColor); }
+      to   { filter: drop-shadow(0 0 7px currentColor); }
+    }
+    .np-matrix-row1 { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .np-matrix-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 11px; height: 14px; flex-shrink: 0; overflow: hidden;
+    }
+    .np-matrix-icon > * { transform: scale(0.55); transform-origin: center; }
+    /* Mask + .np-ticker-inner (shared with the compact live bar / wagon wheel) replaces plain
+       ellipsis truncation — text too long to fit scrolls into view instead of cutting off. */
+    .np-matrix-title-mask { overflow: hidden; white-space: nowrap; width: 100%; min-width: 0; }
+    .np-matrix-user {
+      font: 700 8.5px var(--mono, monospace);
+      color: inherit;
+    }
+    .np-matrix-title {
+      font: 7.5px var(--mono, monospace);
+      color: var(--text-dim);
+    }
+    .np-matrix-row1 + .np-matrix-title-mask { margin-top: 1px; }
+    .np-matrix-bar {
+      margin-top: 3px;
+      height: 2.5px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .np-matrix-bar-fill { height: 100%; border-radius: 2px; }
+    .theme-light-family .np-matrix-card {
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.035) 0 1px, transparent 1px 3px),
+        rgba(248,249,252,0.94);
+    }
+    .theme-light-family .np-matrix-bar { background: rgba(0,0,0,0.12); }
+
+    /* Matrix chip glitch — fires in sync with the same node's transmission-line static
+       burst (tickGlitch), so the card and its line corrupt together. Three variants, picked
+       randomly per burst for variety. */
+    .np-matrix-card.glitch-a {
+      animation: matrixGlitchSlice 0.4s steps(1, end) infinite;
+    }
+    @keyframes matrixGlitchSlice {
+      0%, 100% { transform: translate(-50%, -50%); filter: none; clip-path: none; }
+      8%  { transform: translate(calc(-50% - 3px), -50%); clip-path: inset(0 0 65% 0); filter: brightness(2) saturate(0.4); }
+      16% { transform: translate(calc(-50% + 3px), -50%); clip-path: inset(45% 0 30% 0); filter: hue-rotate(40deg); }
+      24% { transform: translate(-50%, -50%); clip-path: none; filter: none; }
+      40% { transform: translate(calc(-50% + 2px), calc(-50% - 2px)); clip-path: inset(70% 0 0 0); filter: brightness(1.8); }
+      48% { transform: translate(calc(-50% - 2px), -50%); clip-path: none; filter: none; }
+      70% { transform: translate(-50%, -50%); clip-path: inset(0 0 0 0); filter: none; }
+    }
+    .np-matrix-card.glitch-b {
+      animation: matrixGlitchStatic 0.22s steps(1, end) infinite;
+    }
+    @keyframes matrixGlitchStatic {
+      0%, 100% { opacity: 1; transform: translate(-50%, -50%); }
+      15% { opacity: 0.15; }
+      18% { opacity: 1; transform: translate(calc(-50% - 4px), -50%); }
+      22% { opacity: 0.3; transform: translate(-50%, -50%); }
+      55% { opacity: 1; }
+      60% { opacity: 0.1; transform: translate(calc(-50% + 4px), -50%); }
+      64% { opacity: 1; transform: translate(-50%, -50%); }
+    }
+    /* Third variant — chromatic-aberration/RGB-split "signal desync", distinct from glitch-a's
+       positional slicing and glitch-b's opacity flicker. drop-shadow(dx dy color) renders a full
+       colored silhouette copy of the card offset by (dx,dy) — same mechanism already used for the
+       ambient glow above, so it composites correctly with this card's hex clip-path with no new
+       markup needed. Paced slower than glitch-a/b so it reads as a distinct, more sustained effect. */
+    .np-matrix-card.glitch-c {
+      animation: matrixGlitchRGB 0.5s steps(1, end) infinite;
+    }
+    @keyframes matrixGlitchRGB {
+      0%, 100% {
+        transform: translate(-50%, -50%);
+        filter: drop-shadow(0 0 5px currentColor);
+        clip-path: polygon(7.35% 0%, 92.65% 0%, 100% 50%, 92.65% 100%, 7.35% 100%, 0% 50%);
+      }
+      10% {
+        filter: drop-shadow(-2px 0 #ff2b4d) drop-shadow(2px 0 #22e6ff) drop-shadow(0 0 5px currentColor);
+        clip-path: inset(0 0 55% 0);
+      }
+      22% {
+        filter: drop-shadow(-3px 0 #ff2b4d) drop-shadow(3px 0 #22e6ff);
+        transform: translate(calc(-50% - 1px), -50%);
+        clip-path: inset(30% 0 20% 0);
+      }
+      32% {
+        filter: drop-shadow(0 0 5px currentColor);
+        transform: translate(-50%, -50%);
+        clip-path: none;
+      }
+      58% {
+        filter: drop-shadow(-2px 0 #ff2b4d) drop-shadow(2px 0 #22e6ff);
+        clip-path: inset(0 0 0 0);
+      }
+      66% { filter: drop-shadow(0 0 5px currentColor); }
+      84% {
+        filter: drop-shadow(2px 0 #ff2b4d) drop-shadow(-2px 0 #22e6ff);
+        transform: translate(calc(-50% + 1px), -50%);
+      }
+      90% {
+        filter: drop-shadow(0 0 5px currentColor);
+        transform: translate(-50%, -50%);
+      }
+    }
+
+    /* Suppress iOS/mobile Safari's default translucent tap-highlight rectangle on every
+       clickable geo-map marker — without this, tapping any marker on a real touch device
+       flashes a faint gray rounded-rect over it that a desktop mouse click never shows,
+       which is invisible in desktop testing/screenshots since it's a touch-only UA effect. */
+    .leaflet-marker-icon.leaflet-interactive {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Map geo dot (Leaflet divIcon) — jellyfin/base. Was hardcoded to a literal blue (plus
+       a separate hand-tuned [data-theme="light"] override) completely independent of the
+       theme system; now reads the same live --jellyfin-rgb custom property
+       applyPlatformPaletteForTheme() already updates everywhere else, so it (and every
+       variant below) repaints instantly on theme switch instead of staying stuck. */
+    .np-geo-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(var(--jellyfin-rgb),0.9), rgba(var(--jellyfin-rgb),0.7));
+      border: 2px solid rgba(255,255,255,0.55);
+      box-shadow: 0 0 10px 3px rgba(var(--jellyfin-rgb),0.65), 0 0 22px 6px rgba(var(--jellyfin-rgb),0.25);
+      animation: geopulse 2.2s ease-out infinite;
+    }
+    @keyframes geopulse {
+      0%   { box-shadow: 0 0 8px 2px rgba(var(--jellyfin-rgb),0.7), 0 0 0 0 rgba(var(--jellyfin-rgb),0.5); }
+      60%  { box-shadow: 0 0 8px 2px rgba(var(--jellyfin-rgb),0.7), 0 0 0 12px rgba(var(--jellyfin-rgb),0); }
+      100% { box-shadow: 0 0 8px 2px rgba(var(--jellyfin-rgb),0.7), 0 0 0 0 rgba(var(--jellyfin-rgb),0); }
+    }
+    /* Neutral silver-blue — reserved for the server/hub marker only, distinct from
+       every platform (orange/blue) and media-type (gold/amber/green/purple) color. */
+    .np-geo-server-dot {
+      width: 14px; height: 14px; border-radius: 4px;
+      background: radial-gradient(circle at 40% 35%, rgba(210,225,240,0.95), rgba(160,200,230,0.8));
+      border: 2px solid rgba(255,255,255,0.55);
+      box-shadow: 0 0 10px 3px rgba(160,200,230,0.7), 0 0 24px 8px rgba(160,200,230,0.3);
+      animation: serverpulse 3s ease-in-out infinite;
+    }
+    @keyframes serverpulse {
+      0%, 100% { box-shadow: 0 0 10px 3px rgba(160,200,230,0.7), 0 0 20px 6px rgba(160,200,230,0.2); }
+      50%       { box-shadow: 0 0 14px 5px rgba(160,200,230,0.9), 0 0 30px 10px rgba(160,200,230,0.4); }
+    }
+    .theme-light-family .np-geo-server-dot { background: radial-gradient(circle at 40% 35%, #c8dcf0, #6a8caa); box-shadow: 0 0 10px 3px rgba(90,120,150,0.7); }
+
+    /* Server dot wrapper with stream count badge */
+    .np-geo-server-wrap {
+      position: relative;
+      width: 14px; height: 14px;
+    }
+    .np-geo-server-badge {
+      position: absolute;
+      top: -8px; right: -10px;
+      background: rgba(160,200,230,0.9);
+      color: #08080d;
+      font-size: 9px; font-weight: 700; font-family: var(--mono);
+      border-radius: 8px;
+      padding: 1px 4px;
+      line-height: 1.3;
+      pointer-events: none;
+      box-shadow: 0 0 6px 2px rgba(160,200,230,0.45);
+      white-space: nowrap;
+    }
+    .np-geo-server-wrap.expanded-group .np-geo-server-badge {
+      display: none;
+    }
+    /* Expanded home marker — same pulsing signal animation as the network map's hub.
+       Leaflet's own leaflet.css defines .leaflet-div-icon { background:#fff; border:1px
+       solid #666 } — it's loaded at runtime AFTER this stylesheet, so on tied specificity
+       it wins the cascade and leaves a faint white box behind the icon unless overridden
+       with !important here. */
+    .leaflet-marker-icon.np-geo-server-wrap-lottie {
+      width: 30px; height: 22px;
+      background: transparent !important;
+      border: none !important;
+      /* iOS/mobile Safari draws a translucent gray rectangle over a tapped clickable
+         element by default (-webkit-tap-highlight-color) until release/scroll. The network
+         map's hub never shows this because it's pointer-events:none (never tappable) — this
+         marker IS clickable (opens the wagon wheel), so without this it flashes a faint
+         rounded-rect "background" on every tap that a desktop mouse click never triggers. */
+      -webkit-tap-highlight-color: transparent;
+    }
+    .np-geo-server-lottie {
+      display: block;
+      width: 30px; height: 22px;
+      pointer-events: none;
+      background: transparent !important;
+      /* No drop-shadow filter here (unlike the network map's hub) — against the map tiles'
+         busier, lighter-than-black background, the filter's soft rectangular render-buffer
+         edge became visible as a faint glowing box around the icon. The asset already renders
+         plenty bright on its own without it (confirmed while preparing this asset); this
+         avoids the artifact instead of trying to mask it with more layers. */
+    }
+    /* Now an SVG we own (fill="currentColor" baked into the asset), so recoloring per theme
+       is a plain color instead of the brightness/contrast filter this used to need when the
+       icon was rendered by the dotlottie-wc component and couldn't be touched directly.
+       Near-white reads clearly against the dark map tiles; against the light tile set it
+       reads flat/washed out, so a darker value is used there instead. */
+    .np-geo-server-lottie svg { color: rgb(252, 252, 252); }
+    .theme-light-family .np-geo-server-lottie svg { color: rgb(40, 44, 52); }
+    .np-geo-dot.np-geo-dot-group.expanded-group .np-geo-group-count {
+      display: none;
+    }
+
+    /* Click-to-inspect popup */
+    .np-inspect-popup .leaflet-popup-content-wrapper {
+      background: rgba(12,14,22,0.94);
+      border: 1px solid rgba(var(--theme-accent-rgb, 41,171,226), 0.25);
+      border-radius: 10px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.6), 0 0 12px rgba(var(--theme-accent-rgb, 41,171,226), 0.15);
+      color: var(--text-hi);
+      padding: 0;
+    }
+    .theme-light-family .np-inspect-popup .leaflet-popup-content-wrapper {
+      background: rgba(245,247,252,0.96);
+      border-color: rgba(26,143,200,0.3);
+    }
+    .np-inspect-popup .leaflet-popup-tip-container { display: none; }
+    .np-inspect-popup .leaflet-popup-content { margin: 0; }
+    .np-inspect-container-multi {
+      display: flex;
+      flex-direction: column;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .np-inspect-divider {
+      height: 0.5px;
+      background: rgba(var(--theme-accent-rgb, 41,171,226), 0.18);
+      margin: 0 12px;
+      flex-shrink: 0;
+    }
+    .np-inspect-card {
+      position: relative;
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; min-width: 160px;
+    }
+    .np-inspect-platform-icon {
+      position: absolute;
+      right: 10px;
+      bottom: 8px;
+      width: 12px;
+      height: 12px;
+      opacity: 0.65;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .clickable-inspect-card:hover .np-inspect-platform-icon {
+      opacity: 0.95;
+      transform: scale(1.08);
+    }
+    .np-inspect-thumb {
+      width: 44px; height: 62px;
+      border-radius: 5px; object-fit: cover; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .np-inspect-thumb.np-inspect-thumb-square {
+      height: 44px;
+    }
+    .np-inspect-no-thumb {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      background: rgba(255,255,255,0.06);
+    }
+    .theme-light-family .np-inspect-thumb { border-color: rgba(0,0,0,0.12); }
+    .theme-light-family .np-inspect-no-thumb { background: rgba(0,0,0,0.05); }
+    .np-inspect-thumb-wrap { position: relative; flex-shrink: 0; }
+    .np-media-badge {
+      position: absolute; top: 3px; left: 3px;
+      width: 15px; height: 15px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.6);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .theme-light-family .np-media-badge { background: rgba(255,255,255,0.72); }
+    .np-inspect-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-right: 18px; }
+    .np-inspect-title {
+      font-size: 0.7rem; font-weight: 600; color: var(--text-hi);
+      white-space: normal; line-height: 1.35;
+    }
+    .np-inspect-user { font-size: 0.6rem; color: var(--accent); font-family: var(--mono); }
+    .np-inspect-city { font-size: 0.58rem; color: var(--text-dim); margin-top: 2px; }
+    .np-inspect-city i { margin-right: 2px; }
+
+    /* Plex dot — platform-primary: plex/jellyfin color the dot, music/audiobook
+       always override regardless of platform — mirrors the orbit map's streamColorRGB().
+       Now reads the live --plex-rgb/--music-rgb/--audiobook-rgb vars (same ones
+       applyPlatformPaletteForTheme() updates) instead of hardcoded literals. */
+    .np-geo-dot.np-geo-dot-plex {
+      background: radial-gradient(circle at 35% 35%, rgba(var(--plex-rgb),0.9), rgba(var(--plex-rgb),0.75));
+      border-color: rgba(255,255,255,0.55);
+      box-shadow: 0 0 10px 3px rgba(var(--plex-rgb),0.65), 0 0 22px 6px rgba(var(--plex-rgb),0.25);
+      animation: geopulse-plex 2.2s ease-out infinite;
+    }
+    @keyframes geopulse-plex {
+      0%   { box-shadow: 0 0 8px 2px rgba(var(--plex-rgb),0.7), 0 0 0 0 rgba(var(--plex-rgb),0.5); }
+      60%  { box-shadow: 0 0 8px 2px rgba(var(--plex-rgb),0.7), 0 0 0 12px rgba(var(--plex-rgb),0); }
+      100% { box-shadow: 0 0 8px 2px rgba(var(--plex-rgb),0.7), 0 0 0 0 rgba(var(--plex-rgb),0); }
+    }
+    /* Jellyfin dot — explicit alias of the base .np-geo-dot look, so platform
+       assignment doesn't rely on "no modifier class" being implicitly Jellyfin */
+    .np-geo-dot.np-geo-dot-jellyfin {
+      background: radial-gradient(circle at 35% 35%, rgba(var(--jellyfin-rgb),0.9), rgba(var(--jellyfin-rgb),0.7));
+      border-color: rgba(255,255,255,0.55);
+      box-shadow: 0 0 10px 3px rgba(var(--jellyfin-rgb),0.65), 0 0 22px 6px rgba(var(--jellyfin-rgb),0.25);
+      animation: geopulse 2.2s ease-out infinite;
+    }
+    /* Music dot — universal content-type override, independent of platform */
+    .np-geo-dot.np-geo-dot-music {
+      background: radial-gradient(circle at 35% 35%, rgba(var(--music-rgb),0.9), rgba(var(--music-rgb),0.75));
+      border-color: rgba(255,255,255,0.55);
+      box-shadow: 0 0 10px 3px rgba(var(--music-rgb),0.65), 0 0 22px 6px rgba(var(--music-rgb),0.25);
+      animation: geopulse-music 2.2s ease-out infinite;
+    }
+    @keyframes geopulse-music {
+      0%   { box-shadow: 0 0 8px 2px rgba(var(--music-rgb),0.7), 0 0 0 0 rgba(var(--music-rgb),0.5); }
+      60%  { box-shadow: 0 0 8px 2px rgba(var(--music-rgb),0.7), 0 0 0 12px rgba(var(--music-rgb),0); }
+      100% { box-shadow: 0 0 8px 2px rgba(var(--music-rgb),0.7), 0 0 0 0 rgba(var(--music-rgb),0); }
+    }
+    /* Audiobook dot — universal content-type override, independent of platform */
+    .np-geo-dot.np-geo-dot-abs {
+      background: radial-gradient(circle at 35% 35%, rgba(var(--audiobook-rgb),0.9), rgba(var(--audiobook-rgb),0.75));
+      border-color: rgba(255,255,255,0.55);
+      box-shadow: 0 0 10px 3px rgba(var(--audiobook-rgb),0.65), 0 0 22px 6px rgba(var(--audiobook-rgb),0.25);
+      animation: geopulse-abs 2.2s ease-out infinite;
+    }
+    @keyframes geopulse-abs {
+      0%   { box-shadow: 0 0 8px 2px rgba(var(--audiobook-rgb),0.7), 0 0 0 0 rgba(var(--audiobook-rgb),0.5); }
+      60%  { box-shadow: 0 0 8px 2px rgba(var(--audiobook-rgb),0.7), 0 0 0 12px rgba(var(--audiobook-rgb),0); }
+      100% { box-shadow: 0 0 8px 2px rgba(var(--audiobook-rgb),0.7), 0 0 0 0 rgba(var(--audiobook-rgb),0); }
+    }
+
+    @media (max-width: 600px) {
+      #np-map-panel {
+        width: 100%; border-radius: 14px 14px 0 0;
+        height: var(--map-height, 55vh);
+      }
+      #np-map-panel.open {
+        max-height: var(--map-height, 55vh);
+      }
+      /* Desktop's 3px/9px padding + 0.68rem text is a ~21px-tall hit target. Bigger
+         padding/text + more gap between the two pill buttons so an imprecise tap doesn't
+         land on the neighboring mode instead. */
+      .np-map-mode-wrap { gap: 8px; }
+      .np-map-mode-btn { padding: 9px 14px; font-size: 0.74rem; }
+    }
+
+    /* ── Wagon Wheel Popup Styles ── */
+    .np-wagon-popup {
+      pointer-events: none;
+      margin-bottom: 0 !important;
+    }
+    .np-wagon-popup .leaflet-popup-tip-container {
+      display: none !important;
+    }
+    .np-wagon-popup .leaflet-popup-content-wrapper {
+      background: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      pointer-events: none;
+    }
+    .np-wagon-popup .leaflet-popup-content {
+      margin: 0 !important;
+      pointer-events: none;
+    }
+    .np-inspect-wagon-wheel {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      pointer-events: none;
+      transform-origin: 50% 50%;
+      animation: wagonSpinIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .np-inspect-wagon-wheel.closing {
+      animation: wagonSpinOut 0.3s cubic-bezier(0.55, 0, 1, 0.45) both;
+    }
+    .np-inspect-wagon-wheel.closing .np-wagon-center-anchor {
+      pointer-events: none;
+    }
+    @keyframes wagonSpinIn {
+      0%   { transform: scale(0.1) rotate(-200deg); opacity: 0; }
+      70%  { transform: scale(1.04) rotate(8deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    @keyframes wagonSpinOut {
+      0%   { transform: scale(1) rotate(0deg); opacity: 1; }
+      100% { transform: scale(0.1) rotate(200deg); opacity: 0; }
+    }
+    /* Cards fly outward from the shared center point (using each card's own --dx/--dy offset,
+       set inline per card) in addition to the whole-wheel spin above, rather than just scaling
+       uniformly with the container — gives a genuine "move in/out" feel, not just spin+fade. */
+    .np-wagon-card-wrapper.wagon-card-entering {
+      animation: wagonCardFlyIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes wagonCardFlyIn {
+      0%   { transform: translate(-50%, -50%) translate(calc(-1 * var(--dx, 0px)), calc(-1 * var(--dy, 0px))) scale(0.2); opacity: 0; }
+      100% { transform: translate(-50%, -50%) translate(0, 0) scale(1); opacity: 1; }
+    }
+    .np-inspect-wagon-wheel.closing .np-wagon-card-wrapper {
+      animation: wagonCardFlyOut 0.3s cubic-bezier(0.55, 0, 1, 0.45) both;
+      pointer-events: none;
+    }
+    @keyframes wagonCardFlyOut {
+      0%   { transform: translate(-50%, -50%) translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -50%) translate(calc(-1 * var(--dx, 0px)), calc(-1 * var(--dy, 0px))) scale(0.2); opacity: 0; }
+    }
+    .np-wagon-svg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1; /* below .np-wagon-card-wrapper's z-index:10, so the connecting lines tuck behind the cards */
+    }
+    .np-wagon-card-wrapper {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      background: rgba(18, 18, 24, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 0.5px solid rgba(var(--theme-accent-rgb, 41,171,226), 0.38);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      z-index: 10;
+      pointer-events: auto;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.15s ease;
+    }
+    .np-wagon-card-wrapper:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+      border-color: rgba(var(--theme-accent-rgb, 41,171,226), 0.65);
+    }
+    .theme-light-family .np-wagon-card-wrapper { background: rgba(248,249,252,0.94); border-color: rgba(var(--theme-accent-rgb, 41,171,226), 0.3); }
+    .theme-light-family .np-wagon-card-wrapper:hover { border-color: rgba(var(--theme-accent-rgb, 41,171,226), 0.55); }
+    .theme-light-family .np-wagon-thumb { border-color: rgba(0,0,0,0.12); }
+
+    /* Fixed-footprint wagon-wheel card — same size for every entry regardless of title
+       length; overflowing text scrolls via the shared .np-ticker-inner marquee mechanism
+       instead of wrapping/growing the card. */
+    .np-wagon-card {
+      position: relative;
+      display: flex; align-items: center; gap: 8px;
+      width: 176px; height: 64px;
+      padding: 8px 10px;
+      box-sizing: border-box;
+    }
+    .np-wagon-thumb {
+      width: 38px; height: 52px;
+      border-radius: 4px; object-fit: cover; flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .np-wagon-thumb.np-wagon-thumb-square { height: 38px; }
+    .np-wagon-thumb-wrap { position: relative; flex-shrink: 0; }
+    .np-wagon-media-badge {
+      position: absolute; top: 2px; left: 2px;
+      width: 12px; height: 12px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.6);
+      border-radius: 3px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .theme-light-family .np-wagon-media-badge { background: rgba(255,255,255,0.72); }
+    /* Paused freeze for animatedThumbIcon() (js/map/geo.js) — shared by both the
+       wagon-wheel card badges above and the regular inspect-card badges/no-thumb
+       icons (.np-media-badge / .np-inspect-no-thumb), same intent as #np-icon.is-paused
+       in the marquee and .np-expand-row.is-paused .np-expand-icon * in expanded rows.
+       Explicit per-icon-type targets, not a blanket `*` — a universal selector here
+       loses the specificity fight against the icons' own animated-element rules
+       (.np-eq span:nth-child(N) etc. carry a class+pseudo-class+element, edging out
+       a bare `.np-animated-thumb-icon.is-paused *`'s class+class), and `*` never
+       matches ::before/::after in the first place, which is how .np-tv's static
+       animation is actually driven. */
+    .np-animated-thumb-icon.is-paused .np-eq span,
+    .np-animated-thumb-icon.is-paused .np-play span,
+    .np-animated-thumb-icon.is-paused .np-note,
+    .np-animated-thumb-icon.is-paused .np-tv::before {
+      animation-play-state: paused;
+    }
+    .np-wagon-info {
+      display: flex; flex-direction: column; gap: 2px;
+      min-width: 0; flex: 1; padding-right: 14px;
+    }
+    .np-wagon-title-mask { overflow: hidden; white-space: nowrap; width: 100%; }
+    .np-wagon-title { font-size: 0.68rem; font-weight: 600; color: var(--text-hi); }
+    .np-wagon-sub   { font-size: 0.56rem; color: var(--text-dim); font-family: var(--mono); }
+    .np-wagon-user  { font-size: 0.58rem; color: var(--accent); font-family: var(--mono); margin-top: 1px; }
+
+    /* ── Group dot marker styles ── */
+    /* Groups always render in the neutral server color, regardless of which platforms
+       or media types they contain — matches the orbit map's group node shape, where the
+       outline is neutral and only individual (single-stream) markers carry platform color. */
+    .np-geo-dot.np-geo-dot-group {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #08080d;
+      font-family: var(--mono);
+      background: radial-gradient(circle at 35% 35%, rgba(210,225,240,0.95), rgba(160,200,230,0.85));
+      border: 1.5px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 12px rgba(160, 200, 230, 0.6), 0 0 24px rgba(160, 200, 230, 0.3);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+    .np-geo-dot.np-geo-dot-group:hover {
+      transform: scale(1.15);
+      box-shadow: 0 0 16px rgba(160, 200, 230, 0.8), 0 0 32px rgba(160, 200, 230, 0.5);
+    }
+    .np-geo-group-count {
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }

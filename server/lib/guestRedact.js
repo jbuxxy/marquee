@@ -84,6 +84,9 @@ function sanitizeSeerrRequestsForGuest(data) {
     ...data,
     results: data.results.map((r) => ({
       id: r.id,
+      _locked: true,
+      type: r.type === 'tv' ? 'tv' : 'movie',
+      is4k: !!r.is4k,
       status: r.status,
       media: r.media
         ? {
@@ -150,7 +153,7 @@ function sanitizeJellyfinLatestForGuest(items) {
 // is identifying on its own.
 function sanitizeAbsSessionObject(s) {
   return {
-    id: s.id, userId: s.userId,
+    id: redactId(s.id), username: stableAnonName(s.username || s.userId),
     displayTitle: 'Hidden Title', displayAuthor: null,
     libraryItem: s.libraryItem?.media?.metadata
       ? { media: { metadata: { title: 'Hidden Title', authorName: null, authors: null } } }

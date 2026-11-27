@@ -190,6 +190,7 @@ async function handleMoviesTvRecommendations(res, session) {
   if (!configStore.isServiceConfigured('seerr')) return sendJson(res, 200, { movies: [], tv: [] });
   if (session.provider === 'plex' && !configStore.isServiceConfigured('plex')) return sendJson(res, 200, { movies: [], tv: [] });
   if (session.provider === 'jellyfin' && !configStore.isServiceConfigured('jellyfin')) return sendJson(res, 200, { movies: [], tv: [] });
+  if (session.provider === 'owner' && !session.plexToken) return sendJson(res, 200, { movies: [], tv: [] });
 
   const accountKey = `${session.provider}:${session.username}`;
   let entry = recommendationCache.get(accountKey);

@@ -96,8 +96,26 @@ class ConfigStore {
     await this.persist();
   }
 
+  // Once the database is up (server/lib/store.js), settings live there as one JSON document.
+  // On the first start with a database, an existing settings.json is imported and renamed
+  // settings.json.imported. Without a store attached (tests, tools) the file is used.
+  async attachStore(store) {
+    let doc = await store.getMeta('settings');
+    if (doc === undefined) {
+      doc = readJson(SETTINGS_PATH) || {};
+      await store.setMeta('settings', doc);
+      if (fs.existsSync(SETTINGS_PATH)) {
+        fs.renameSync(SETTINGS_PATH, `${SETTINGS_PATH}.imported`);
+        logger.log(`imported settings.json into the ${store.storeKind()} database (kept as settings.json.imported)`);
+      }
+    }
+    this.persisted = doc || {};
+    this.store = store;
+  }
+
   async persist() {
-    await atomicWriteJson(SETTINGS_PATH, this.persisted, 0o600);
+    if (this.store) await this.store.setMeta('settings', this.persisted);
+    else await atomicWriteJson(SETTINGS_PATH, this.persisted, 0o600);
   }
 
   isServiceConfigured(serviceKey) {
