@@ -1,7 +1,7 @@
 const { fetchJson } = require('../lib/httpProxy');
 const { sendJson } = require('../lib/http');
 const { configStore } = require('../config');
-const logger = require('../lib/logger');
+const { swrCache } = require('../lib/swr');
 
 // AUDIOBOOK RECOMMENDATIONS — straight from Llibro's recommendations feed
 // (GET /api/recommendations, X-Api-Key). Llibro builds them from Audible's own lists:
@@ -19,10 +19,8 @@ const RECOMMENDATIONS_CACHE_MS = 30 * 60 * 1000;
 // starts takes a few seconds of Audible lookups.
 const LLIBRO_TIMEOUT_MS = 60 * 1000;
 
-const cache = new Map(); // key -> { items, basedOnBooks, computedAt }
-const inFlight = new Map(); // key -> Promise
-
-async function computeAudiobookRecommendations(plexId) {
+async function computeAudiobookRecommendations(key) {
+  const plexId = key.startsWith('plex:') ? key.slice(5) : '';
   const llibro = configStore.resolved().services.llibro;
   const q = plexId ? `?plexId=${encodeURIComponent(plexId)}` : '';
   const data = await fetchJson(`${llibro.url.replace(/\/+$/, '')}/api/recommendations${q}`, {
@@ -42,38 +40,22 @@ async function computeAudiobookRecommendations(plexId) {
   return { items, basedOnBooks: (data?.basedOn || []).slice(0, 3) };
 }
 
+// An empty or failed answer (Llibro restarting, still building its shelves) keeps the last
+// good list and is retried in a few minutes, rather than served empty for the whole period.
+const audiobookRecs = swrCache({
+  ttl: RECOMMENDATIONS_CACHE_MS,
+  compute: computeAudiobookRecommendations,
+  isValid: (v) => Array.isArray(v?.items) && v.items.length > 0,
+  label: 'audiobook recommendations from Llibro',
+});
+
 async function handleAudiobookRecommendations(res, session) {
   if (!configStore.isServiceConfigured('llibro')) {
     return sendJson(res, 200, { items: [], basedOnBooks: [] });
   }
   const plexId = session?.plexAccountId ? String(session.plexAccountId) : '';
-  const key = plexId ? `plex:${plexId}` : 'household';
-  let entry = cache.get(key);
-  if (!entry || Date.now() - entry.computedAt > RECOMMENDATIONS_CACHE_MS) {
-    let p = inFlight.get(key);
-    if (!p) {
-      p = (async () => {
-        try {
-          const computed = await computeAudiobookRecommendations(plexId);
-          // An empty answer keeps the last good list (Llibro was briefly unreachable).
-          if (!computed.items.length && cache.get(key)?.items.length) return cache.get(key);
-          return { ...computed, computedAt: Date.now() };
-        } catch (err) {
-          logger.warn('audiobook recommendations from Llibro:', err.message);
-          return cache.get(key) || { items: [], basedOnBooks: [], computedAt: 0 };
-        }
-      })().finally(() => inFlight.delete(key));
-      inFlight.set(key, p);
-    }
-    entry = await p;
-    cache.set(key, entry);
-  }
-  sendJson(res, 200, { items: entry.items, basedOnBooks: entry.basedOnBooks });
+  const entry = await audiobookRecs.get(plexId ? `plex:${plexId}` : 'household');
+  sendJson(res, 200, { items: entry?.items || [], basedOnBooks: entry?.basedOnBooks || [] });
 }
 
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, rec] of cache) if (now - rec.computedAt > 24 * 60 * 60 * 1000) cache.delete(key);
-}, 60 * 60 * 1000).unref();
-
-module.exports = { handleAudiobookRecommendations };
+module.exports = { handleAudiobookRecommendations, audiobookRecs };

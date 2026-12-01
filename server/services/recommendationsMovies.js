@@ -46,15 +46,33 @@ async function fetchPlexNowPlayingSeeds(token, username) {
 const plexAccountIdCache = new Map(); // username -> { id, ts }
 const PLEX_ACCOUNT_ID_CACHE_MS = 60 * 60 * 1000;
 
-async function resolvePlexAccountId(session) {
-  const cached = plexAccountIdCache.get(session.username);
-  if (cached && Date.now() - cached.ts < PLEX_ACCOUNT_ID_CACHE_MS) return cached.id;
+let plexOwnerName = { name: null, ts: 0 };
+async function loadPlexAccounts() {
   const plex = plexCfg();
   const data = await fetchJson(`${plex.url}/accounts?X-Plex-Token=${plex.token}`).catch(() => null);
   for (const a of data?.MediaContainer?.Account ?? []) {
     plexAccountIdCache.set(a.name, { id: a.id, ts: Date.now() });
+    if (Number(a.id) === 1) plexOwnerName = { name: a.name, ts: Date.now() };
   }
+}
+
+async function resolvePlexAccountId(session) {
+  // The owner's authenticator sign-in carries the server's own Plex token, and its
+  // username is just a display label, not a Plex account. The server owner's local
+  // account is always id 1 (the account that set the server up).
+  if (session.provider === 'owner') return session.plexToken ? 1 : null;
+  const cached = plexAccountIdCache.get(session.username);
+  if (cached && Date.now() - cached.ts < PLEX_ACCOUNT_ID_CACHE_MS) return cached.id;
+  await loadPlexAccounts();
   return plexAccountIdCache.get(session.username)?.id ?? null;
+}
+
+// The name Plex shows for a session's plays: the owner's real Plex account name for the
+// owner sign-in, else the visitor's own username.
+async function plexNameFor(session) {
+  if (session.provider !== 'owner') return session.username;
+  if (!plexOwnerName.name || Date.now() - plexOwnerName.ts > PLEX_ACCOUNT_ID_CACHE_MS) await loadPlexAccounts();
+  return plexOwnerName.name;
 }
 
 async function fetchPlexWatchHistorySeeds(token, nowPlaying, accountId) {
@@ -197,7 +215,7 @@ async function handleMoviesTvRecommendations(res, session) {
 
   const nowPlaying = session.provider === 'jellyfin'
     ? { movieSeeds: [], showSeeds: [] }
-    : await fetchPlexNowPlayingSeeds(session.plexToken, session.username);
+    : await fetchPlexNowPlayingSeeds(session.plexToken, await plexNameFor(session));
   const nowPlayingKey = JSON.stringify([
     ...nowPlaying.movieSeeds.map((s) => s.title).sort(),
     ...nowPlaying.showSeeds.map((s) => s.title).sort(),
@@ -253,4 +271,4 @@ setInterval(() => {
   for (const [key, rec] of recommendationCache) if (now - rec.computedAt > 24 * 60 * 60 * 1000) recommendationCache.delete(key);
 }, 60 * 60 * 1000).unref();
 
-module.exports = { handleMoviesTvRecommendations, resolvePlexAccountId };
+module.exports = { handleMoviesTvRecommendations, resolvePlexAccountId, plexNameFor };

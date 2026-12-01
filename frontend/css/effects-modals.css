@@ -90,13 +90,18 @@
     /* In light theme boost visibility of bottom bar elements */
     .theme-light-family .bottom-link { opacity: 0.75; }
     .theme-light-family .bottom-link:hover { opacity: 1; }
-    .theme-light-family .bottom-bar .bottom-link,
+    /* (Links: their text and glyphs, not image logos, which a dark shadow turns into a
+       smudged box.) */
+    .theme-light-family .bottom-bar .bottom-link > :not(.bar-link-logo),
+    .theme-light-family .bottom-bar .bar-link-logo > i,
     .theme-light-family .bottom-bar .theme-btn,
     .theme-light-family .bottom-bar .seasonal-btn,
     .theme-light-family .bottom-bar .anon-btn,
     .theme-light-family .bottom-bar .cmd-bar-btn,
     .theme-light-family .bottom-bar .np-revive,
     .theme-light-family .bottom-bar #last-refresh { filter: drop-shadow(0 1px 4px rgba(0,0,0,0.7)) drop-shadow(0 2px 8px rgba(0,0,0,0.4)); }
+    /* Image logos get a lighter version of the same shadow, so they sit with the rest. */
+    .theme-light-family .bottom-bar .bar-link-logo > img { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)) drop-shadow(0 2px 5px rgba(0,0,0,0.18)); }
 
 
     /* ── GUEST MODE — locked/disabled controls ──────────────────── */
@@ -425,7 +430,7 @@
 
     /* ── Signed-in indicator (bottom bar) — purely informational now (icon + username);
        sign-in/sign-out lives in #mq-corner-action below. */
-    #mq-signed-in[hidden], #mq-signed-in-divider[hidden] { display: none; }
+    #mq-signed-in[hidden], #mq-signed-in-divider[hidden], #mq-apps-btn[hidden], #mq-apps-divider[hidden] { display: none !important; }
     #mq-signed-in { display: flex; align-items: center; gap: 6px; opacity: 0.55; }
     #mq-signed-in i.ti-user-check { color: var(--online); }
     /* Text-only info line — not useful on a narrow bar, and the sign-out action itself

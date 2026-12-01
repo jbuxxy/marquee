@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════════════
 // NEW RECOMMENDATIONS CAROUSEL — Seerr/TMDB "similar to your watch history"
-// suggestions (see proxy.js), filtered server-side to titles not already in
+// suggestions (server/services/recommendationsMovies.js), filtered server-side to titles not already in
 // the library. Every card here is something to request, so it always opens
 // Seerr — there's no "available" case to branch on any more.
 // ════════════════════════════════════════════════════════════════════
@@ -9,13 +9,14 @@ let recommendationsData = null; // { movies:[...], tv:[...], basedOnMovie, based
 // switchRecPill()) rather than eagerly like movies/tv — bundling it into the
 // eagerly-fetched bootstrap fetch below would badly delay/skeleton-lock a page
 // load that never even looks at that pill. Music is lazy for the same reason,
-// (the music pill has no source on this site and stays hidden).
-let recMusicData = null;      // unused: there is no music recommendation source
+// even though DJ Llama's own recommendations endpoint is fast and server-cached
+// (server/services/recommendationsMusic.js) -- no need to fetch it before its pill is seen.
+let recMusicData = null;      // { artists:[...], basedOnArtists:[...] } | null -- DJ Llama's own recommendation queue
 let recAudiobooksData = null; // { items:[...], basedOnBooks:[...] } | null
 let recActiveBucket = "movies";
 
 // Whether this session can auto-approve its own Seerr requests (server-resolved —
-// proxy.js's resolveSeerrCapabilities, ADMIN/AUTO_APPROVE/AUTO_APPROVE_MOVIE|TV) — decides
+// server/services/seerr.js's resolveSeerrCapabilities, ADMIN/AUTO_APPROVE/AUTO_APPROVE_MOVIE|TV) — decides
 // whether a request card's button opens the profile/root-folder picker
 // (js/feature/seerr-request-picker.js) or the plain confirmation modal. Keyed the same
 // way the button's own data-media-type is ("movie"/"tv", not the bucket's "movies"/"tv").
@@ -102,7 +103,7 @@ function recRequestButtonHTML(bucket, tmdbId, safeTitle) {
 // the auto-approve picker (js/feature/seerr-request-picker.js). overrides (serverId/
 // profileId/rootFolder/is4k) are only ever honored server-side for sessions that can
 // actually auto-approve; anyone else's get silently dropped there regardless of what's
-// sent here (see /api/seerr/request in proxy.js) — that's the real privilege boundary,
+// sent here (see /api/seerr/request in server/services/seerr.js) — that's the real privilege boundary,
 // this file just never has a reason to populate them for the plain confirm path.
 async function postSeerrRequest(mediaType, tmdbId, overrides = {}) {
   try {
@@ -148,7 +149,7 @@ function markCardRequested(btn) {
 }
 
 // Sessions that can auto-approve their own Seerr requests (resolveSeerrCapabilities in
-// proxy.js — ADMIN/AUTO_APPROVE/AUTO_APPROVE_MOVIE|TV) get the server/profile/root-folder
+// server/services/seerr.js — ADMIN/AUTO_APPROVE/AUTO_APPROVE_MOVIE|TV) get the server/profile/root-folder
 // picker (js/feature/seerr-request-picker.js) since opening it already IS a deliberate
 // confirmation step. Everyone else gets a plain confirmation modal instead — a two-tap
 // inline confirm was tried first, but a precise double-tap on a 22px icon is a bad time
@@ -240,7 +241,35 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 });
 
-function recMusicItemHTML() { return ""; }
+// The Music pill is DJ Llama's own recommendation queue (scored against the whole library
+// and taste profile; /api/recommendations/music → DJ Llama's
+// /api/v1/integrations/recommendations), shown when a DJ Llama app is connected (Apps →
+// Requesters). Each card links straight to that album or artist on DJ Llama, where it
+// can be requested -- like Llibro's audiobook cards.
+function recMusicItemHTML(item) {
+  const albumSafe = escapeHtml(item.album || "");
+  const nameSafe = escapeHtml(item.artist || "");
+  // carousel-cover-external: no resizable endpoint behind this URL, so the pixel theme's
+  // blocky look comes from pixelateExternalCovers() (js/ui/theme-logo.js).
+  const cover = typeof item.coverUrl === "string" && /^https?:\/\//.test(item.coverUrl) ? item.coverUrl : "";
+  const imgTag = cover
+    ? `<img class="carousel-cover carousel-cover-external" src="${escapeHtml(cover)}" alt="${albumSafe}" loading="lazy" data-img-fallback="fail-item">`
+    : "";
+  const mbid = (v) => (typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+  const href = (item.kind === "album" && mbid(item.releaseGroupMbid))
+    ? webLink(DJLLAMA_WEB, `/requests/album/${item.releaseGroupMbid}`)
+    : mbid(item.artistMbid)
+      ? webLink(DJLLAMA_WEB, `/requests/artist/${item.artistMbid}`)
+      : webLink(DJLLAMA_WEB, "/discover");
+  // No .music/.movies/.tv class: a plain external link, never picked up by deeplink.js.
+  return `
+    <a class="carousel-item rec-request-item square${!cover ? " img-failed" : ""}"
+       ${href ? `href="${escapeHtml(href)}" target="_blank" rel="noopener"` : ""} title="${nameSafe}${albumSafe ? ` — ${albumSafe}` : ""}">
+      ${imgTag}
+      <div class="carousel-cover-placeholder"><i class="ti ti-sparkles"></i></div>
+      <div class="carousel-title">${nameSafe}${albumSafe ? `<br>${albumSafe}` : ""}</div>
+    </a>`;
+}
 
 // Audiobook recommendations come from Llibro (server/services/recommendationsAudiobooks.js),
 // and each card opens that book in Llibro (#/discover?asin=…), ready to request.
@@ -285,7 +314,9 @@ function recAudiobookItemHTML(item) {
 // "Based on your watching/listening of ___, ___ and ___" — credits up to the 3 most
 // recently watched/listened seed titles for this bucket's media type (recommendations
 // themselves blend up to 10 seeds, but naming just the single most recent one understated
-// what's actually influencing the list).
+// what's actually influencing the list). Music's DJ Llama queue itself isn't seed-derived
+// (it's a whole-library taste match), but the artists shown are real all the same: this
+// visitor's own most recently played Plex artists (server/services/recommendationsMusic.js).
 // Llama's own algorithm, same as how the other buckets credit real watch/listen history.
 function renderRecBasedOn(bucket) {
   const el = document.getElementById("rec-based-on");
@@ -422,9 +453,25 @@ async function fetchRecommendations(silent = false) {
   renderRecBucket(recActiveBucket);
 }
 
-// There is no music recommendation source; the Music pill stays hidden.
-async function fetchRecMusic() {
-  recMusicData = { artists: [], basedOnArtists: [] };
+// Lazy-fetched (see switchRecPill). Not personalized per account (DJ Llama is single-user)
+// and cached for ~1h server-side, so this is a plain fast same-origin call.
+async function fetchRecMusic(silent = false) {
+  if (isGuestMode() || !MQ_CONFIG?.musicRecs) return;
+  if (!silent && !recMusicData && recActiveBucket === "music") {
+    const track = document.getElementById("rec-track");
+    if (track) track.innerHTML = Array(10).fill(
+      `<div class="carousel-skeleton"><div class="carousel-skel-img"></div><div class="carousel-skel-title" style="margin-top:7px;"></div></div>`
+    ).join("");
+  }
+  try {
+    const r = await fetchT("/api/recommendations/music", {}, 15000);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    recMusicData = { artists: data.items ?? [], basedOnArtists: data.basedOnArtists ?? [] };
+  } catch {
+    if (!recMusicData) return;
+  }
+  if (recActiveBucket === "music") renderRecBucket("music");
 }
 
 async function fetchRecAudiobooks(silent = false) {
@@ -463,7 +510,7 @@ function applyRecGuestGate() {
 // recently-added.js's own listener, which runs first — script load order in index.html).
 async function applyRecPillAvailability() {
   // Pills with no source on this site are hidden for everyone, guests included.
-  document.querySelector('#rec-tabs .carousel-tab[data-rec="music"]')?.setAttribute("hidden", "");
+  document.querySelector('#rec-tabs .carousel-tab[data-rec="music"]')?.toggleAttribute("hidden", !MQ_CONFIG?.musicRecs);
   document.querySelector('#rec-tabs .carousel-tab[data-rec="audiobooks"]')?.toggleAttribute("hidden", !serviceEnabled("llibro"));
   if (isGuestMode()) return; // guests see locked placeholders; nothing else to compute
   const jellyfinActive = mediaSource() === "jellyfin";
@@ -474,9 +521,9 @@ async function applyRecPillAvailability() {
     const collTypes = new Set(libraries.map(l => l.CollectionType));
     moviesAvailable = collTypes.has(JELLYFIN_COLLECTION_TYPE.movie);
     tvAvailable = collTypes.has(JELLYFIN_COLLECTION_TYPE.show);
-    // Music is never served via Jellyfin (established rule, see recently-added.js's own category
-    // switch — Plex is the only music source in this project).
-    musicAvailable = false;
+    // DJ Llama's queue doesn't depend on the media server; only the "based on" artists do
+    // (Plex plays), and those are just left out for a Jellyfin visitor.
+    musicAvailable = !!MQ_CONFIG?.musicRecs;
   } else {
     const sections = await getPlexSections();
     if (sections === null) return;
@@ -485,9 +532,9 @@ async function applyRecPillAvailability() {
     // Plex types audiobook libraries as "artist" too (author/book/chapter maps onto
     // artist/album/track) — same title-based exclusion fetchPlexRecent() in recently-added.js
     // already uses.
-    // but the "Music" pill itself still shouldn't appear for an account with no music
-    // library section at all.
-    musicAvailable = false; // no music recommendation source
+    // DJ Llama's queue isn't tied to this account's Plex grants, but the "Music" pill
+    // still shouldn't appear for an account with no music library at all.
+    musicAvailable = !!MQ_CONFIG?.musicRecs && sections.some(s => s.type === "artist" && !/audiobook/i.test(s.title));
   }
 
   // Audiobooks aren't gated by library grants: Llibro's feed is per Plex account where it

@@ -38,7 +38,7 @@ test('activity feed: polled with the key, normalized, redacted per viewer', asyn
   const app = apps.getApps().find((a) => a.label === 'LlamaAmp');
   assert.equal(app.activity.key, 'sekrit');
   const { hookPath, ...shown } = apps.publicApp(app).activity;
-  assert.deepEqual(shown, { url: `${base}/api/now-playing`, keySet: true });
+  assert.deepEqual(shown, { url: `${base}/api/now-playing`, mode: 'feed', keySet: true, history: false });
   assert.match(hookPath, /^\/api\/activity-hook\/[^/]+\/[a-f0-9]{48}$/);
 
   // An empty key from the form keeps the stored one.
@@ -82,6 +82,22 @@ test('activity feed: polled with the key, normalized, redacted per viewer', asyn
   assert.ok(apps.getApps().find((a) => a.id === app.id).activity.hook.length === 48);
 });
 
+// Calls the webhook route the way the server would, with an optional JSON body.
+function callHook(path, body) {
+  const router = { routes: [], post(re, fn) { this.routes.push([re, fn]); }, get() {} };
+  activity.registerRoutes(router);
+  const [re, fn] = router.routes.find(([r]) => r instanceof RegExp && /activity-hook/.test(r.source));
+  return new Promise((resolve) => {
+    const m = re.exec(path);
+    if (!m) return resolve(404);
+    const { EventEmitter } = require('events');
+    const req = Object.assign(new EventEmitter(), { resume() {}, destroy() {}, headers: {} });
+    const res = { statusCode: 0, writeHead(c) { this.statusCode = c; }, setHeader() {}, end() { resolve(this.statusCode); } };
+    fn(req, res, m.groups);
+    setImmediate(() => { if (body !== undefined) req.emit('data', Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))); req.emit('end'); });
+  });
+}
+
 test('activity: discovery turns a feed on once; the webhook triggers a re-read', async (t) => {
   let feedHits = 0;
   const srv = http.createServer((req, res) => {
@@ -108,15 +124,7 @@ test('activity: discovery turns a feed on once; the webhook triggers a re-read',
   // Webhook: wrong secret 404s, right one 202s and re-reads the feed.
   await apps.saveApps(apps.getApps().map(apps.publicApp).map((a) => (a.id === found.id ? { ...a, activity: { url: `${base}/api/now-playing`, key: 'k' } } : a)));
   const hook = apps.getApps().find((a) => a.id === found.id).activity.hook;
-  const router = { routes: [], post(re, fn) { this.routes.push([re, fn]); }, get() {} };
-  activity.registerRoutes(router);
-  const [re, fn] = router.routes[0];
-  const call = (path) => new Promise((resolve) => {
-    const m = re.exec(path);
-    if (!m) return resolve(404);
-    const res = { statusCode: 0, writeHead(c) { this.statusCode = c; }, setHeader() {}, end() { resolve(this.statusCode); } };
-    fn({ resume() {}, headers: {} }, res, m.groups);
-  });
+  const call = (path) => callHook(path);
   assert.equal(await call(`/api/activity-hook/${found.id}/${'0'.repeat(48)}`), 404);
   const before = feedHits;
   assert.equal(await call(`/api/activity-hook/${found.id}/${hook}`), 202);

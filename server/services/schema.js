@@ -45,6 +45,11 @@ const FIELDS = [
   // frontend's own default string (see config.js).
   { path: 'site.tagline', env: null, secret: false },
 
+  // How cards, waves and now-playing strands are colored: 'theme' (each theme's own
+  // palette; apps get colors generated from it) or 'app' (each app's own color, picked or
+  // pulled from its logo). Set in Apps.
+  { path: 'site.colorMode', env: 'COLOR_MODE', secret: false },
+
   { path: 'services.seerr.url', env: 'SEERR_URL', secret: false },
   { path: 'services.seerr.apiKey', env: 'SEERR_KEY', secret: true },
   { path: 'services.seerr.publicUrl', env: 'SEERR_PUBLIC_URL', secret: false },

@@ -144,13 +144,11 @@
       100% { transform: translateX(500%) skewX(-16deg); }
     }
 
-    /* The wordmark X's per-theme recolor is baked into the img src itself now
-       (applyLogoXRecolor in js/theme.js repaints the PNG's blue X on a canvas), NOT done
-       with a filter here — an earlier hue-rotate(--logo-hue) version matched hue but kept
-       the X at the blue's brightness (hue-rotate preserves luminance), so dark accents like
-       Dracula's wine red rendered as bright salmon. */
+    /* Any logo, any shape: up to 100px tall, never wider than the page. Height follows
+       width (not a fixed height), so a wide wordmark scales down on a phone instead of
+       being squeezed sideways. */
     .logo-img {
-      height: 100px; max-width: 100%; width: auto; display: block;
+      height: auto; width: auto; max-height: 100px; max-width: 100%; display: block;
       animation: logoFlicker 26s ease-in-out infinite;
       transition: filter 0.3s ease, transform 0.3s ease;
       transform: scale(1);
@@ -162,6 +160,10 @@
         filter: brightness(1.18) drop-shadow(0 0 14px rgba(var(--theme-accent-rgb, 41,171,226),0.7)) drop-shadow(0 0 30px rgba(var(--theme-accent-rgb, 41,171,226),0.3));
         transform: scale(1.045);
       }
+    }
+
+    @media (max-width: 600px) {
+      .logo-img { max-height: 72px; }
     }
 
     .logo-fallback {
@@ -440,4 +442,32 @@
     .watch-card.jellyfin .stream-badge { background: rgba(var(--jellyfin-rgb),0.85); --badge-glow: rgba(var(--jellyfin-rgb),0.6); }
     .watch-card.abs .stream-badge      { background: rgba(var(--abs-rgb),0.85); --badge-glow: rgba(var(--abs-rgb),0.6); }
     .watch-card.app .stream-badge      { background: rgba(var(--card-rgb),0.85); --badge-glow: rgba(var(--card-rgb),0.6); }
+
+
+/* ── Cards in balanced rows (server/lib/renderIndex.js) ─────────────────────
+   Any number of cards: a 12-column grid, each card spanning its share of a balanced
+   row — --span-m on phones, --span-d from 900px (at most 4 request cards and 3 watch
+   cards a row). */
+.cards-grid[data-count], .watch-grid[data-count] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.cards-grid[data-count] > [data-span], .watch-grid[data-count] > [data-span] { grid-column: span var(--span-m, 6); min-width: 0; }
+@media (min-width: 900px) {
+  .cards-grid[data-count] > [data-span], .watch-grid[data-count] > [data-span] { grid-column: span var(--span-d, 3); }
+}
+/* A lone request card reads as a banner: icon, name and description, then "Open". */
+@media (min-width: 600px) {
+  .cards-grid[data-count="1"] .card {
+    display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "icon label arrow" "icon desc arrow";
+    column-gap: 1.1rem; row-gap: 2px; align-items: center; padding-block: 1.1rem;
+  }
+  .cards-grid[data-count="1"] .card-top { grid-area: icon; margin: 0; }
+  .cards-grid[data-count="1"] .card-label { grid-area: label; align-self: end; }
+  .cards-grid[data-count="1"] .card-desc { grid-area: desc; align-self: start; margin: 0; }
+  .cards-grid[data-count="1"] .card-arrow { grid-area: arrow; margin: 0 1.2rem 0 0; }
+}
+
+/* A section with nothing in it isn't shown. */
+body[data-no-request] #request-divider, body[data-no-request] .cards-grid { display: none; }
+body[data-no-watch] .watch-grid { display: none; }
+body[data-no-watch][data-no-activity] #watch-divider { display: none; }
+body[data-no-activity] .ekg-wrap, body[data-no-activity] #np-revive-btn { display: none; }
 

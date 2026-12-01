@@ -38,6 +38,8 @@ function accentFor(hex) {
 // Design icon, or a plain link glyph.
 function logoHtml(logo, { size = 'card', id = '' } = {}) {
   if (logo === 'site' && id) return `<img class="app-logo app-logo-${size}" src="/api/app-icon/site/${safeId(id)}" alt="" loading="lazy">`;
+  const f = /^file:([a-f0-9-]{36}\.(?:png|jpg|webp|svg))$/.exec(logo || '');
+  if (f) return `<img class="app-logo app-logo-${size}" src="/api/app-icon/file/${f[1]}" alt="" loading="lazy">`;
   const m = /^(di|si):([a-z0-9][a-z0-9-]{0,80})$/.exec(logo || '');
   if (m) return `<img class="app-logo app-logo-${size}" src="/api/app-icon/${m[1]}/${m[2]}.svg" alt="" loading="lazy">`;
   const mdi = /^mdi:([a-z0-9-]{1,60})$/.exec(logo || '');
@@ -48,7 +50,7 @@ function logoHtml(logo, { size = 'card', id = '' } = {}) {
 function requestCard({ cls, href, dot, icon, iconHtml, label, desc, rgb }) {
   const tag = href ? 'a' : 'div';
   const attrs = href ? ` href="${esc(href)}" target="_blank" rel="noopener"` : ' data-disabled';
-  const style = rgb ? ` style="--card-rgb:${rgb.join(',')}"` : '';
+  const style = rgb ? ` style="--card-rgb:${Array.isArray(rgb) ? rgb.join(',') : rgb}"` : '';
   return `
       <${tag} class="card ${cls} card-animate"${attrs}${style}>
         <div class="card-shine"></div>
@@ -84,14 +86,24 @@ function appIcon(a, size) {
   return `<i class="${a.service ? SERVICE_ICONS[a.service] : 'ti ti-link'}" aria-hidden="true"></i>`;
 }
 
+// A custom card's color. Theme colors: its slot in the theme's palette (with its own color
+// as the fallback until the script sets it). App colors: its own color.
+function cardRgb(cfg, a) {
+  const own = (hexToRgb(a.color) || [41, 171, 226]).join(',');
+  return cfg.colorMode === 'theme' && Number.isInteger(a.slot) ? `var(--slot-${a.slot}-rgb, ${own})` : own;
+}
+
 function requestCards(cfg) {
   return cfg.customLinks.filter((a) => a.placement === 'card' && appUsable(cfg, a)).map((a) => {
-    const { cls, rgb } = accentFor(a.color || '#29abe2');
+    // Built-ins keep each theme's tuned styling for their accent in theme mode; everything
+    // else is a generic card in its slot or own color.
+    const snap = cfg.colorMode === 'theme' && a.service ? accentFor(a.color || '#29abe2') : { cls: 'custom' };
+    const cls = snap.cls;
     return requestCard({
-      cls, rgb: cls === 'custom' ? rgb : null, href: appHref(cfg, a), dot: appDot(a),
+      cls, rgb: cls === 'custom' ? cardRgb(cfg, a) : null, href: appHref(cfg, a), dot: appDot(a),
       iconHtml: appIcon(a, 'card'), label: a.label, desc: a.description,
     });
-  }).join('');
+  });
 }
 
 function watchCards(cfg) {
@@ -117,13 +129,12 @@ function watchCards(cfg) {
         ${href ? '<div class="watch-arrow">Open ↗</div>' : ''}
       </${tag}>`;
     }
-    const rgb = hexToRgb(a.color) || [41, 171, 226];
     // An app with an activity feed gets the media servers' live hooks too.
     const live = a.live ? `
         <canvas class="watch-wave" id="wave-app-${safeId(a.id)}" data-wave-key="app-${safeId(a.id)}" aria-hidden="true"></canvas>
         <div class="stream-badge" id="badge-app-${safeId(a.id)}"></div>` : '';
     return `
-      <${tag} class="watch-card app watch-animate"${link} style="--card-rgb:${rgb.join(',')}">
+      <${tag} class="watch-card app watch-animate"${link} style="--card-rgb:${cardRgb(cfg, a)}">
         <div class="watch-shine"></div>
         <div class="noir-wiper-bar noir-wiper-bar-l" aria-hidden="true"></div>
         <div class="noir-wiper-bar noir-wiper-bar-r" aria-hidden="true"></div>${live}
@@ -132,20 +143,59 @@ function watchCards(cfg) {
         <div class="watch-label">${esc(a.label)}</div>
         ${href ? '<div class="watch-arrow">Open ↗</div>' : ''}
       </${tag}>`;
+  });
+}
+
+// Any number of cards, in balanced rows: at most `perRow` a row, the rows as even as they
+// can be (5 → 3+2, 7 → 4+3, 10 → 4+3+3), no lone half-width card. Each card spans
+// 12 / (cards in its row) of a 12-column grid, set per breakpoint by --span-d (desktop)
+// and --span-m (phones); css/layout.css applies them.
+function spans(n, perRow) {
+  const rows = Math.ceil(n / perRow) || 1;
+  const base = Math.floor(n / rows), extra = n % rows;
+  const out = [];
+  for (let r = 0; r < rows; r++) for (let i = 0, k = base + (r < extra ? 1 : 0); i < k; i++) out.push(12 / k);
+  return out;
+}
+function withSpans(htmls, wide, narrow) {
+  const d = spans(htmls.length, wide), m = spans(htmls.length, narrow);
+  return htmls.map((h, i) => {
+    const vars = `--span-d:${d[i]};--span-m:${m[i]}`;
+    const end = h.indexOf('>');
+    const open = h.slice(0, end);
+    const tagged = open.includes(' style="') ? open.replace(' style="', ` data-span style="${vars};`) : `${open} data-span style="${vars}"`;
+    return tagged + h.slice(end);
   }).join('');
 }
 
-const PILL_COLORS = ['var(--gold)', 'var(--green)', 'var(--indigo)', 'var(--purple)', 'var(--orange)'];
+const PILL_COLORS = ['gold', 'green', 'indigo', 'purple', 'orange'];
+const PILL_TOKENS = new Set([...PILL_COLORS, 'accent']);
+function pillColor(color, i) {
+  if (/^#[0-9a-f]{6}$/i.test(color || '')) return color;
+  return `var(--${PILL_TOKENS.has(color) ? color : PILL_COLORS[i % PILL_COLORS.length]})`;
+}
+function guideIcon(icon) {
+  const ti = /^ti:([a-z0-9-]{1,60})$/.exec(icon || '');
+  if (ti) return `<i class="ti ti-${ti[1]} resource-pill-icon" aria-hidden="true"></i>`;
+  const logo = /^(di|si):([a-z0-9][a-z0-9-]{0,80})$/.exec(icon || '');
+  if (logo) return `<img class="resource-pill-icon resource-pill-logo" src="/api/app-icon/${logo[1]}/${logo[2]}.svg" alt="" loading="lazy">`;
+  return '<i class="ti ti-file-text resource-pill-icon" aria-hidden="true"></i>';
+}
 function resourceDock(cfg) {
-  const pills = cfg.guides.map((g, i) => `
-      <a class="resource-pill" href="${esc(g.fileUrl)}" target="_blank" rel="noopener" style="--pill-color: ${PILL_COLORS[i % PILL_COLORS.length]}">
-        <i class="ti ti-file-text resource-pill-icon" aria-hidden="true"></i>
+  const pills = cfg.guides.map((g, i) => {
+    const href = g.type === 'link' ? safeUrl(g.href) : `/guides/${safeId(g.id)}`;
+    if (!href) return '';
+    const action = g.type === 'link' ? '<i class="ti ti-external-link"></i> <span class="resource-pill-action-text">Open</span>' : '<i class="ti ti-file-text"></i> <span class="resource-pill-action-text">Open</span>';
+    return `
+      <a class="resource-pill" href="${esc(href)}" target="_blank" rel="noopener" style="--pill-color: ${esc(pillColor(g.color, i))}">
+        ${guideIcon(g.icon)}
         <div class="resource-pill-body">
           <span class="resource-pill-label">${esc(g.label)}</span>
           ${g.sublabel ? `<span class="resource-pill-sub">${esc(g.sublabel)}</span>` : ''}
         </div>
-        <span class="resource-pill-action"><i class="ti ti-file-text"></i> <span class="resource-pill-action-text">Open</span></span>
-      </a>`);
+        <span class="resource-pill-action">${action}</span>
+      </a>`;
+  });
   const msg = (cfg.needAccessMessage || '').trim();
   if (msg) {
     const email = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(msg) ? msg : null;
@@ -168,17 +218,27 @@ function resourceDock(cfg) {
 function bottomLinks(cfg) {
   const links = cfg.customLinks.filter((l) => l.placement === 'bookmark' && appUsable(cfg, l) && appHref(cfg, l))
     .map((l) => ({ ...l, url: appHref(cfg, l) }));
-  return links.map((l, i) => `${i ? '\n    <div class="bar-divider"></div>' : ''}
+  const html = links.map((l, i) => `${i ? '\n    <div class="bar-divider"></div>' : ''}
     <a class="bottom-link" href="${esc(l.url)}" title="${esc(l.label)}" target="_blank" rel="noopener">
       <span class="bar-link-logo"${l.color ? ` style="color:${esc(l.color)}"` : ''}>${logoHtml(l.logo, { size: 'bar', id: l.id })}</span>
       <span class="bottom-link-text">${esc(l.label)}</span>
     </a>`).join('');
+  return { html, count: links.length };
 }
 
 let template = null, templateMtime = 0;
 let cache = { key: '', html: '', etag: '' };
 
-function renderIndex() {
+// The link-preview image's version (so chat apps refetch after a new upload).
+function ogVersion() {
+  const { CONFIG_DIR } = require('../config');
+  for (const f of ['og.png', 'og.jpg']) {
+    try { return Math.floor(fs.statSync(path.join(CONFIG_DIR, 'branding', f)).mtimeMs / 1000); } catch { /* next */ }
+  }
+  return 0;
+}
+
+function renderIndex(origin = '') {
   const stat = fs.statSync(INDEX_PATH);
   if (!template || stat.mtimeMs !== templateMtime) {
     template = fs.readFileSync(INDEX_PATH, 'utf8');
@@ -186,20 +246,32 @@ function renderIndex() {
     cache.key = '';
   }
   const cfg = buildPublicConfig();
-  const key = JSON.stringify(cfg);
+  const og = ogVersion();
+  const key = JSON.stringify(cfg) + origin + og;
   if (cache.key === key) return cache;
 
   const json = JSON.stringify(cfg).replace(/</g, '\\u003c');
+  const cards = requestCards(cfg), watch = watchCards(cfg), bookmarks = bottomLinks(cfg);
+  // Sections with nothing in them aren't shown (css/layout.css).
+  const flags = [!cards.length && 'data-no-request', !watch.length && 'data-no-watch', !cfg.activity.length && 'data-no-activity'].filter(Boolean);
   const html = template
+    .replace('<body>', `<body${flags.map((f) => ` ${f}`).join('')}>`)
+    .replace('<div class="cards-grid" id="request-grid">', `<div class="cards-grid" id="request-grid" data-count="${cards.length}">`)
+    .replace('<div class="watch-grid" id="watch-grid">', `<div class="watch-grid" id="watch-grid" data-count="${watch.length}">`)
+    .replace('<footer class="bottom-bar">', `<footer class="bottom-bar" data-bookmarks="${bookmarks.count}">`)
     .replace(/<!--MQ:SITE_NAME-->/g, esc(cfg.siteName || 'Marquee'))
     .replace(/<!--MQ:TAGLINE-->/g, esc(cfg.tagline || 'Request, watch and listen — all in one place'))
+    .replace('<!--MQ:OG_IMAGE-->', origin ? `<meta property="og:image" content="${esc(`${origin}/branding/og?v=${og}`)}">
+  <meta property="og:url" content="${esc(origin)}/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="${esc(`${origin}/branding/og?v=${og}`)}">` : '')
     .replace('<!--MQ:CONFIG-->', `<script type="application/json" id="mq-config">${json}</script>`)
-    .replace('<!--MQ:REQUEST_CARDS-->', requestCards(cfg))
-    .replace('<!--MQ:WATCH_CARDS-->', watchCards(cfg))
+    .replace('<!--MQ:REQUEST_CARDS-->', withSpans(cards, 4, 2))
+    .replace('<!--MQ:WATCH_CARDS-->', withSpans(watch, 3, 3))
     .replace('<!--MQ:RESOURCE_DOCK-->', resourceDock(cfg))
-    .replace('<!--MQ:BOTTOM_LINKS-->', bottomLinks(cfg));
+    .replace('<!--MQ:BOTTOM_LINKS-->', bookmarks.html);
   cache = { key, html, etag: `"${crypto.createHash('sha1').update(html).digest('base64url').slice(0, 16)}"` };
   return cache;
 }
 
-module.exports = { renderIndex, accentFor };
+module.exports = { renderIndex, accentFor, spans };

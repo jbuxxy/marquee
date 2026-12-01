@@ -465,6 +465,7 @@
       flex-shrink: 0; opacity: 0.8; transition: opacity 0.2s;
     }
     .resource-pill:hover .resource-pill-icon { opacity: 1; }
+    img.resource-pill-logo { width: 16px; height: 16px; object-fit: contain; }
     .resource-pill-body { flex: 1; min-width: 0; }
     .resource-pill-label {
       font-size: 0.75rem; color: var(--text-lo); font-weight: 500;

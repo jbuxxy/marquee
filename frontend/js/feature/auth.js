@@ -91,6 +91,8 @@ function applyAuthUI(authenticated, username, admin, provider) {
   const signedInEl = document.getElementById("mq-signed-in");
   const signedInDivider = document.getElementById("mq-signed-in-divider");
   const banner     = document.getElementById("mq-guest-banner");
+  // The owner gets a shortcut to /admin in the bottom bar (the owner code also signs in there).
+  for (const id of ["mq-apps-btn", "mq-apps-divider"]) { const el = document.getElementById(id); if (el) el.hidden = !(authenticated && admin); }
 
   if (authenticated) {
     if (signedInEl) {

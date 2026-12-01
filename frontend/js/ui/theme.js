@@ -143,12 +143,23 @@ function applyVisualTheme(theme) {
   applyPlatformPaletteForTheme(theme);
   window.MarqueeParticles?.setTheme?.(theme);
   // Each theme's ambient creatures/effects start when it becomes active and stop for
-  // every other theme. Handlers are looked up at call time (they're defined in
-  // js/themes/*.js, which load after this file).
-  for (const [name, fx] of Object.entries(THEME_FX)) {
-    if (name === theme) fx.enter();
-    else fx.exit?.();
-  }
+  // every other theme. Handlers are looked up at call time: they're defined in
+  // js/themes/*.js, which load after this file, so a theme applied while the page is
+  // still loading (a rolled random theme, a sign-in) waits for them. One theme's effect
+  // failing never stops the others.
+  const runThemeFx = () => {
+    const current = document.documentElement.getAttribute("data-theme");
+    for (const [name, fx] of Object.entries(THEME_FX)) {
+      try { if (name === current) fx.enter(); else fx.exit?.(); }
+      catch (err) { console.warn(`theme effects (${name}):`, err); }
+    }
+  };
+  if (document.readyState === "loading") {
+    if (!applyVisualTheme._fxPending) {
+      applyVisualTheme._fxPending = true;
+      document.addEventListener("DOMContentLoaded", () => { applyVisualTheme._fxPending = false; runThemeFx(); }, { once: true });
+    }
+  } else runThemeFx();
 
   // Poster URLs are only rebuilt at render time (see isPixelTheme() call sites in
   // js/ui/carousel/recently-added.js, js/ui/carousel/media-detail.js, js/feature/recommendations.js,

@@ -208,6 +208,37 @@
     return Object.entries(row).reduce((sum, [k, v]) => k === "Key" ? sum : sum + (v?.count ?? 0), 0);
   }
 
+  // ── Players with listening history (docs/ACTIVITY.md) ────────────────────
+  // Their plays join every view as extra series (each view already sums all series).
+  async function fetchAppHistory() {
+    const key = `appHistory:${activeDays}`;
+    if (dataCache[key]) return dataCache[key];
+    try {
+      const r = await fetch(`/api/app-history?days=${activeDays}`, { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return [];
+      const apps = (await r.json()).apps || [];
+      dataCache[key] = apps;
+      return apps;
+    } catch { return []; }
+  }
+  const ymdLocal = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  async function withAppSeries(result, kind) {
+    const apps = (await fetchAppHistory()).filter(a => a.plays);
+    if (!apps.length) return result;
+    if (kind === "date") {
+      let categories = result?.categories;
+      if (!categories?.length) {
+        categories = [];
+        const today = new Date(); today.setHours(0,0,0,0);
+        for (let i = activeDays - 1; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); categories.push(ymdLocal(d)); }
+      }
+      return { categories, series: [...(result?.series ?? []), ...apps.map(a => ({ name: a.label, data: categories.map(c => a.byDate?.[c] ?? 0) }))] };
+    }
+    const field = kind === "hour" ? "byHour" : "byDow";
+    const categories = result?.categories ?? (kind === "hour" ? Array.from({length:24},(_,h)=>h) : ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]);
+    return { categories, series: [...(result?.series ?? []), ...apps.map(a => ({ name: a.label, data: (a[field] ?? []).slice(0, categories.length) }))] };
+  }
+
   // → {categories:[...YYYY-MM-DD], series:[{data:[...counts]}]}, matching Tautulli's
   // get_plays_by_date shape that renderCalendar() already builds countByDate from.
   async function fetchDateSeries() {
@@ -229,6 +260,7 @@
     } else {
       result = await fetchTautulli("get_plays_by_date");
     }
+    result = await withAppSeries(result, "date");
     if (result) dataCache[key] = result;
     return result;
   }
@@ -248,6 +280,7 @@
     } else {
       result = await fetchTautulli("get_plays_by_hourofday");
     }
+    result = await withAppSeries(result, "hour");
     if (result) dataCache[key] = result;
     return result;
   }
@@ -270,6 +303,7 @@
     } else {
       result = await fetchTautulli("get_plays_by_dayofweek");
     }
+    result = await withAppSeries(result, "dow");
     if (result) dataCache[key] = result;
     return result;
   }
@@ -277,18 +311,18 @@
   // Tautulli's get_history rows carry no library/section field at all (unlike Plex's own
   // /search), so a per-row title/name filter would be a silent no-op. get_history DOES
   // accept a section_id query param to scope results TO one library though — used here in
-  // reverse: pull the family library's own history once to collect its rating_keys, then
+  // reverse: pull each excluded library's own history once to collect its rating_keys, then
   // every other Tautulli-backed view below excludes rows whose rating_key is in that set.
-  // Memoized per page load; family libraries don't get renamed/added on any real cadence.
-  let familyRatingKeysPromise = null;
-  async function getFamilyRatingKeys() {
-    if (familyRatingKeysPromise) return familyRatingKeysPromise;
-    familyRatingKeysPromise = (async () => {
+  // Memoized per page load; exclusions change rarely.
+  let excludedRatingKeysPromise = null;
+  async function getExcludedRatingKeys() {
+    if (excludedRatingKeysPromise) return excludedRatingKeysPromise;
+    excludedRatingKeysPromise = (async () => {
       try {
         const sections = await getPlexSections(); // global, defined in js/ui/carousel/recently-added.js
-        const familyIds = (sections || []).filter(s => /family/i.test(s.title)).map(s => s.key);
-        if (!familyIds.length) return new Set();
-        const sets = await Promise.all(familyIds.map(async id => {
+        const excludedIds = (sections || []).filter(s => isPlexSectionExcluded(s.key)).map(s => s.key);
+        if (!excludedIds.length) return new Set();
+        const sets = await Promise.all(excludedIds.map(async id => {
           try {
             const r = await fetch(`${TAUTULLI_URL}?cmd=get_history&section_id=${id}&length=5000`, { signal: AbortSignal.timeout(8000) });
             if (!r.ok) return [];
@@ -299,7 +333,7 @@
         return new Set(sets.flat());
       } catch { return new Set(); }
     })();
-    return familyRatingKeysPromise;
+    return excludedRatingKeysPromise;
   }
 
   // Up-to-3 recently-played titles for one calendar day — backs the calendar cell tooltip
@@ -320,8 +354,8 @@
       const r = await fetch(`${TAUTULLI_URL}?cmd=get_history&start_date=${dateStr}&length=5`, { signal: AbortSignal.timeout(4000) });
       if (!r.ok) return [];
       const rows = (await r.json())?.response?.data?.data ?? [];
-      const familyKeys = await getFamilyRatingKeys();
-      return [...new Set(rows.filter(row => !familyKeys.has(row.rating_key)).map(row => row.grandparent_title || row.title || "").filter(Boolean))].slice(0, 3);
+      const excludedKeys = await getExcludedRatingKeys();
+      return [...new Set(rows.filter(row => !excludedKeys.has(row.rating_key)).map(row => row.grandparent_title || row.title || "").filter(Boolean))].slice(0, 3);
     } catch { return []; }
   }
 
@@ -341,8 +375,8 @@
       const r = await fetch(`${TAUTULLI_URL}?cmd=get_history&length=1000`, { signal: AbortSignal.timeout(10000) });
       if (!r.ok) return null;
       const rows = (await r.json())?.response?.data?.data ?? [];
-      const familyKeys = await getFamilyRatingKeys();
-      return rows.filter(row => !familyKeys.has(row.rating_key)).map(row => row.ip_address).filter(Boolean);
+      const excludedKeys = await getExcludedRatingKeys();
+      return rows.filter(row => !excludedKeys.has(row.rating_key)).map(row => row.ip_address).filter(Boolean);
     } catch { return null; }
   }
 
@@ -352,7 +386,7 @@
   // would show the previous session's data under the new session's identity. Same class of
   // "stale data outlives the session that fetched it" issue already fixed for the carousel,
   // marquee, and Activity Insights.
-  document.addEventListener("mq-auth-changed", () => { dataCache = {}; familyRatingKeysPromise = null; });
+  document.addEventListener("mq-auth-changed", () => { dataCache = {}; excludedRatingKeysPromise = null; });
 
   // ── Calendar heatmap (52-week GitHub-style grid) ──────────────────
   async function renderCalendar() {

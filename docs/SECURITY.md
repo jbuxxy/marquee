@@ -46,10 +46,10 @@ private deployment.
   server, checked against plex.tv's list of that account's servers. The PIN
   is bound to the browser that started sign-in.
 - Each session stores the visitor's own Plex or Jellyfin token, so marquee can
-  act as them (their watch history, Seerr requests as their Seerr user). With
-  `REDIS_URL` set, sessions (including those tokens) are written to Redis so
-  they survive restarts. Keep Redis on a private network, ideally with a
-  password.
+  act as them (their watch history, Seerr requests as their Seerr user).
+  Sessions (including those tokens) are kept in Marquee's database (SQLite in
+  `/config`, or Postgres with `DATABASE_URL`) so they survive restarts; keep
+  that volume or database private.
 - Sessions expire after 30 days unused and 180 days regardless, and are
   re-verified with Plex/Jellyfin daily. Signing out of a Jellyfin session
   also revokes its Jellyfin access token.
@@ -109,8 +109,13 @@ Seerr.
 
 - Runs as the non-root `node` user baked into the `node:22-alpine` base
   image (fixed uid/gid `1000`), not root.
-- One npm dependency (`ioredis`, only loaded when `REDIS_URL` is set) and
-  no native/compiled code, so nothing in the image needs a build toolchain.
+- Two npm dependencies (`pg`, only used with `DATABASE_URL`, and `yaml`, for
+  importing other dashboards' configs) and no native/compiled code, so nothing
+  in the image needs a build toolchain.
+- App connections (Subsonic, Emby, DJ Llama, activity feeds) keep their keys
+  on the server: the admin API reports only whether one is set, the public page
+  only whether an app is live. Dashboard imports re-read the pasted text on the
+  server, so keys found in it never round-trip through the browser.
 - `/config` is the only writable volume; everything else is read-only
   application code.
 

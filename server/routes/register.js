@@ -3,7 +3,7 @@ const { handleGetSettings, handleSaveSettings, handleChangePassword, handleTestC
 const { handleUploadAsset, handleDeleteAsset } = require('./branding');
 const { handleGetCustomLinks, handleSaveCustomLinks } = require('./customLinks');
 const { handleGetLibraryExclusions, handleSaveLibraryExclusions } = require('./libraryExclusions');
-const { handleGetGuides, handleSaveGuide, handleDeleteGuide, handleServeGuideFile } = require('./guides');
+const { handleGetGuides, handleSaveGuides, handleUploadGuideFile, handleDeleteGuide, handleServeGuideFile } = require('./guides');
 const { handleConfigPublic } = require('./configPublic');
 const { handleServerStats } = require('./serverStats');
 const { registerServiceRoutes } = require('../services/registry');
@@ -19,7 +19,7 @@ const {
 const { handleMoviesTv, handleAudiobooks } = require('./recommendations');
 const { handleStream, handlePlexWebhook, handleSeerrWebhook } = require('./stream');
 
-const BRANDING_ASSET_PATTERN = /^\/admin\/api\/branding\/(?<asset>logo|favicon|logo-light|logo-dark)$/;
+const BRANDING_ASSET_PATTERN = /^\/admin\/api\/branding\/(?<asset>logo|favicon|logo-light|logo-dark|og)$/;
 const TEST_SERVICE_PATTERN = /^\/admin\/api\/test\/(?<service>[a-z]+)$/;
 const GUIDE_ID_PATTERN = /^\/admin\/api\/guides\/(?<id>[a-zA-Z0-9-]+)$/;
 const GUIDE_FILE_PATTERN = /^\/guides\/(?<id>[a-zA-Z0-9-]+)$/;
@@ -41,10 +41,14 @@ module.exports = function register(router) {
   router.delete(BRANDING_ASSET_PATTERN, handleDeleteAsset);
   router.get('/admin/api/custom-links', handleGetCustomLinks);
   router.post('/admin/api/custom-links', handleSaveCustomLinks);
+  router.post('/admin/api/apps/test', require('./customLinks').handleTestKind);
+  router.post('/admin/api/apps/import/preview', require('./customLinks').handleImportPreview);
+  router.post('/admin/api/apps/import', require('./customLinks').handleImport);
   router.get('/admin/api/library-exclusions', handleGetLibraryExclusions);
   router.post('/admin/api/library-exclusions', handleSaveLibraryExclusions);
   router.get('/admin/api/guides', handleGetGuides);
-  router.post('/admin/api/guides', handleSaveGuide);
+  router.post('/admin/api/guides', handleSaveGuides);
+  router.post('/admin/api/guides/upload', handleUploadGuideFile);
   router.delete(GUIDE_ID_PATTERN, handleDeleteGuide);
   router.get(GUIDE_FILE_PATTERN, handleServeGuideFile);
 
@@ -66,6 +70,7 @@ module.exports = function register(router) {
 
   router.get('/api/recommendations/movies-tv', handleMoviesTv);
   router.get('/api/recommendations/audiobooks', handleAudiobooks);
+  router.get('/api/recommendations/music', require('./recommendations').handleMusic);
 
   router.get('/api/stream', handleStream);
   router.post(PLEX_WEBHOOK_PATTERN, handlePlexWebhook);

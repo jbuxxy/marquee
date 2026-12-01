@@ -17,6 +17,7 @@
   <meta property="og:title" content="<!--MQ:SITE_NAME-->">
   <meta property="og:description" content="<!--MQ:TAGLINE-->">
   <meta property="og:type" content="website">
+  <!--MQ:OG_IMAGE-->
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css"
     integrity="sha384-ccZHbezhtZWmNy0cg8odL0D/jFU5k5HIls9y78Qd6lWor7rpvFIZtK0fTFG4z456" crossorigin="anonymous">
@@ -27,14 +28,14 @@
   <link rel="stylesheet" href="css/theme-fx-ocean-cosmic.css?v=1">
   <link rel="stylesheet" href="css/theme-fx-elemental.css?v=2">
   <link rel="stylesheet" href="css/theme-fx-narrative.css?v=3">
-  <link rel="stylesheet" href="css/layout.css?v=13">
+  <link rel="stylesheet" href="css/layout.css?v=15">
   <link rel="stylesheet" href="css/layout-nowplaying.css?v=3">
   <link rel="stylesheet" href="css/layout-divider-headers.css?v=2">
   <link rel="stylesheet" href="css/cards-request.css?v=3">
   <link rel="stylesheet" href="css/cards-watch-theme-fx.css?v=4">
   <link rel="stylesheet" href="css/cards-carousel.css?v=5">
-  <link rel="stylesheet" href="css/effects-modals.css?v=6">
-  <link rel="stylesheet" href="css/effects.css?v=7">
+  <link rel="stylesheet" href="css/effects-modals.css?v=9">
+  <link rel="stylesheet" href="css/effects.css?v=8">
   <link rel="stylesheet" href="css/overlays.css?v=4">
   <link rel="stylesheet" href="css/map.css?v=4">
 </head>
@@ -512,7 +513,7 @@
     </div>
 
     <!-- REQUEST SECTION -->
-    <div class="divider" style="margin-top:0.75rem">
+    <div class="divider" id="request-divider" style="margin-top:0.75rem">
       <div class="divider-line"></div>
       <div class="divider-label"><span class="dl-text dl-comet-1" data-rune="ᚱᛖᚲᚢᛖᛊᛏ">Request</span></div>
       <div class="divider-line"></div>
@@ -520,7 +521,7 @@
     <div class="cards-grid" id="request-grid"><!--MQ:REQUEST_CARDS-->
     </div>
     <!-- WATCH & LISTEN -->
-    <div class="divider">
+    <div class="divider" id="watch-divider">
       <div class="divider-line"></div>
       <div class="divider-label"><span class="dl-text dl-comet-2" data-rune="ᚹᚨᛏᚲᚺ &amp; ᛚᛁᛊᛏᛖᚾ">Watch &amp; Listen</span></div>
       <div class="divider-line"></div>
@@ -693,6 +694,10 @@
     <button class="theme-btn" id="theme-btn" aria-label="Change theme" title="Change theme">
       <i class="ti ti-palette" id="theme-icon"></i>
     </button>
+    <div class="bar-divider" id="mq-apps-divider" hidden></div>
+    <a class="theme-btn" id="mq-apps-btn" href="/admin" hidden aria-label="Edit apps" title="Edit apps and settings (owner)">
+      <i class="ti ti-layout-grid-add"></i>
+    </a>
     <div class="bar-divider"></div>
     <button class="cmd-bar-btn" id="cmd-bar-btn" aria-label="Command palette" title="Command palette (?)">
       <i class="ti ti-terminal-2"></i>
@@ -874,7 +879,7 @@
   </div>
 
   <!-- SEERR AUTO-APPROVE REQUEST PICKER — sessions that can auto-approve their own
-       requests (js/feature/seerr-request-picker.js, resolveSeerrCapabilities in proxy.js)
+       requests (js/feature/seerr-request-picker.js, resolveSeerrCapabilities in server/services/seerr.js)
        get this instead of the plain two-tap confirm on a New Recommendations card. -->
   <div id="seerr-picker-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="seerr-picker-title">
     <div id="seerr-picker-modal">
@@ -902,28 +907,28 @@
     </div>
   </div>
 
-  <script src="js/core/config.js?v=2"></script>
+  <script src="js/core/config.js?v=4"></script>
   <script src="js/util/helpers.js?v=9"></script>
   <script src="js/util/svg-loader.js?v=1"></script>
-  <script src="js/feature/auth.js?v=5"></script>
+  <script src="js/feature/auth.js?v=6"></script>
   <script src="js/util/geo-utils.js?v=1"></script>
   <script src="js/feature/deeplink.js?v=1"></script>
   <script src="js/feature/nowplaying.js?v=20"></script>
   <script src="js/feature/np-accent.js?v=2"></script>
-  <script src="js/feature/activity-sources.js?v=1"></script>
+  <script src="js/feature/activity-sources.js?v=2"></script>
   <script src="js/feature/np-bar-render.js?v=5"></script>
   <script src="js/feature/np-expand-panel.js?v=2"></script>
   <script src="js/feature/np-dismiss-revive.js?v=1"></script>
   <script src="js/feature/np-detail-modal.js?v=4"></script>
   <script src="js/ui/seasonal.js?v=6"></script>
-  <script src="js/feature/search.js?v=5"></script>
+  <script src="js/feature/search.js?v=6"></script>
   <script src="js/ui/carousel/scroll.js?v=1"></script>
   <script src="js/ui/carousel/media-detail.js?v=4"></script>
-  <script src="js/ui/carousel/recently-added.js?v=3"></script>
-  <script src="js/feature/recommendations.js?v=21"></script>
+  <script src="js/ui/carousel/recently-added.js?v=4"></script>
+  <script src="js/feature/recommendations.js?v=22"></script>
   <script src="js/feature/seerr-request-picker.js?v=3"></script>
   <script src="js/ui/theme-logo.js?v=2"></script>
-  <script src="js/ui/theme.js?v=105"></script>
+  <script src="js/ui/theme.js?v=106"></script>
   <script src="js/ui/theme-ambient-video.js?v=1"></script>
   <script src="js/themes/abyss.js?v=2"></script>
   <script src="js/themes/frost.js?v=3"></script>
@@ -941,14 +946,14 @@
   <script src="js/feature/requests-cache.js?v=1"></script>
   <script src="js/feature/requests.js?v=19"></script>
   <script src="js/feature/upcoming-strip.js?v=7"></script>
-  <script src="js/feature/stats.js?v=2"></script>
+  <script src="js/feature/stats.js?v=3"></script>
   <script src="js/ui/effects.js?v=4"></script>
   <script src="js/ui/shortcuts.js?v=1"></script>
   <script src="js/core/app.js?v=3"></script>
   <script src="js/ui/waveform.js?v=4"></script>
   <script src="js/ui/command-palette.js?v=1"></script>
   <script src="js/feature/casting.js?v=2"></script>
-  <script src="js/feature/heatmap.js?v=4"></script>
+  <script src="js/feature/heatmap.js?v=6"></script>
   <script src="js/feature/map.js?v=7"></script>
   <script src="js/map/geo-math.js?v=1"></script>
   <script src="js/map/geo.js?v=13"></script>

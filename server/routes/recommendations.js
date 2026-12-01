@@ -18,4 +18,10 @@ async function handleAudiobooks(req, res) {
   await handleAudiobookRecommendations(res, session);
 }
 
-module.exports = { handleMoviesTv, handleAudiobooks };
+async function handleMusic(req, res) {
+  const session = requireVisitorAuth(req, res);
+  if (!session) return;
+  await require('../services/recommendationsMusic').handleMusicRecommendations(res, session);
+}
+
+module.exports = { handleMoviesTv, handleAudiobooks, handleMusic };

@@ -33,6 +33,72 @@ for (const src of ACTIVITY_SOURCES) {
   document.documentElement.style.setProperty(`--${src.key}-rgb`, rgb.join(","));
 }
 
+// ── Colors: the site's setting (/admin → Apps) ──────────────────────────
+// "theme": the media servers keep the theme's tuned colors, and every other app takes a
+//   slot in the theme's palette. Slots past the palette are generated in the theme's own
+//   style — its average saturation and lightness at hues away from the ones it uses — so
+//   noir gets more grays, synthwave more neons. Cards read them as --slot-N-rgb.
+// "app": every app its own color, and Plex/Jellyfin/ABS their brand colors, in any theme.
+const COLOR_MODE = MQ_CONFIG?.colorMode === "app" ? "app" : "theme";
+const SLOT_COUNT = Math.max(0, Math.min(64, MQ_CONFIG?.slots | 0));
+const BRAND_RGB = { plex: [229, 160, 13], jellyfin: [41, 171, 226], abs: [203, 134, 255] };
+
+function rgbToHsl([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min, s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s, l };
+}
+function hslToRgb(h, s, l) {
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0), f(8), f(4)].map(v => Math.round(v * 255));
+}
+const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+
+function themeSlotColors(themeName, n) {
+  const table = typeof PLATFORM_PALETTES !== "undefined" ? PLATFORM_PALETTES : {};
+  const p = table[themeName] || table.dark;
+  if (!p || !n) return [];
+  const base = [p.plex, p.jellyfin, p.abs, p.music, p.audiobook].map(rgbToHsl);
+  const avgS = base.reduce((t, c) => t + c.s, 0) / base.length;
+  const avgL = Math.min(0.72, Math.max(0.42, base.reduce((t, c) => t + c.l, 0) / base.length));
+  if (avgS < 0.2) { // a gray theme: more grays, stepping lighter and darker
+    return Array.from({ length: n }, (_, i) => hslToRgb(0, 0, Math.min(0.9, Math.max(0.3, avgL + (i % 2 ? 1 : -1) * (0.07 + 0.05 * Math.floor(i / 2))))));
+  }
+  const used = base.filter(c => c.s > 0.15).map(c => c.h);
+  const out = [];
+  for (let k = 1; out.length < n && k < 720; k++) {
+    const h = (base[1].h + k * 137.508) % 360;
+    if (k > 90 || used.every(u => hueDist(u, h) >= 26)) { out.push(hslToRgb(h, Math.min(0.95, avgS), avgL)); used.push(h); }
+  }
+  return out;
+}
+
+if (COLOR_MODE === "app" && typeof PLATFORM_PALETTES !== "undefined") {
+  for (const p of Object.values(PLATFORM_PALETTES)) Object.assign(p, BRAND_RGB);
+}
+
+// Every theme switch: recolor the slots (cards), then the app strands, then the rest.
+const applyThemePaletteOnly = applyPlatformPaletteForTheme;
+applyPlatformPaletteForTheme = function (themeName) {
+  const root = document.documentElement.style;
+  const slots = COLOR_MODE === "theme" ? themeSlotColors(themeName, SLOT_COUNT) : [];
+  slots.forEach((rgb, i) => root.setProperty(`--slot-${i}-rgb`, rgb.join(",")));
+  for (const src of ACTIVITY_SOURCES) {
+    if (!(src.key in svcMeta) || BUILTIN_ACTIVITY_KEYS.includes(src.key)) continue;
+    const rgb = (Number.isInteger(src.slot) && slots[src.slot]) || hexToRgbArray(src.color) || APP_ACTIVITY_DEFAULT_RGB;
+    SVC_RGB[src.key] = rgb;
+    svcMeta[src.key].rgb = rgb.join(",");
+    svcMeta[src.key].color = `rgb(${rgb.join(",")})`;
+    root.setProperty(`--${src.key}-rgb`, rgb.join(","));
+  }
+  applyThemePaletteOnly(themeName); // media servers, content types, then the waveform
+};
+applyPlatformPaletteForTheme(document.documentElement.getAttribute("data-theme") || "dark");
+
 // Keys in waveform/registry order (built-ins first only if configured).
 function activityKeys() {
   return ACTIVITY_SOURCES.map(s => s.key).filter(k => k in allStreams);

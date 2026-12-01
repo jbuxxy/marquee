@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- **Apps, grouped**: the Apps tab lists requesters, players, stats and other
+  apps, each as a one-line summary (where it shows, connected or live) that
+  opens into its settings. Add a known app or a built-in from its group;
+  connections are edited and tested in place (built-ins share the Services
+  tab's fields). Tautulli and Jellystat are apps now too.
+- **More players live**: Emby and any Subsonic server (Navidrome, Gonic,
+  Airsonic, Ampache…) show their listeners in the waveform, the now-playing bar
+  and the map, read with their own APIs.
+- **Activity feeds, three more ways**: pair an app with a one-time code (it
+  gets Marquee's webhook and starts sending), let an app **push** its sessions
+  to its webhook, and read **listening history** from apps that offer it, which
+  joins Activity Insights and the heatmap. See docs/ACTIVITY.md.
+- **Import from another dashboard**: Homepage, Dashy, Homarr, or another
+  Marquee's exported apps, with a preview. Widgets become connected apps.
+- **Guides you can edit**: PDF or link, own icon and color, reorder and rename
+  without re-uploading.
+- **Theme colors or app colors** for cards, waves and the now-playing bar.
+- **Music recommendations** from DJ Llama when a DJ Llama app is connected.
+- The owner gets an **Apps** button in the bottom bar.
+- Audiobook recommendations no longer stay empty for half an hour when Llibro
+  answers empty once (it's retried in a few minutes, the last good list kept).
+- Excluded libraries are used everywhere a library used to be skipped by name.
+- Removed: the Redis settings (sign-ins have lived in the database since the
+  storage change).
+
 - **Llibro replaces ReadMeABook** for audiobooks. The Audiobooks request card
   and the audiobook recommendations now come from
   [Llibro](https://github.com/jbuxxy/llibro), whose feed gives each Plex

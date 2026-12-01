@@ -19,15 +19,3 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
-
-  # Optional — visitor logins (Plex/Jellyfin) survive a marquee restart if
-  # this is present, and are lost on restart (as before) if it isn't. Point
-  # marquee at it by setting REDIS_URL (and REDIS_PASSWORD, if you set one
-  # below) in .env, e.g. REDIS_URL=redis://redis:6379.
-  # redis:
-  #   image: redis:alpine
-  #   container_name: marquee-redis
-  #   restart: unless-stopped
-  #   volumes:
-  #     - ./redis-data:/data
-  #   command: redis-server --save 60 1

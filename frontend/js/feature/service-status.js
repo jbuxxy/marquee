@@ -8,7 +8,7 @@ function parseJellyfinSessions(sessions) {
     let title = item.Name || "Unknown";
     if (item.SeriesName) {
       // Guest-masked sessions carry "Hidden Title" in every title field (see
-      // sanitizeJellyfinSessionsForGuest in proxy.js) — formatEpisodeTitle would otherwise
+      // sanitizeJellyfinSessionsForGuest in server/lib/guestRedact.js) — formatEpisodeTitle would otherwise
       // stitch them into "Hidden Title — SxxExx — Hidden Title".
       title = item.SeriesName === "Hidden Title"
         ? "Hidden Title"
@@ -92,7 +92,7 @@ function parsePlexSessions(data) {
     let title = s.title || "Unknown";
     if (s.grandparentTitle) {
       // Guest-masked sessions carry "Hidden Title" in every title field (see
-      // sanitizePlexSessionsForGuest in proxy.js) — formatEpisodeTitle would otherwise
+      // sanitizePlexSessionsForGuest in server/lib/guestRedact.js) — formatEpisodeTitle would otherwise
       // stitch them into "Hidden Title — SxxExx — Hidden Title".
       title = s.grandparentTitle === "Hidden Title"
         ? "Hidden Title"
@@ -223,7 +223,7 @@ function connectPushStream() {
       setStreams("plex", count, streams);
     } catch {}
   });
-  // Content-free pings (see proxy.js's broadcastSignal) — server already kept its own
+  // Content-free pings (see broadcastSignal in server/lib/push.js) — server already kept its own
   // cache current via webhook; this just tells the browser to re-fetch its own
   // already-scoped view now instead of waiting for the next periodic poll.
   es.addEventListener("requests-changed", () => { if (typeof fetchRequests === "function") fetchRequests(true); });

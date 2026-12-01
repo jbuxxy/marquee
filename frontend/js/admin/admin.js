@@ -70,7 +70,7 @@ const SERVICE_FORM_META = [
   },
 ];
 
-const TESTABLE_SERVICES = new Set(['seerr', 'plex', 'jellyfin', 'abs', 'llibro']);
+const TESTABLE_SERVICES = new Set(['seerr', 'plex', 'jellyfin', 'abs', 'llibro', 'tautulli', 'jellystat']);
 
 // escapeHtml() comes from js/util.js.
 
@@ -147,15 +147,6 @@ function renderSettingsForm(settingsTree) {
     form.appendChild(fs);
   }
 
-  // Not a service card (no test button, no routes of its own) — purely a
-  // write-through backup for visitor sessions (server/auth/visitorSession.js),
-  // so it stays optional and out of SERVICE_FORM_META.
-  const redis = settingsTree.services.redis || {};
-  const redisFs = document.createElement('fieldset');
-  redisFs.innerHTML = `<legend>Advanced</legend>
-    ${fieldHtml('services.redis.url', 'Redis URL (optional — keeps visitor logins across restarts)', 'text', redis.url)}
-    ${fieldHtml('services.redis.password', 'Redis password', 'password', redis.password)}`;
-  form.appendChild(redisFs);
 }
 
 function formToNestedSettings(form) {
@@ -206,7 +197,9 @@ function renderBranding(settingsTree) {
     `<p class="status-text">Light/dark variants are optional — leave either unset and it falls back to the logo above (or the default, if that's unset too).</p>` +
     brandingRow('logo-light', 'Logo (light theme variant)', 'image/png,image/jpeg,image/svg+xml', 40) +
     brandingRow('logo-dark', 'Logo (dark theme variant)', 'image/png,image/jpeg,image/svg+xml', 40) +
-    brandingRow('favicon', 'Favicon', 'image/x-icon,image/png', 24);
+    brandingRow('favicon', 'Favicon', 'image/x-icon,image/png', 24) +
+    `<p class="status-text">The card chat apps (iMessage, Slack, Discord…) show when someone shares a link to this site. Best at 1200×630 or 1280×640.</p>` +
+    brandingRow('og', 'Link preview image', 'image/png,image/jpeg', 60);
 
   document.getElementById('tagline-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -399,225 +392,7 @@ function renderDigitalDates(settingsTree) {
   });
 }
 
-// ── Apps (Frunk-style): any site as a Request card, a Watch & Listen card or a bottom-bar
-// link. The logo and color are suggested from Dashboard Icons / Simple Icons when the name
-// or address is entered (server/services/appIcons.js); either can be changed.
-const SERVICE_ICONS = { seerr: 'ti ti-device-tv', llibro: 'ti ti-headphones' };
-const SERVICE_LOGO_FILES = { plex: 'plex', jellyfin: 'jellyfin', abs: 'audiobookshelf' };
-function appLogoPreview(logo, id, service) {
-  if (!logo && SERVICE_LOGO_FILES[service]) return `<img src="assets/img/logos/${SERVICE_LOGO_FILES[service]}.svg" alt="" style="width:28px;height:28px;object-fit:contain">`;
-  if (!logo && SERVICE_ICONS[service]) return `<i class="${SERVICE_ICONS[service]}" style="font-size:24px"></i>`;
-  if (logo === 'site') return id ? `<img src="/api/app-icon/site/${encodeURIComponent(id)}" alt="" style="width:28px;height:28px;object-fit:contain">` : '<i class="mdi mdi-web" style="font-size:26px"></i>';
-  const m = /^(di|si):([a-z0-9-]+)$/.exec(logo || '');
-  if (m) return `<img src="/api/app-icon/${m[1]}/${m[2]}.svg" alt="" style="width:28px;height:28px;object-fit:contain">`;
-  const mdi = /^mdi:([a-z0-9-]+)$/.exec(logo || '');
-  if (mdi) return `<i class="mdi mdi-${escapeHtml(mdi[1])}" style="font-size:26px"></i>`;
-  return '<i class="mdi mdi-link-variant" style="font-size:26px;opacity:.5"></i>';
-}
-
-const SERVICE_NAMES = { seerr: 'Seerr', llibro: 'Llibro', plex: 'Plex', jellyfin: 'Jellyfin', abs: 'AudioBookShelf' };
-
-function customLinkRowHtml(link) {
-  const l = link || { id: '', label: '', url: '', description: '', logo: '', color: '', placement: 'card', openWith: {} };
-  const ow = l.openWith || {};
-  // "auto" = the color pulled from the logo (server/lib/imageColor.js), once known.
-  const color = l.color || l.logoColor || '#29abe2';
-  const svc = l.service ? SERVICE_NAMES[l.service] || l.service : '';
-  return `
-    <div class="custom-link-row app-row${l.hidden ? ' app-row-hidden' : ''}" data-id="${escapeHtml(l.id)}" data-service="${escapeHtml(l.service || '')}" data-auto-color="${escapeHtml(l.logoColor || '')}">
-      ${svc ? `<div class="app-row-builtin"><span class="badge env">Built in · ${escapeHtml(svc)}</span> <span class="status-text">${['plex', 'jellyfin', 'abs'].includes(l.service) ? `Status, now playing and stream counts come from ${escapeHtml(svc)}.` : `Its status dot comes from ${escapeHtml(svc)}.`}</span></div>` : ''}
-      <div class="app-row-main">
-        <span class="app-row-order">
-          <button type="button" class="secondary app-move" data-dir="-1" title="Move up" aria-label="Move up">▲</button>
-          <button type="button" class="secondary app-move" data-dir="1" title="Move down" aria-label="Move down">▼</button>
-        </span>
-        <span class="app-logo-preview" style="color:${escapeHtml(color)}">${appLogoPreview(l.logo, l.id, l.service)}</span>
-        <input type="text" data-field="label" value="${escapeHtml(l.label)}" placeholder="Name (e.g. Mealie)">
-        <input type="text" data-field="url" value="${escapeHtml(l.url)}" placeholder="${svc ? `Default: ${escapeHtml(svc)}'s public URL` : 'https://...'}">
-        <select data-field="placement">
-          <option value="card" ${l.placement === 'card' ? 'selected' : ''}>Request row</option>
-          <option value="watch" ${l.placement === 'watch' ? 'selected' : ''}>Watch &amp; Listen row</option>
-          <option value="bookmark" ${l.placement === 'bookmark' ? 'selected' : ''}>Bottom bar</option>
-          <option value="none" ${l.placement === 'none' ? 'selected' : ''}>No card (playback app only)</option>
-        </select>
-        ${svc ? `<label class="app-hide"><input type="checkbox" data-field="hidden" ${l.hidden ? 'checked' : ''}> Hide</label>`
-          : '<button type="button" class="secondary remove-link-btn">Remove</button>'}
-      </div>
-      <div class="app-row-extra">
-        <input type="text" data-field="description" value="${escapeHtml(l.description || '')}" placeholder="Short description (cards, optional)" maxlength="80">
-        <input type="text" data-field="logo" value="${escapeHtml(l.logo || '')}" placeholder="Logo (auto)" class="icon-field-input" title="di:name (Dashboard Icons), si:name (Simple Icons) or mdi:name">
-        <button type="button" class="secondary logo-search-toggle">Find logo</button>
-        <button type="button" class="secondary logo-site-btn" title="Use the icon the app's own site declares">Site icon</button>
-        <input type="color" data-field="colorPicker" value="${escapeHtml(color)}">
-        <input type="text" data-field="color" value="${escapeHtml(l.color || '')}" placeholder="${l.logoColor ? `auto: ${escapeHtml(l.logoColor)}` : '#color (auto)'}" class="color-field-input">
-      </div>
-      <div class="logo-search" hidden>
-        <input type="text" class="logo-search-input" placeholder="Search logos (e.g. jellyfin)">
-        <div class="logo-search-results"></div>
-      </div>
-      <details class="app-open-with"${ow.audiobook || ow.music ? ' open' : ''}>
-        <summary>Open media with this app</summary>
-        <p class="status-text">Paths added to the app's address. Placeholders: <code>{absItemId}</code> (AudioBookShelf item), <code>{plexAlbumId}</code>, <code>{plexItemId}</code>. Example for LlamaAmp: audiobooks <code>/books/abs/{absItemId}</code>, music <code>/albums/{plexAlbumId}</code>.</p>
-        <label>Audiobooks <input type="text" data-field="openAudiobook" value="${escapeHtml(ow.audiobook || '')}" placeholder="/books/abs/{absItemId}"></label>
-        <label>Music <input type="text" data-field="openMusic" value="${escapeHtml(ow.music || '')}" placeholder="/albums/{plexAlbumId}"></label>
-      </details>
-      ${svc ? '' : `<details class="app-open-with"${l.activity?.url ? ' open' : ''}>
-        <summary>Live activity (now playing)</summary>
-        <p class="status-text">If the app serves a now-playing feed, its streams join Plex's and Jellyfin's: a strand in the waveform, a count on its card, the now-playing bar and the map. Marquee polls the feed itself; the key is kept on the server. Format: <a href="https://github.com/jbuxxy/marquee/blob/main/docs/ACTIVITY.md" target="_blank" rel="noopener">docs/ACTIVITY.md</a>.</p>
-        <label>Feed URL <input type="text" data-field="activityUrl" value="${escapeHtml(l.activity?.url || '')}" placeholder="https://app.example.com/api/now-playing"></label>
-        <label>Key <input type="password" data-field="activityKey" value="" autocomplete="off" placeholder="${l.activity?.keySet ? 'Saved (leave blank to keep)' : 'Bearer token (optional)'}"></label>
-        <div class="field-row"><button type="button" class="secondary activity-detect">Detect</button> <span class="status-text activity-status">${activityStatusText(l.activity)}</span></div>
-        ${l.activity?.hookPath ? `<label>Webhook (optional: the app calls it when playback changes, so updates are instant)
-          <input type="text" readonly value="${escapeHtml(location.origin + l.activity.hookPath)}" class="activity-hook"></label>` : ''}
-      </details>`}
-    </div>`;
-}
-
-function activityStatusText(a) {
-  if (!a?.url) return 'Apps that support it are found automatically when you save.';
-  const st = a.status;
-  if (!st) return 'Saved. Waiting for the first answer…';
-  if (st.ok) return `Connected · ${st.sessions} playing now`;
-  return `Not answering: ${st.error || 'unknown error'}${!a.keySet ? ' (does it need a key?)' : ''}`;
-}
-
-function wireCustomLinkRow(row) {
-  row.querySelector('.activity-hook')?.addEventListener('focus', (e) => e.target.select());
-  row.querySelector('.activity-detect')?.addEventListener('click', async () => {
-    const out = row.querySelector('.activity-status');
-    const url = row.querySelector('[data-field="url"]').value.trim();
-    if (!url) { out.textContent = 'Enter the app\'s address first.'; return; }
-    out.textContent = 'Looking…';
-    try {
-      const r = await apiGet(`/admin/api/apps/detect-activity?url=${encodeURIComponent(url)}`);
-      if (r.feed) {
-        row.querySelector('[data-field="activityUrl"]').value = r.feed;
-        out.textContent = `Found its feed${r.auth === 'bearer' ? ': enter the key the app was given, then save' : ''}.`;
-      } else out.textContent = 'This app doesn\'t advertise a now-playing feed.';
-    } catch (err) { out.textContent = err.message || 'Detection failed'; }
-  });
-  const f = (name) => row.querySelector(`[data-field="${name}"]`);
-  const preview = row.querySelector('.app-logo-preview');
-  const refresh = () => {
-    preview.innerHTML = appLogoPreview(f('logo').value.trim(), row.dataset.id, row.dataset.service);
-    preview.style.color = f('color').value || row.dataset.autoColor || '#29abe2';
-  };
-  // Suggest a logo/color from the name and address, without overwriting a manual choice.
-  async function autoFill() {
-    const name = f('label').value.trim(), url = f('url').value.trim();
-    if (!name && !url) return;
-    if (f('logo').value.trim() && f('color').value.trim()) return;
-    try {
-      const sug = await apiGet(`/admin/api/app-icons/suggest?name=${encodeURIComponent(name)}&url=${encodeURIComponent(url)}`);
-      if (!f('logo').value.trim() && sug.logo) f('logo').value = sug.logo;
-      if (!f('color').value.trim() && sug.color) { f('color').value = sug.color; f('colorPicker').value = sug.color; }
-      refresh();
-    } catch { /* suggestions are optional */ }
-  }
-  f('label').addEventListener('change', autoFill);
-  f('url').addEventListener('change', autoFill);
-  f('logo').addEventListener('input', refresh);
-  f('color').addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(f('color').value)) f('colorPicker').value = f('color').value; refresh(); });
-  f('colorPicker').addEventListener('input', () => { f('color').value = f('colorPicker').value; refresh(); });
-
-  row.querySelector('.logo-site-btn').addEventListener('click', () => { f('logo').value = 'site'; refresh(); });
-  const search = row.querySelector('.logo-search');
-  const results = row.querySelector('.logo-search-results');
-  let timer = null;
-  row.querySelector('.logo-search-toggle').addEventListener('click', () => {
-    search.hidden = !search.hidden;
-    if (!search.hidden) row.querySelector('.logo-search-input').focus();
-  });
-  row.querySelector('.logo-search-input').addEventListener('input', (e) => {
-    clearTimeout(timer);
-    const q = e.target.value.trim();
-    timer = setTimeout(async () => {
-      if (!q) { results.innerHTML = ''; return; }
-      try {
-        const { results: list } = await apiGet(`/admin/api/app-icons/search?q=${encodeURIComponent(q)}`);
-        results.innerHTML = list.map((r) => `
-          <button type="button" class="logo-pick" data-logo="${escapeHtml(r.logo)}" data-color="${escapeHtml(r.color || '')}" title="${escapeHtml(r.label)}">
-            ${appLogoPreview(r.logo)}<span>${escapeHtml(r.label)}</span>
-          </button>`).join('') || '<p class="status-text">No matches.</p>';
-      } catch { results.innerHTML = ''; }
-    }, 250);
-  });
-  results.addEventListener('click', (e) => {
-    const btn = e.target.closest('.logo-pick');
-    if (!btn) return;
-    f('logo').value = btn.dataset.logo;
-    if (btn.dataset.color) { f('color').value = btn.dataset.color; f('colorPicker').value = btn.dataset.color; }
-    refresh();
-    search.hidden = true;
-  });
-}
-
-function readCustomLinkRows() {
-  return [...document.querySelectorAll('.custom-link-row')]
-    .map((row) => {
-      const f = (name) => row.querySelector(`[data-field="${name}"]`)?.value.trim() || '';
-      return {
-        id: row.dataset.id || undefined,
-        service: row.dataset.service || undefined,
-        hidden: row.querySelector('[data-field="hidden"]')?.checked === true,
-        label: f('label'), url: f('url'), description: f('description'),
-        logo: f('logo'), color: f('color'), placement: f('placement'),
-        openWith: { audiobook: f('openAudiobook'), music: f('openMusic') },
-        activity: { url: f('activityUrl'), key: f('activityKey') },
-      };
-    })
-    .filter((l) => l.service || (l.label && l.url));
-}
-
-async function renderCustomLinks() {
-  const el = document.getElementById('custom-links-section');
-  const data = await apiGet('/admin/api/custom-links');
-  el.innerHTML = `
-    <div id="custom-links-rows">${data.links.map(customLinkRowHtml).join('')}</div>
-    <button type="button" class="secondary add-custom-link-btn">+ Add app</button>
-    <div class="field-row" style="margin-top:12px;">
-      <button type="button" id="save-custom-links-btn">Save apps</button>
-      <span id="custom-links-status" class="status-text"></span>
-    </div>`;
-
-  const rowsEl = document.getElementById('custom-links-rows');
-  rowsEl.querySelectorAll('.custom-link-row').forEach(wireCustomLinkRow);
-
-  el.querySelector('.add-custom-link-btn').addEventListener('click', () => {
-    rowsEl.insertAdjacentHTML('beforeend', customLinkRowHtml(null));
-    wireCustomLinkRow(rowsEl.lastElementChild);
-  });
-
-  rowsEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('.remove-link-btn');
-    if (btn) btn.closest('.custom-link-row').remove();
-    const move = e.target.closest('.app-move');
-    if (move) {
-      const row = move.closest('.custom-link-row');
-      const sib = move.dataset.dir === '-1' ? row.previousElementSibling : row.nextElementSibling;
-      if (sib) (move.dataset.dir === '-1' ? sib.before(row) : sib.after(row));
-    }
-  });
-  rowsEl.addEventListener('change', (e) => {
-    if (e.target.matches('[data-field="hidden"]')) e.target.closest('.custom-link-row').classList.toggle('app-row-hidden', e.target.checked);
-  });
-
-  document.getElementById('save-custom-links-btn').addEventListener('click', async () => {
-    const statusEl = document.getElementById('custom-links-status');
-    const sent = readCustomLinkRows();
-    try {
-      const result = await apiPost('/admin/api/custom-links', { links: sent });
-      const dropped = sent.filter((l) => !l.service).length - result.links.filter((l) => !l.service).length;
-      const badTemplate = sent.some((l, i) => (l.openWith.audiobook || l.openWith.music) && !result.links[i]?.openWith);
-      statusEl.textContent = dropped ? `Saved, but ${dropped} app(s) were skipped (the address must start with http:// or https://).`
-        : badTemplate ? 'Saved, but an "open with" path was not valid and was left out.' : 'Saved.';
-      el.querySelector('#custom-links-rows').innerHTML = result.links.map(customLinkRowHtml).join('');
-      el.querySelectorAll('.custom-link-row').forEach(wireCustomLinkRow);
-    } catch (err) {
-      statusEl.textContent = err.message;
-    }
-  });
-}
+// Apps and guides: js/admin/apps-editor.js and js/admin/guides-editor.js.
 
 // ── Library exclusions (hide a Plex/Jellyfin library everywhere but search)
 
@@ -692,95 +467,6 @@ async function renderLibraryExclusions(publicConfig) {
   });
 }
 
-// ── Guides (PDF uploads + optional "need access" contact card) ────────────
-
-function guideRowHtml(guide) {
-  return `
-    <div class="guide-row" data-id="${escapeHtml(guide.id)}">
-      <input type="text" data-field="label" value="${escapeHtml(guide.label)}" placeholder="Label (e.g. Stream Guide)">
-      <input type="text" data-field="sublabel" value="${escapeHtml(guide.sublabel || '')}" placeholder="Sub-label (optional)">
-      <label class="secondary guide-upload-label" style="cursor:pointer;">
-        <input type="file" accept="application/pdf" data-upload hidden>
-        <span>${guide.fileName ? 'Replace PDF…' : 'Upload PDF…'}</span>
-      </label>
-      <button type="button" class="secondary remove-guide-btn">Remove</button>
-    </div>`;
-}
-
-async function renderGuides() {
-  const el = document.getElementById('guides-section');
-  const data = await apiGet('/admin/api/guides');
-  const settings = await apiGet('/admin/api/settings');
-  const needAccess = settings.settings.site.needAccessMessage?.value || '';
-
-  el.innerHTML = `
-    <div id="guides-rows">${data.guides.map(guideRowHtml).join('')}</div>
-    <button type="button" class="secondary add-guide-btn">+ Add guide</button>
-    <p id="guides-status" class="status-text"></p>
-    <label style="margin-top:16px;">"Need access?" contact message (optional — leave blank to hide the card)
-      <input type="text" id="need-access-input" value="${escapeHtml(needAccess)}" placeholder="e.g. Contact the admin">
-    </label>
-    <div class="field-row" style="margin-top:8px;">
-      <button type="button" id="save-need-access-btn">Save</button>
-      <span id="need-access-status" class="status-text"></span>
-    </div>`;
-
-  const rowsEl = document.getElementById('guides-rows');
-
-  el.querySelector('.add-guide-btn').addEventListener('click', () => {
-    rowsEl.insertAdjacentHTML('beforeend', guideRowHtml({ id: '', label: '', sublabel: '', fileName: '' }));
-  });
-
-  rowsEl.addEventListener('click', async (e) => {
-    const removeBtn = e.target.closest('.remove-guide-btn');
-    if (removeBtn) {
-      const row = removeBtn.closest('.guide-row');
-      if (row.dataset.id) {
-        try { await apiDelete(`/admin/api/guides/${row.dataset.id}`); } catch (err) { alert(err.message); return; }
-      }
-      row.remove();
-    }
-  });
-
-  rowsEl.addEventListener('change', async (e) => {
-    const input = e.target.closest('[data-upload]');
-    if (!input) return;
-    const row = input.closest('.guide-row');
-    const file = input.files[0];
-    if (!file) return;
-    const label = row.querySelector('[data-field="label"]').value.trim();
-    if (!label) { alert('Add a label before uploading a file.'); return; }
-    const dataUri = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    try {
-      const result = await apiPost('/admin/api/guides', {
-        id: row.dataset.id || undefined,
-        label,
-        sublabel: row.querySelector('[data-field="sublabel"]').value.trim(),
-        data: dataUri,
-      });
-      document.getElementById('guides-status').textContent = 'Saved.';
-      rowsEl.innerHTML = result.guides.map(guideRowHtml).join('');
-    } catch (err) {
-      document.getElementById('guides-status').textContent = err.message;
-    }
-  });
-
-  document.getElementById('save-need-access-btn').addEventListener('click', async () => {
-    const statusEl = document.getElementById('need-access-status');
-    try {
-      await apiPost('/admin/api/settings', { site: { needAccessMessage: document.getElementById('need-access-input').value.trim() } });
-      statusEl.textContent = 'Saved.';
-    } catch (err) {
-      statusEl.textContent = err.message;
-    }
-  });
-}
-
 // ── Bootstrapping ──────────────────────────────────────────────────────────
 
 async function showSettings() {
@@ -794,8 +480,12 @@ async function showSettings() {
   renderDisplaySettings(data.settings);
   renderMapPrivacy(data.settings);
   renderDigitalDates(data.settings);
-  renderCustomLinks();
-  renderGuides();
+  AppsEditor.mount(document.getElementById('custom-links-section')).catch((err) => {
+    document.getElementById('custom-links-section').textContent = `Couldn't load the apps: ${err.message}`;
+  });
+  GuidesEditor.mount(document.getElementById('guides-section')).catch((err) => {
+    document.getElementById('guides-section').textContent = `Couldn't load the guides: ${err.message}`;
+  });
 }
 
 initTabs();

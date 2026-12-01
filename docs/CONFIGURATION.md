@@ -62,7 +62,6 @@ out here too.
 
 | Setting | Env var | Notes |
 |---|---|---|
-| Redis URL / password | `REDIS_URL` / `REDIS_PASSWORD` | Optional. Keeps visitor sign-ins across restarts (otherwise they're in memory only). See the commented `redis` service in `docker-compose.yml` |
 | Plex client identifier | `PLEX_CLIENT_IDENTIFIER` | Optional. Generated and saved on first use |
 | Visitor session secret | `VISITOR_SESSION_SECRET` | Auto-generated and persisted to `/config/visitor-session-secret` if unset |
 
@@ -139,23 +138,66 @@ Set from `/admin` → Display.
 
 ## Apps
 
-Set from `/admin` → Apps. Add any app or site (Mealie, Homepage, your own tools) and
-choose where it shows:
+Everything on the dashboard is an app, set from `/admin` → Apps. The editor groups them
+by what they are:
 
-| Placement | Shows as |
+| Group | What's in it |
 |---|---|
-| Request row | A card next to Seerr, with a live status dot and an optional short description |
-| Watch & Listen row | A card next to Plex/Jellyfin/AudioBookShelf, with a status dot |
-| Bottom bar | A small link |
-| No card | Nothing on the page: for an app used only to open media (below) |
+| Requesters | Seerr, Llibro, DJ Llama, or any site where people ask for things |
+| Players | Plex, Jellyfin, AudioBookShelf, Emby, any Subsonic server (Navidrome, Gonic, Airsonic, Ampache…), LlamaAmp, or any app with a now-playing feed |
+| Stats | Tautulli and Jellystat: history for Activity Insights and the heatmap |
+| Other apps | Mealie, Homepage, your own tools |
 
-The logo and color are filled in from the app's name or address, using
+Each group's **Add** button offers the apps Marquee knows that aren't added yet, plus
+"Something else" (any address). Open an app to change:
+
+- **Card**: name, address, a one-line description, where it shows (Request row, Watch &
+  Listen, Bottom bar, or No card), logo and color.
+- **Connection**: how the server reaches it, with a **Test** button. For the built-ins
+  (Seerr, Plex, Jellyfin, AudioBookShelf, Llibro, Tautulli, Jellystat) these are the same
+  fields as the Services tab; ones set by environment variables are read-only. Emby, DJ
+  Llama (URL and API key) and Subsonic servers (URL, user and password) keep their
+  connection with the app. Keys are stored on the server and never sent to browsers.
+- **Live activity** (players): see [ACTIVITY.md](ACTIVITY.md). Apps that publish
+  `/.well-known/now-playing` are found when saved; pair them with a code from the app,
+  enter a feed by hand, or let the app push updates. Emby and Subsonic servers are read
+  with their own APIs, no feed needed.
+- **Open media with it** (players): see below.
+
+Built-ins can be switched off but not removed. **Disconnect** clears a built-in's
+address and key.
+
+**Logos and colors.** Filled in from the app's name or address, using
 [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (full color) and
 [Simple Icons](https://simpleicons.org) (brand marks and colors). You can search for
-another logo, use the app's own site icon, use a Material Design icon (`mdi:name`), or
-pick any color. Marquee downloads each logo once and serves it itself. A card whose color
-is close to a built-in accent (gold `#e5a00d`, purple `#cb86ff`, green `#83c02a`, orange
-`#e58325`) takes on that accent's styling in every theme.
+another logo, use the app's own site icon, use a Material Design icon (`mdi:name`),
+**upload** your own image (PNG, JPEG, WebP or SVG, up to 512 KB), or pick any color;
+with no color set, the one in the logo is used. Marquee downloads each
+logo once and serves it itself.
+
+**Colors** (top of the Apps tab, or `COLOR_MODE`):
+
+| Mode | Cards, waves and the now-playing bar |
+|---|---|
+| Theme colors (`theme`, default) | Follow the theme you're viewing. Built-ins keep each theme's tuned styling; other apps take colors generated from the theme's palette. |
+| App colors (`app`) | Each app keeps its own color in every theme, and Plex, Jellyfin and AudioBookShelf their brand colors. |
+
+**Import from another dashboard.** **Import from another dashboard** reads:
+
+| From | File |
+|---|---|
+| [Homepage](https://gethomepage.dev) | `services.yaml` (or `bookmarks.yaml`) |
+| [Dashy](https://dashy.to) | `conf.yml` |
+| [Homarr](https://homarr.dev) | an export (JSON) |
+| Marquee | **Export apps** from another Marquee |
+
+You see what was found before anything is added and pick which to keep and where
+each shows. Homepage widgets tell Marquee what an app is: a Tautulli, Emby or
+Navidrome widget arrives as that app with its address and key; an Overseerr or
+Jellyseerr one as Seerr. Keys written as templates (`{{HOMEPAGE_VAR_…}}`) aren't
+imported (add the key afterwards), Navidrome's widget token can't be used for its
+password, and apps already on the dashboard are skipped. A built-in that isn't set up
+yet is set up from the widget's address and key.
 
 **Open media with an app.** An app can take over audiobook and music links: every
 "open" link for an AudioBookShelf item (search, Recently Added, now playing) and for a
@@ -165,14 +207,26 @@ paths that are added to the app's address, with placeholders `{absItemId}`,
 music `/albums/{plexAlbumId}`. If the app is installed as a PWA, Chrome, Edge and Android
 open these links in it (iOS opens them in Safari).
 
+**Music recommendations.** Adding a DJ Llama app with its
+API key turns on the Music pill in New Recommendations: DJ Llama's own recommendation
+queue, each card opening that album or artist in DJ Llama ready to request. The "based
+on" line shows the visitor's own recent Plex artists.
+
 ## Guides
 
-Not an env var — set from `/admin` → Apps → Guides. Upload your own
-PDF guides (streaming setup instructions, audio app walkthroughs, etc.) and
-they render as a row of pills below the services grid, each linking to its
-uploaded file. Absent entirely with no guides configured. A separate,
-optional "Need access?" contact card can be shown alongside them by setting
-a contact message — leave it blank to hide that card.
+Set from `/admin` → Apps → Guides. A row of pills under the cards: how-tos for your
+viewers (streaming setup, apps, audio). None ship with Marquee. Each guide has:
+
+- a label and an optional sub-label (e.g. "Stream Guide" / "Roku · Fire TV · Apple TV");
+- what it opens: a **PDF** uploaded here (up to 10 MB) or a **link** to any page;
+- an icon: a [Tabler icon](https://tabler.io/icons) (`ti:device-tv`), or a Dashboard
+  Icons / Simple Icons logo (`di:name`, `si:name`);
+- a color: one of the theme's palette colors (they follow the theme), any color, or
+  automatic (the next palette color).
+
+Reorder them with the arrows; rename one without re-uploading its PDF. PDFs are served
+at `/guides/<id>`. A separate "Need access?" pill shows when you enter a contact: an
+email address (a mail link), a link, or a short message. Leave it blank to hide it.
 
 ## Public-facing links
 
@@ -225,18 +279,25 @@ See [SECURITY.md](SECURITY.md) for the reasoning behind these defaults.
 |---|---|---|
 | Port the server listens on | `PORT` | `8080` |
 | Config/data directory | `MARQUEE_CONFIG_DIR` | `/config` |
+| Postgres instead of SQLite | `DATABASE_URL` (or `DATABASE_URL_FILE`) | unset: SQLite at `/config/marquee.db` |
 
 ## Persisted state layout
 
 Everything writable lives under the `/config` volume:
 
 ```
-/config/settings.json     # branding, service credentials, admin password hash,
-                           # custom links, and every toggle above
+/config/marquee.db         # SQLite: settings (service credentials, admin password
+                           # hash, every toggle above), apps, visitor sessions.
+                           # With DATABASE_URL these live in Postgres instead.
 /config/session-secret     # auto-generated admin session signing key
 /config/visitor-session-secret  # auto-generated visitor session signing key
 /config/branding/          # uploaded logo/favicon (+ light/dark variants), if any
+/config/guides/            # uploaded guide PDFs
+/config/icon-cache/        # downloaded app logos
 ```
+
+A `settings.json` from before the database is imported on first start and kept as
+`settings.json.imported`.
 
 Back this volume up if you want to preserve settings across a full
 reinstall — it's the only stateful part of the container.

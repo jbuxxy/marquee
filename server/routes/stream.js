@@ -97,7 +97,7 @@ async function handlePlexWebhook(req, res, params) {
     }
     // Independent of the session-relevant check above — a newly-added item
     // is not a session event, it's a library-changed event (see
-    // frontend/js/carousel.js's marquee:library-changed listener).
+    // the "library-changed" listener in frontend/js/feature/service-status.js).
     if (payload?.event === 'library.new') {
       broadcastSignal('library-changed');
     }

@@ -32,6 +32,12 @@ async function handleCommand(req, res, params, cfg) {
   await relayForViewer(req, res, `${cfg.url}/api/v2?${qs.toString()}`);
 }
 
+function test(cfg) {
+  const { testUpstream } = require('../lib/httpProxy');
+  return testUpstream(`${String(cfg.url).replace(/\/+$/, '')}/api/v2?apikey=${encodeURIComponent(cfg.apiKey || '')}&cmd=arnold`);
+}
+
 module.exports = {
+  test,
   routes: [{ method: 'GET', matcher: '/api/tautulli', handler: handleCommand }],
 };

@@ -74,16 +74,24 @@ build step, nothing to edit by hand.
 - **Recommendations** from each visitor's own watch history (via Seerr/TMDB),
   plus audiobooks from [Llibro](https://github.com/jbuxxy/llibro): similar
   titles for what they're listening to, next in series, and popular books in
-  the genres the library reads.
+  the genres the library reads; and music from DJ Llama's queue when it's connected.
 - **Stats and maps**: viewing stats and an activity heat map from Tautulli
   (Plex) or Jellystat (Jellyfin), and a live map of where streams are coming
   from.
 - **Search** across Plex, Jellyfin, AudioBookShelf and Seerr at once.
-- **Make it yours**: 19 themes (several with animated scenes), seasonal effects, your own logo and name,
-  PDF guides for your users, and per-library exclusions (hide home videos everywhere).
-- **Add any app**, Frunk-style: Mealie, Homepage, your own tools, as cards or bottom-bar
-  links with logos and colors filled in automatically. An app can also take over
+- **Make it yours**: 19 themes (several with animated scenes), seasonal effects, your own
+  logo and name, guides for your users (PDFs or links, each with its own icon and color),
+  and per-library exclusions (hide home videos everywhere).
+- **Every app in one editor**, grouped as requesters, players, stats and other apps, with
+  logos and colors filled in automatically. Emby and Subsonic servers (Navidrome, Gonic…)
+  show their listeners live; any app can join by publishing a now-playing feed, pairing
+  with a code, or pushing updates ([docs/ACTIVITY.md](docs/ACTIVITY.md)); players with
+  listening history feed Activity Insights and the heatmap. An app can also take over
   audiobook and music links (for example a LlamaAmp player).
+- **Bring your apps over** from Homepage, Dashy or Homarr: paste the config, see what was
+  found, pick what to add. Widgets arrive as connected apps.
+- **Theme colors or app colors**: cards and waves follow each theme's palette, or every
+  app keeps its own color.
 - **Owner sign-in with an authenticator code**, behind a hidden crown.
 - **Only what you use**: every card and feature appears only when its service
   is configured. One media server and Seerr is enough to start.
@@ -231,8 +239,7 @@ For visitors to **request** titles, their account must exist in Seerr: Seerr →
 Users → **Import Plex Users** / **Import Jellyfin Users**. Requests are then made
 as that Seerr user, with their own permissions and auto-approve settings.
 
-Sign-ins last 30 days. To keep them across container restarts, uncomment the
-`redis` service in `docker-compose.yml` and set `REDIS_URL=redis://redis:6379`.
+Sign-ins last 30 days and are kept in the database, so restarts don't sign anyone out.
 
 ## Updating, backups and troubleshooting
 
@@ -242,8 +249,9 @@ Sign-ins last 30 days. To keep them across container restarts, uncomment the
 docker compose pull && docker compose up -d
 ```
 
-**Back up** the `config` folder. It holds every setting, your admin password
-hash, uploaded branding and guides. Nothing else in the container is stateful.
+**Back up** the `config` folder. It holds the database (every setting, your apps,
+your admin password hash, sign-ins), uploaded branding and guides. Nothing else in the
+container is stateful. With `DATABASE_URL` (Postgres), back that database up too.
 
 **Troubleshooting**
 

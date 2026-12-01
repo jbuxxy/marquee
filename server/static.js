@@ -35,6 +35,7 @@ const BRANDING_OVERRIDES = {
   '/branding/logo-dark': { candidates: [...LOGO_FILES('logo-dark'), ...LOGO_FILES('logo')], fallback: 'brand/marquee-logo-dark.png' },
   '/branding/logo-light': { candidates: [...LOGO_FILES('logo-light'), ...LOGO_FILES('logo')], fallback: 'brand/marquee-logo-light.png' },
   '/branding/favicon': { candidates: ['favicon.ico', 'favicon.png'], fallback: 'brand/marquee-mark-32.png' },
+  '/branding/og': { candidates: ['og.png', 'og.jpg'], fallback: 'brand/marquee-og.jpg' },
 };
 
 function resolveBrandingAsset(req, res, override) {
@@ -43,6 +44,17 @@ function resolveBrandingAsset(req, res, override) {
     if (fs.existsSync(candidatePath)) return serveFile(req, res, candidatePath);
   }
   return serveFile(req, res, path.join(FRONTEND_DIR, 'public', override.fallback));
+}
+
+// The address this request reached the site at, for absolute links in the page (the
+// link-preview image must be a full URL). Behind a proxy (TRUST_PROXY=true) its
+// X-Forwarded-Proto/Host are used.
+function siteOrigin(req) {
+  const trust = process.env.TRUST_PROXY === 'true';
+  const first = (v) => String(v || '').split(',')[0].trim();
+  const proto = (trust && first(req.headers['x-forwarded-proto'])) || (req.socket?.encrypted ? 'https' : 'http');
+  const host = (trust && first(req.headers['x-forwarded-host'])) || req.headers.host || '';
+  return /^https?$/.test(proto) && /^[A-Za-z0-9.-]+(:\d+)?$|^\[[0-9a-fA-F:]+\](:\d+)?$/.test(host) ? `${proto}://${host}` : '';
 }
 
 const PAGE_ALIASES = {
@@ -161,7 +173,7 @@ function serveStatic(req, res, pathname) {
   if (requestPath === '/index.html') {
     let page;
     try {
-      page = renderIndex();
+      page = renderIndex(siteOrigin(req));
     } catch (err) {
       res.writeHead(500, { 'Content-Type': 'text/plain' });
       res.end('Failed to render page');

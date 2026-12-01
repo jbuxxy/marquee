@@ -25,6 +25,8 @@ const ASSET_RULES = {
     mimeToExt: { 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico', 'image/png': 'png' },
     baseName: 'favicon',
   },
+  // The card shown when the site's link is shared (iMessage, Slack, Discord…): og:image.
+  og: { mimeToExt: { 'image/png': 'png', 'image/jpeg': 'jpg' }, baseName: 'og' },
 };
 
 function requireAuthOr401(req, res) {

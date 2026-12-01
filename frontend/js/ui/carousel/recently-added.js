@@ -23,10 +23,8 @@ async function fetchPlexRecent(type, excludeAudiobooks = false) {
   try {
     const sections = await getPlexSections();
     if (sections === null) return null; // total failure — propagate, don't mask as "no sections"
-    // "Family Videos"/"Family Pictures" are personal home-media libraries, not part of the
-    // curated collection this page is about — excluded from every carousel/section
-    // unconditionally, not just movies, same title-based approach as the audiobook exclusion.
-    let matching = sections.filter(s => s.type === type && !/family/i.test(s.title));
+    // Libraries the admin excluded (js/core/config.js) stay out of every carousel.
+    let matching = sections.filter(s => s.type === type && !isPlexSectionExcluded(s.key));
     if (excludeAudiobooks) matching = matching.filter(s => !/audiobook/i.test(s.title));
     if (!matching.length) return [];
     await getPlexMachineId(); // warms the cache used later when rendering deep-link hrefs

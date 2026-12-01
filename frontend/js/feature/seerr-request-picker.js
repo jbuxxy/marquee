@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 // SEERR AUTO-APPROVE REQUEST PICKER — profile/root-folder dialog shown instead of the
 // plain confirmation modal (js/feature/recommendations.js) for sessions that can
-// auto-approve their own Seerr requests (proxy.js's resolveSeerrCapabilities). Opening
+// auto-approve their own Seerr requests (server/services/seerr.js's resolveSeerrCapabilities). Opening
 // this dialog IS the confirmation step for those sessions.
 //
 // Always requests through whichever server is marked default for the non-4K track —
@@ -64,7 +64,7 @@ async function openSeerrRequestPicker(btn, mediaType, tmdbId) {
 
     // 4K checkbox only offered when both a 4K server actually exists AND this session
     // has real 4K auto-approve permission for this media type (a session can have
-    // regular auto-approve without it — see resolveSeerrCapabilities in proxy.js).
+    // regular auto-approve without it — see resolveSeerrCapabilities in server/services/seerr.js).
     const fourKServer = servers.find(s => s.is4k && s.isDefault) || servers.find(s => s.is4k);
     if (fourKServer && canAutoApprove4k(mediaType)) {
       const dr = await fetchT(`${SEERR_URL}/service/${seerrPickerService()}/${fourKServer.id}`, {}, 10000);

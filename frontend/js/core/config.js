@@ -30,6 +30,16 @@ const JELLYFIN_WEB = publicUrl("jellyfin");
 const ABS_WEB      = publicUrl("abs");
 const SEERR_WEB    = publicUrl("seerr");
 const LLIBRO_WEB   = publicUrl("llibro");
+// Plex libraries the admin excluded (Media server → Excluded libraries): kept out of
+// Recently Added, recommendations, now playing and the heatmap (search still finds them).
+const EXCLUDED_PLEX_SECTIONS = new Set((Array.isArray(MQ_CONFIG?.excludedPlexSections) ? MQ_CONFIG.excludedPlexSections : []).map(String));
+const isPlexSectionExcluded = (key) => EXCLUDED_PLEX_SECTIONS.has(String(key));
+
+// DJ Llama (music requests and the Music recommendations): its app's address, if added.
+const DJLLAMA_WEB  = (() => {
+  const u = (Array.isArray(MQ_CONFIG?.customLinks) ? MQ_CONFIG.customLinks : []).find(l => l.kind === "djllama")?.url;
+  return typeof u === "string" && /^https?:\/\//i.test(u) ? u.replace(/\/+$/, "") : null;
+})();
 
 // `${base}${path}` when the service has a public URL, else null.
 const webLink = (base, path = "") => (base ? `${base}${path}` : null);

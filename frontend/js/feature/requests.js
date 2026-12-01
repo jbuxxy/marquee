@@ -422,7 +422,7 @@ async function fetchRequests(silent = false) {
 
     // One-shot pulse on whatever just flipped to "Available" this refresh — client-side
     // diff only (see prevStatusByTmdb/newlyAvailable above), no SSE payload change: the
-    // requests-changed event is deliberately content-free (proxy.js), so this can't know
+    // requests-changed event is deliberately content-free (server/services/seerr.js), so this can't know
     // which card changed until after the new cache/DOM are already built.
     for (const entry of newlyAvailable) {
       const card = container.querySelector(`[data-tmdb-id="${entry.tmdbId}"]`);

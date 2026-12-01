@@ -289,10 +289,7 @@ async function searchPlexAll(q) {
           // music albums/artists), but ABS is the source of truth for those here — skip
           // anything from that library so Plex search results don't duplicate ABS's.
           if (/audiobook/i.test(item.librarySectionTitle || "")) continue;
-          // "Family Videos"/"Family Pictures" are personal home-media libraries, not part
-          // of the curated collection this page is about — excluded everywhere, same as
-          // js/ui/carousel/recently-added.js's fetchPlexRecent().
-          if (/family/i.test(item.librarySectionTitle || "")) continue;
+          // Excluded libraries still show up in search, by design (see Media server → Excluded libraries).
           // For sub-items, use the show/parent title for matching and display
           const isEpisode = item.type === "episode";
           const isSeason  = item.type === "season";

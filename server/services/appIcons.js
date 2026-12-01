@@ -224,6 +224,18 @@ async function handleSiteIcon(req, res, params) {
   res.end(hit.buf);
 }
 
+// GET /admin/api/app-icons/site?url= — an address's own icon, before the app is saved
+// (the editor's "Its own icon" preview). Admin only: it fetches whatever address is given.
+async function handleSitePreview(req, res) {
+  if (!isAuthenticated(req)) return sendJson(res, 401, { error: 'authentication required' });
+  const url = String(parse(req.url, true).query.url || '').slice(0, 500);
+  if (!/^https?:\/\//i.test(url)) return sendJson(res, 400, { error: 'enter an http(s) address' });
+  const hit = await loadSiteIcon({ url });
+  if (!hit) return sendJson(res, 404, { error: 'no icon found' });
+  res.writeHead(200, { ...SVG_HEADERS, 'Content-Type': hit.type, 'Cache-Control': 'private, max-age=3600' });
+  res.end(hit.buf);
+}
+
 async function handleSuggest(req, res) {
   if (!isAuthenticated(req)) return sendJson(res, 401, { error: 'authentication required' });
   const { query } = parse(req.url, true);
@@ -237,6 +249,47 @@ async function handleSearch(req, res) {
 }
 
 // The color pulled from an app's logo ('#rrggbb'), or '' — used when its color is "auto".
+// ── Uploaded logos ("file:<name>") ────────────────────────────────────────
+// For an app with no logo in either catalog and no usable site icon (your own artwork):
+// an image uploaded in the editor, kept in /config/app-logos and served by Marquee.
+const UPLOAD_DIR = path.join(CONFIG_DIR, 'app-logos');
+const UPLOAD_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+const UPLOAD_MAX_BYTES = 512 * 1024;
+const FILE_LOGO_RE = /^file:([a-f0-9-]{36}\.(?:png|jpg|webp|svg))$/;
+const MAGIC = { png: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), jpg: (b) => b[0] === 0xff && b[1] === 0xd8,
+  webp: (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP',
+  svg: (b) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.subarray(0, 4096).toString('utf8')) };
+
+// POST /admin/api/app-icons/upload { data: "data:image/png;base64,…" } → { logo: "file:<name>" }
+async function handleUpload(req, res) {
+  if (!isAuthenticated(req)) return sendJson(res, 401, { error: 'authentication required' });
+  if (!require('../auth/csrf').verifyCsrf(req)) return sendJson(res, 403, { error: 'csrf token missing or invalid' });
+  let body;
+  try { body = await require('../lib/http').readJsonBody(req, Math.ceil(UPLOAD_MAX_BYTES * 1.4) + 2000); } catch { return sendJson(res, 400, { error: 'logos can be up to 512 KB' }); }
+  const m = /^data:([^;]+);base64,(.+)$/s.exec(body?.data || '');
+  const ext = m && UPLOAD_TYPES[m[1]];
+  if (!ext) return sendJson(res, 400, { error: 'a PNG, JPEG, WebP or SVG image' });
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > UPLOAD_MAX_BYTES) return sendJson(res, 400, { error: 'logos can be up to 512 KB' });
+  if (!MAGIC[ext](buf)) return sendJson(res, 400, { error: `that isn't a ${ext.toUpperCase()} image` });
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true, mode: 0o700 });
+  const name = `${require('crypto').randomUUID()}.${ext}`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, name), buf, { mode: 0o600 });
+  sendJson(res, 200, { ok: true, logo: `file:${name}` });
+}
+
+// GET /api/app-icon/file/:name — public, like the catalog logos (SVGs sandboxed).
+function handleFile(req, res, params) {
+  const m = FILE_LOGO_RE.exec(`file:${params.name}`);
+  if (!m) return sendJson(res, 404, { error: 'not found' });
+  let buf;
+  try { buf = fs.readFileSync(path.join(UPLOAD_DIR, m[1])); } catch { return sendJson(res, 404, { error: 'not found' }); }
+  const ext = m[1].split('.').pop();
+  const type = Object.keys(UPLOAD_TYPES).find((t) => UPLOAD_TYPES[t] === ext);
+  res.writeHead(200, { ...SVG_HEADERS, 'Content-Type': type, 'Cache-Control': 'public, max-age=2592000, immutable' });
+  res.end(req.method === 'HEAD' ? undefined : buf);
+}
+
 async function logoColor(app) {
   const { imageColor, svgColor } = require('../lib/imageColor');
   const m = /^(di|si):(.+)$/.exec(app.logo || '');
@@ -244,6 +297,11 @@ async function logoColor(app) {
     if (m && m[1] === 'si') { await loadIndexes(); return brands?.has(m[2]) ? `#${brands.get(m[2])}` : ''; }
     if (m) return svgColor(await loadCatalogIcon('di', m[2])) || '';
     if (app.logo === 'site' && app.url) return imageColor(await loadSiteIcon(app)) || '';
+    const f = FILE_LOGO_RE.exec(app.logo || '');
+    if (f) {
+      const buf = fs.readFileSync(path.join(UPLOAD_DIR, f[1]));
+      return (f[1].endsWith('.svg') ? svgColor(buf.toString('utf8')) : imageColor({ type: `image/${f[1].endsWith('.jpg') ? 'jpeg' : f[1].split('.').pop()}`, buf })) || '';
+    }
   } catch { /* no color */ }
   return '';
 }
@@ -254,8 +312,11 @@ module.exports = {
   NAME_RE,
   registerRoutes(router) {
     router.get(/^\/api\/app-icon\/(?<src>di|si)\/(?<name>[^/]+)\.svg$/, handleIcon);
+    router.get(/^\/api\/app-icon\/file\/(?<name>[a-f0-9-]{36}\.(?:png|jpg|webp|svg))$/, handleFile);
+    router.post('/admin/api/app-icons/upload', handleUpload);
     router.get(/^\/api\/app-icon\/site\/(?<id>[^/]+)$/, handleSiteIcon);
     router.get('/admin/api/app-icons/suggest', handleSuggest);
+    router.get('/admin/api/app-icons/site', handleSitePreview);
     router.get('/admin/api/app-icons/search', handleSearch);
   },
 };

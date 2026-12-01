@@ -71,7 +71,7 @@ setInterval(() => {
   for (const cat in carouselStale) carouselStale[cat] = true;
   loadCarouselCategory(activeCategory, true);
 }, 5 * 60 * 1000);
-// Recommendations: no LLM/quota to worry about (see proxy.js) — this is a live Seerr/TMDB
+// Recommendations: no LLM/quota to worry about (server/services/recommendationsMovies.js) — this is a live Seerr/TMDB
 // lookup, cached server-side for an hour, so a background poll is cheap. Same 5min
 // cadence, same silent=true convention as every other carousel here.
 setInterval(() => fetchRecommendations(true), 5 * 60 * 1000);

@@ -141,10 +141,10 @@ async function fetchTautulliStats() {
       } else if (s.stat_id === "top_music" && s.rows?.[0]) {
         rows.push(`<div class="stat-chip"><i class="ti ti-music"></i> ${chipScroll(`<strong>${escapeHtml(s.rows[0].title || "—")}</strong> top artist`)}</div>`);
       } else if (s.stat_id === "top_libraries" && s.rows?.length) {
-        // "Family Videos"/"Family Pictures" shouldn't surface as the "busiest library" chip —
-        // same exclusion as everywhere else on the page (js/ui/carousel/recently-added.js, js/feature/search.js,
-        // proxy.js) — skip to the next-busiest real library instead of just rows[0].
-        const top = s.rows.find(r => !/family/i.test(r.section_name || ""));
+        // A library the admin excluded (Media server → Excluded libraries) shouldn't surface
+        // as the "busiest library" chip: skip to the next-busiest one instead.
+        const excluded = (MQ_CONFIG?.excludedPlexSections || []).map(String);
+        const top = s.rows.find(r => !excluded.includes(String(r.section_id)));
         if (top) rows.push(`<div class="stat-chip"><i class="ti ti-folder"></i> ${chipScroll(`<strong>${escapeHtml(top.section_name || "—")}</strong> busiest library`)}</div>`);
       } else if (s.stat_id === "most_concurrent" && s.rows?.length) {
         const peak = s.rows.find(r => r.title === "Concurrent Streams");
@@ -154,7 +154,7 @@ async function fetchTautulliStats() {
       }
     }
 
-    finishInsightsRender(rows, gen);
+    finishInsightsRender(rows.concat(await appInsightRows()), gen);
   } catch {}
 }
 
@@ -235,14 +235,37 @@ async function fetchJellystatStats() {
       if (libs?.[0]?.Name) rows.push(`<div class="stat-chip"><i class="ti ti-folder"></i> ${chipScroll(`<strong>${escapeHtml(libs[0].Name)}</strong> busiest library`)}</div>`);
     }
 
-    finishInsightsRender(rows, gen);
+    finishInsightsRender(rows.concat(await appInsightRows()), gen);
   } catch {}
+}
+
+// Players that offer listening history (docs/ACTIVITY.md): one or two chips each, from
+// /api/app-history (server/lib/appHistory.js).
+const HISTORY_APPS = (Array.isArray(MQ_CONFIG?.activity) ? MQ_CONFIG.activity : []).some(s => s.history);
+async function appInsightRows() {
+  if (!HISTORY_APPS || (typeof isGuestMode === "function" && isGuestMode())) return [];
+  try {
+    const r = await fetchT("/api/app-history?days=7", {}, 8000);
+    if (!r.ok) return [];
+    const { apps = [] } = await r.json();
+    const rows = [];
+    for (const a of apps) {
+      if (!a.plays) continue;
+      const name = escapeHtml(a.label);
+      const hrs = a.ms / 3600000;
+      const time = hrs >= 1 ? ` · ${hrs >= 10 ? Math.round(hrs) : hrs.toFixed(1)} hrs` : "";
+      rows.push(`<div class="stat-chip"><i class="ti ti-headphones"></i> ${chipScroll(`<strong>${a.plays}</strong> plays on ${name} this week<span class="chip-dim">${time}</span>`)}</div>`);
+      if (a.top?.name) rows.push(`<div class="stat-chip"><i class="ti ti-music"></i> ${chipScroll(`<strong>${escapeHtml(a.top.name)}</strong> top ${a.topKind === "artist" ? "artist" : "pick"} on ${name}`)}</div>`);
+    }
+    return rows;
+  } catch { return []; }
 }
 
 function refreshInsights() {
   const src = statsSource();
   if (src === "jellystat") fetchJellystatStats();
   else if (src === "tautulli") fetchTautulliStats();
+  else if (HISTORY_APPS) { const gen = _insightsGen; appInsightRows().then(rows => finishInsightsRender(rows, gen)); }
 }
 refreshInsights();
 // Update insights name whenever anon mode is toggled

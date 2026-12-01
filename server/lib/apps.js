@@ -11,9 +11,16 @@ const logger = require('./logger');
 // renamed, re-described, given another logo or color, moved between rows, reordered or
 // hidden. Built-ins can't be deleted, only hidden, so they don't silently come back.
 //
-// { id, service?, label, description, url, logo, color, placement, hidden?, openWith?, activity? }
-//   activity (custom apps): { url, key } — a now-playing feed Marquee polls server-side
-//   (see server/lib/activity.js). The key never leaves the server.
+// { id, service?, kind?, role?, label, description, url, logo, color, placement, hidden?,
+//   openWith?, activity?, connection? }
+//   service: a built-in integration whose address and key live in Settings (schema.js)
+//   kind: a known app Marquee can talk to (KNOWN below); its connection lives with the app
+//   role: what a custom app is for (requester | player | stats | link), for the editor
+//   activity (custom apps): { url, key, hook, history? } — a now-playing feed Marquee polls
+//   server-side, or { mode: 'push', hook } — the app POSTs its sessions to its webhook
+//   (server/lib/activity.js). Keys never leave the server.
+//   connection (known kinds): { url, key, user? } — how the server reaches it (DJ Llama,
+//   Subsonic, Emby). Keys never leave the server.
 //   placement: 'card' (Request row) | 'watch' (Watch & Listen row) | 'bookmark' (bottom
 //   bar) | 'none' (no card: e.g. used only to open audiobooks/music)
 //   url: for a built-in, '' means "the service's public URL"
@@ -24,11 +31,44 @@ const BUILTINS = {
   plex: { label: 'Plex', description: '', placement: 'watch', color: '#e5a00d' },
   jellyfin: { label: 'Jellyfin', description: '', placement: 'watch', color: '#29abe2' },
   abs: { label: 'AudioBookShelf', description: '', placement: 'watch', color: '#cb86ff' },
+  // History only: no card unless the admin gives them one.
+  tautulli: { label: 'Tautulli', description: 'Plex statistics', placement: 'none', color: '#e5a00d', logo: 'di:tautulli' },
+  jellystat: { label: 'Jellystat', description: 'Jellyfin statistics', placement: 'none', color: '#29abe2', logo: 'di:jellystat' },
 };
 const SERVICE_KEYS = Object.keys(BUILTINS);
+
+// Apps Marquee knows how to talk to beyond the built-ins, offered first when adding an app.
+// `connection` lists what the server needs to reach it; it's kept with the app.
+const KNOWN = {
+  djllama: { label: 'Music requests', description: 'Song requests via DJ Llama', placement: 'card', color: '#83c02a', logo: 'mdi:playlist-music', connection: ['url', 'key'],
+    note: 'Status dot from DJ Llama; feeds the Music recommendations.' },
+  llamaamp: { label: 'LlamaAmp', description: 'Music and audiobooks', placement: 'none', color: '', logo: 'site',
+    note: 'Opens audiobook and music links; pair it to show its listeners live.' },
+  subsonic: { label: 'Navidrome', description: 'Music', placement: 'watch', color: '', logo: 'di:navidrome', connection: ['url', 'user', 'key'],
+    note: 'Any Subsonic server (Navidrome, Gonic, Airsonic, Ampache…): its listeners show live.' },
+  emby: { label: 'Emby', description: '', placement: 'watch', color: '#52b54b', logo: 'di:emby', connection: ['url', 'key'],
+    note: 'Its viewers show live, like Jellyfin.' },
+  mealie: { label: 'Recipes', description: 'Recipes via Mealie', placement: 'card', color: '#e58325', logo: 'di:mealie',
+    note: 'Status dot from Mealie.' },
+};
+const KIND_KEYS = Object.keys(KNOWN);
+// Players whose now-playing Marquee reads with their own API (server/lib/playerAdapters.js).
+const ADAPTER_KINDS = new Set(['subsonic', 'emby']);
+
+// What an app is for, which groups it in the admin editor: requester (where people ask for
+// things), player (where they watch and listen: live activity), stats (history for
+// Activity Insights), link (anything else).
+const ROLES = ['requester', 'player', 'stats', 'link'];
+const ROLE_OF = {
+  seerr: 'requester', llibro: 'requester', djllama: 'requester',
+  plex: 'player', jellyfin: 'player', abs: 'player', llamaamp: 'player', subsonic: 'player', emby: 'player',
+  tautulli: 'stats', jellystat: 'stats',
+  mealie: 'link',
+};
+const roleOf = (a) => ROLE_OF[a.service || a.kind] || (ROLES.includes(a.role) ? a.role : a.activity ? 'player' : 'link');
 const PLACEMENTS = new Set(['card', 'watch', 'bookmark', 'none']);
 const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
-const LOGO_RE = /^(di|si):[a-z0-9][a-z0-9-]{0,80}$|^mdi:[a-z0-9-]{1,60}$|^site$/;
+const LOGO_RE = /^(di|si):[a-z0-9][a-z0-9-]{0,80}$|^mdi:[a-z0-9-]{1,60}$|^site$|^file:[a-f0-9-]{36}\.(?:png|jpg|webp|svg)$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 // "Open with" path templates, appended to the app's URL. Only these placeholders, only
 // URL-path characters: values are inserted URL-encoded by the dashboard.
@@ -44,11 +84,16 @@ function sanitizeApp(raw, { existing } = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const service = SERVICE_KEYS.includes(raw.service) ? raw.service : null;
   // A built-in's identity comes from the stored app, never from the request: the form can
-  // restyle a built-in but can't turn a custom app into one (or the reverse).
+  // restyle a built-in but can't turn a custom app into one (or the reverse). The one way
+  // to add a built-in is for a service that's configured and has no app yet (the editor's
+  // "Add → Tautulli" saves the connection to Settings first).
   const prior = existing?.find((a) => a.id === raw.id);
   if (prior && (prior.service || null) !== service) return null;
-  if (!prior && service) return null;
-  const label = str(raw.label, 60) || (service ? BUILTINS[service].label : '');
+  if (!prior && service && (existing?.some((a) => a.service === service) || !configStore.isServiceConfigured(service))) return null;
+  // Same for a known kind: chosen when the app is added, fixed after that.
+  // (A plain link can become a known app once, e.g. through an import; never the reverse.)
+  const kind = prior?.kind ? prior.kind : (!service && KIND_KEYS.includes(raw.kind) ? raw.kind : null);
+  const label = str(raw.label, 60) || (service ? BUILTINS[service].label : kind ? KNOWN[kind].label : '');
   const url = str(raw.url, 500);
   if (!label) return null;
   if (url && !/^https?:\/\//i.test(url)) return null;
@@ -64,27 +109,47 @@ function sanitizeApp(raw, { existing } = {}) {
     const t = str(raw.openWith?.[kind], 200);
     if (t && TEMPLATE_RE.test(t)) openWith[kind] = t;
   }
-  // Activity feed (custom apps only). An empty key in the form keeps the stored one.
+  // Activity (custom apps only, not the ones read with their own API). An empty key in the
+  // form keeps the stored one. The secret in the app's webhook URL (server/lib/activity.js)
+  // is kept for the app's life.
   let activity;
-  const feedUrl = service ? '' : str(raw.activity?.url, 500);
-  if (feedUrl && /^https?:\/\//i.test(feedUrl)) {
+  const hook = /^[a-f0-9]{48}$/.test(prior?.activity?.hook || '') ? prior.activity.hook : crypto.randomBytes(24).toString('hex');
+  const canFeed = !service && !ADAPTER_KINDS.has(kind);
+  const feedUrl = canFeed ? str(raw.activity?.url, 500) : '';
+  if (canFeed && raw.activity?.mode === 'push') {
+    activity = { mode: 'push', hook };
+  } else if (feedUrl && /^https?:\/\//i.test(feedUrl)) {
     const key = str(raw.activity?.key, 500) || (prior?.activity?.url ? prior.activity.key || '' : '');
-    // The secret in the app's webhook URL (server/lib/activity.js), kept for the app's life.
-    const hook = /^[a-f0-9]{48}$/.test(prior?.activity?.hook || '') ? prior.activity.hook : crypto.randomBytes(24).toString('hex');
-    activity = { url: feedUrl, key, hook };
+    // A history address comes from discovery or pairing, never the form; kept while the feed is.
+    const history = prior?.activity?.url === feedUrl && /^https?:\/\//.test(prior?.activity?.history || '') ? prior.activity.history : '';
+    activity = { url: feedUrl, key, hook, ...(history ? { history } : {}) };
   }
+  // How the server reaches a known app: address, key (an empty one keeps the stored key), user.
+  let connection;
+  if (kind && KNOWN[kind].connection) {
+    const cUrl = str(raw.connection?.url, 500);
+    if (cUrl && /^https?:\/\//i.test(cUrl)) {
+      const cKey = str(raw.connection?.key, 500) || prior?.connection?.key || '';
+      const cUser = KNOWN[kind].connection.includes('user') ? str(raw.connection?.user, 100) : '';
+      connection = { url: cUrl, key: cKey, ...(cUser ? { user: cUser } : {}) };
+    }
+  }
+  const newId = ID_RE.test(raw.id || '') && !existing?.some((a) => a.id === raw.id) ? raw.id : crypto.randomUUID();
   return {
-    id: ID_RE.test(raw.id || '') ? raw.id : crypto.randomUUID(),
+    id: prior ? prior.id : service ? `builtin-${service}` : newId,
     ...(service ? { service } : {}),
+    ...(kind ? { kind } : {}),
+    ...(!service && !kind && ROLES.includes(raw.role) ? { role: raw.role } : {}),
     label,
     description: str(raw.description, 80),
     url,
     logo,
     color: HEX_COLOR_RE.test(str(raw.color, 7)) ? str(raw.color, 7).toLowerCase() : '',
-    placement: PLACEMENTS.has(raw.placement) ? raw.placement : (service ? BUILTINS[service].placement : 'card'),
+    placement: PLACEMENTS.has(raw.placement) ? raw.placement : (service ? BUILTINS[service].placement : kind ? KNOWN[kind].placement : 'card'),
     ...(raw.hidden === true ? { hidden: true } : {}),
     ...(Object.keys(openWith).length ? { openWith } : {}),
     ...(activity ? { activity } : {}),
+    ...(connection ? { connection } : {}),
     // The address last checked for a now-playing feed (discoverFeeds), so clearing a
     // detected feed doesn't bring it back.
     ...(prior?.probed && prior.url === url ? { probed: prior.probed } : {}),
@@ -93,14 +158,22 @@ function sanitizeApp(raw, { existing } = {}) {
   };
 }
 
-// An app's color: the one set by the admin, else the one pulled from its logo.
-const colorOf = (a) => a.color || a.logoColor || '';
+// An app's color: the one set by the admin, else the one pulled from its logo, else its
+// kind's.
+const colorOf = (a) => a.color || a.logoColor || (a.kind ? KNOWN[a.kind].color : '') || '';
 
-// An app as the browser may see it: the feed's key is replaced by whether one is set.
+// An app as the browser may see it: keys are replaced by whether one is set.
 function publicApp(a) {
-  if (!a.activity) return a;
-  const { activity, ...rest } = a;
-  return { ...rest, activity: { url: activity.url, keySet: !!activity.key, hookPath: `/api/activity-hook/${a.id}/${activity.hook}` } };
+  const { activity, connection, ...rest } = a;
+  return {
+    ...rest,
+    role: roleOf(a),
+    ...(activity ? { activity: {
+      url: activity.url || '', mode: activity.mode === 'push' ? 'push' : 'feed', keySet: !!activity.key,
+      history: !!activity.history, hookPath: `/api/activity-hook/${a.id}/${activity.hook}`,
+    } } : {}),
+    ...(connection ? { connection: { url: connection.url, keySet: !!connection.key, ...(connection.user ? { user: connection.user } : {}) } } : {}),
+  };
 }
 
 // Built-in apps for configured services that don't have one yet, appended in order.
@@ -110,7 +183,7 @@ function withBuiltins(apps) {
     if (out.some((a) => a.service === service) || !configStore.isServiceConfigured(service)) continue;
     const d = BUILTINS[service];
     // Request cards go before custom cards; watch cards after the other watch cards.
-    const app = { id: `builtin-${service}`, service, label: d.label, description: d.description, url: '', logo: '', color: d.color, placement: d.placement };
+    const app = { id: `builtin-${service}`, service, label: d.label, description: d.description, url: '', logo: d.logo || '', color: d.color, placement: d.placement };
     const firstSameRow = out.findIndex((a) => a.placement === d.placement && !a.service);
     if (d.placement === 'card' && firstSameRow !== -1) out.splice(firstSameRow, 0, app);
     else out.push(app);
@@ -185,12 +258,29 @@ async function saveApps(list) {
   for (const prior of existing) {
     if (prior.service && !next.some((a) => a.id === prior.id)) next.push({ ...prior, hidden: true });
   }
-  const unique = next.filter((a, i) => next.findIndex((b) => b.id === a.id) === i);
+  const unique = next.filter((a, i) => next.findIndex((b) => b.id === a.id || (a.service && b.service === a.service)) === i);
   await store.replaceApps(unique);
   cache = unique;
   refreshLogoColors();
   await discoverFeeds();
   return cache;
+}
+
+// After pairing: the feed, its key and its history address, stored with the app.
+async function setActivity(id, { url, key, history }) {
+  const a = cache.find((x) => x.id === id);
+  if (!a || a.service || ADAPTER_KINDS.has(a.kind)) throw new Error('not an app that can have a feed');
+  a.activity = { url, key, ...(history ? { history } : {}), hook: ensureHook(id) };
+  a.probed = a.url;
+  await store.replaceApps(cache);
+  return a;
+}
+// The app's webhook secret, made now if it has none (pairing hands the app its webhook URL).
+function ensureHook(id) {
+  const a = cache.find((x) => x.id === id);
+  if (!a) return null;
+  if (!/^[a-f0-9]{48}$/.test(a.activity?.hook || '')) a.activity = { ...(a.activity || { url: '', key: '' }), hook: crypto.randomBytes(24).toString('hex') };
+  return a.activity.hook;
 }
 
 // Apps that say they have a now-playing feed (GET /.well-known/now-playing) get it turned
@@ -202,13 +292,13 @@ function discoverFeeds() {
     const { discover } = require('./activity');
     let changed = false;
     for (const a of cache) {
-      if (a.service || a.activity || !a.url || a.probed === a.url) continue;
+      if (process.env.APPS_NO_DISCOVERY || a.service || ADAPTER_KINDS.has(a.kind) || a.activity || !a.url || a.probed === a.url) continue;
       const found = await discover(a.url);
       if (!cache.includes(a)) continue;
       a.probed = a.url;
       changed = true;
       if (found) {
-        a.activity = { url: found.feed, key: '', hook: crypto.randomBytes(24).toString('hex') };
+        a.activity = { url: found.feed, key: '', hook: crypto.randomBytes(24).toString('hex'), ...(found.history ? { history: found.history } : {}) };
         logger.log(`"${a.label}" has a now-playing feed: turned on (${found.feed})`);
       }
     }
@@ -219,6 +309,17 @@ function discoverFeeds() {
 
 const getApps = () => cache;
 const visibleApps = () => cache.filter((a) => !a.hidden);
-const activityApps = () => cache.filter((a) => !a.hidden && !a.service && a.activity?.url);
+// Apps whose now-playing Marquee follows: a feed it polls, a push webhook, or a player it
+// reads with its own API (server/lib/activity.js turns each into a source).
+const activityApps = () => cache.filter((a) => !a.hidden && !a.service && (
+  ADAPTER_KINDS.has(a.kind) ? !!(a.connection?.url && a.connection.key) : !!(a.activity?.url || (a.activity?.mode === 'push' && a.activity.hook))));
+// The connection of the first visible app of a kind (DJ Llama's, for recommendations).
+function connectionOf(kind) {
+  const a = cache.find((x) => !x.hidden && x.kind === kind && x.connection?.url);
+  return a ? { ...a.connection, url: a.connection.url.replace(/\/+$/, '') } : null;
+}
 
-module.exports = { colorOf, refreshLogoColors, loadApps, syncBuiltins, saveApps, getApps, visibleApps, activityApps, publicApp, sanitizeApp, BUILTINS };
+module.exports = {
+  colorOf, refreshLogoColors, loadApps, syncBuiltins, saveApps, getApps, visibleApps, activityApps, publicApp, sanitizeApp,
+  setActivity, ensureHook, connectionOf, roleOf, BUILTINS, KNOWN, ROLES, ADAPTER_KINDS,
+};

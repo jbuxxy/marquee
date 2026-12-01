@@ -36,6 +36,14 @@ test.before(async () => {
 });
 const { serveStatic } = require('../server/static');
 
+test('cards fill balanced rows', () => {
+  const { spans } = require('../server/lib/renderIndex');
+  assert.deepEqual(spans(4, 4), [3, 3, 3, 3]);
+  assert.deepEqual(spans(5, 4), [4, 4, 4, 6, 6]);
+  assert.deepEqual(spans(4, 3), [6, 6, 6, 6]);
+  assert.deepEqual(spans(1, 4), [12]);
+});
+
 test('custom card colors snap to a built-in accent only when close', () => {
   assert.equal(accentFor('#83c02a').cls, 'accent-green');
   assert.equal(accentFor('#e58325').cls, 'accent-orange');
@@ -49,10 +57,13 @@ test('rendered page escapes every admin-supplied string and drops unsafe links',
   assert.doesNotMatch(html, /<img src=x onerror/);
   assert.match(html, /Music&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.doesNotMatch(html, /javascript:alert/);
-  assert.match(html, /class="card accent-green card-animate" href="https:\/\/music\.example\.com"/);
-  assert.match(html, /class="card custom card-animate" href="https:\/\/teal\.example\.com" target="_blank" rel="noopener" style="--card-rgb:0,255,204"/);
+  // Theme colors (the default): custom cards take the theme's palette slots, in order.
+  assert.match(html, /class="card custom card-animate" href="https:\/\/music\.example\.com" target="_blank" rel="noopener" data-span style="--span-d:\d+;--span-m:\d+;--card-rgb:var\(--slot-0-rgb, 128,192,48\)"/);
+  assert.match(html, /class="card custom card-animate" href="https:\/\/teal\.example\.com" target="_blank" rel="noopener" data-span style="--span-d:\d+;--span-m:\d+;--card-rgb:var\(--slot-1-rgb, 0,255,204\)"/);
   // Seerr has no public URL here: its card renders without a link
-  assert.match(html, /<div class="card movies card-animate" data-disabled>/);
+  assert.match(html, /<div class="card movies card-animate" data-disabled data-span style="--span-d:4;--span-m:\d+">/);
+  // Three request cards: one row of three on desktop.
+  assert.match(html, /<div class="cards-grid" id="request-grid" data-count="3">/);
   assert.match(html, /mailto:owner@example\.com/);
   assert.doesNotMatch(html, /href="https:\/\/player\.example\.com/, 'a playback-only app gets no card');
   // Jellyfin's built-in watch card keeps its integration hooks
@@ -63,6 +74,19 @@ test('rendered page escapes every admin-supplied string and drops unsafe links',
   assert.doesNotMatch(json, /</);
   assert.equal(JSON.parse(json).siteName, 'Hub <script>');
   assert.doesNotMatch(html, /<!--MQ:/);
+  // The owner's shortcut to /admin is in the bar, hidden until auth.js shows it.
+  assert.match(html, /<a class="theme-btn" id="mq-apps-btn" href="\/admin" hidden/);
+});
+
+test('app colors: every custom card in its own color; built-ins too', async () => {
+  await configStore.set('site.colorMode', 'app');
+  const { html } = renderIndex();
+  assert.match(html, /href="https:\/\/teal\.example\.com" target="_blank" rel="noopener" data-span style="--span-d:\d+;--span-m:\d+;--card-rgb:0,255,204"/);
+  assert.match(html, /<div class="card custom card-animate" data-disabled data-span style="--span-d:\d+;--span-m:\d+;--card-rgb:229,160,13">/);
+  const json = JSON.parse(html.match(/<script type="application\/json" id="mq-config">(.*?)<\/script>/s)[1]);
+  assert.equal(json.colorMode, 'app');
+  assert.equal(json.slots, 0);
+  await configStore.set('site.colorMode', 'theme');
 });
 
 function request(pathname, headers = {}) {
@@ -90,8 +114,14 @@ test('static files: 304 on matching ETag, byte ranges, long cache for assets, no
   assert.match(part.headers['content-range'], /^bytes 0-9\/\d+$/);
   assert.equal((await request('/assets/fonts/LICENSE.md', { Range: 'bytes=999999-' })).status, 416);
   assert.equal((await request('/.git/config')).status, 404);
-  const page = await request('/');
+  const page = await request('/', { Host: 'media.example.com' });
   assert.equal(page.status, 200);
   assert.match(page.headers['content-security-policy'], /script-src 'self'/);
-  assert.equal((await request('/', { 'If-None-Match': page.headers.etag })).status, 304);
+  // The link-preview card is an absolute URL on the address the page was reached at.
+  assert.match(page.body.toString(), /<meta property="og:image" content="http:\/\/media\.example\.com\/branding\/og\?v=\d+">/);
+  assert.match(page.body.toString(), /<meta name="twitter:card" content="summary_large_image">/);
+  assert.equal((await request('/', { Host: 'media.example.com', 'If-None-Match': page.headers.etag })).status, 304);
+  const og = await request('/branding/og');
+  assert.equal(og.status, 200);
+  assert.match(og.headers['content-type'], /image\/jpeg/);
 });
