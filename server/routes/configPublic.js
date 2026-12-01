@@ -37,7 +37,7 @@ function baseConfig() {
     // An app's activity feed URL stays server-side; the page only learns that it has one.
     customLinks: getCustomLinks()
       .filter((l) => l.service || (typeof l?.url === 'string' && /^https?:\/\//i.test(l.url)))
-      .map(({ activity, connection, logoColor, ...l }) => ({
+      .map(({ activity, connection, logoColor, probed, ...l }) => ({
         ...l, color: require('../lib/apps').colorOf({ ...l, logoColor }),
         ...(activity || require('../lib/apps').ADAPTER_KINDS.has(l.kind) ? { live: true } : {}),
       })),

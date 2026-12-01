@@ -72,6 +72,7 @@ test('rendered page escapes every admin-supplied string and drops unsafe links',
   // the embedded settings can't break out of their <script> block
   const json = html.match(/<script type="application\/json" id="mq-config">(.*?)<\/script>/s)[1];
   assert.doesNotMatch(json, /</);
+  assert.doesNotMatch(json, /"probed"/, 'internal bookkeeping stays server-side (and would change the page mid-session)');
   assert.equal(JSON.parse(json).siteName, 'Hub <script>');
   assert.doesNotMatch(html, /<!--MQ:/);
   // The owner's shortcut to /admin is in the bar, hidden until auth.js shows it.
