@@ -633,6 +633,8 @@ const SaveBar = (() => {
     timer = setTimeout(() => { bar.classList.remove('is-note'); update(); }, ms);
   }
   function register(name, ed) { editors.set(name, ed); ensure(); }
-  window.addEventListener('beforeunload', (e) => { if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
+  // (Inside the dashboard's Settings panel the dashboard asks instead, before closing.)
+  window.addEventListener('beforeunload', (e) => { if (anyDirty() && window.parent === window) { e.preventDefault(); e.returnValue = ''; } });
   return { register, update, flash, anyDirty };
 })();
+window.SaveBar = SaveBar;

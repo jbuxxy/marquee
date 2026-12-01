@@ -293,3 +293,10 @@
   border-radius: 50px; font-weight: 500; font-size: 0.85rem; padding: 0.45rem 0.95rem;
 }
 .admin-page .upload-btn:hover { color: var(--text-hi); border-color: var(--accent); }
+
+/* Inside the dashboard's Settings panel (js/feature/profile.js): the panel has the title,
+   close button and sign-out, so the page's own header and top row go. */
+.admin-embed .admin-page > .header, .admin-embed #settings-section > .field-row:first-child { display: none; }
+.admin-embed .admin-page { padding-top: 1rem; }
+.admin-embed .hex-bg { display: none; }
+.admin-embed .save-bar { bottom: 12px; }

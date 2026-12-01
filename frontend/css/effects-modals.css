@@ -470,3 +470,50 @@
     }
     #kbd-toast.show { opacity: 1; }
 
+
+    /* ── Profile menu & Settings panel (js/feature/profile.js) ─────────── */
+    #mq-auth-badge.is-profile, #mq-signed-in.is-profile { pointer-events: auto; cursor: pointer; }
+    #mq-signed-in.is-profile:hover .bottom-link-text, #mq-signed-in.is-profile:focus-visible .bottom-link-text { color: var(--text-hi); }
+    #mq-auth-badge.is-profile:hover { border-color: var(--auth-color); }
+    #mq-profile-menu {
+      position: fixed; z-index: 1200; min-width: 220px; padding: 6px;
+      background: var(--bg3); border: 1px solid var(--border2); border-radius: 14px;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 48px rgba(0,0,0,0.45); animation: pmIn 0.14s ease-out;
+    }
+    @keyframes pmIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    #mq-profile-menu .pm-who { display: flex; gap: 10px; align-items: center; padding: 8px 10px 10px; border-bottom: 0.5px solid var(--border); margin-bottom: 4px; }
+    #mq-profile-menu .pm-who > i { font-size: 26px; color: var(--accent); }
+    #mq-profile-menu .pm-who strong { display: block; color: var(--text-hi); font-size: 0.85rem; }
+    #mq-profile-menu .pm-who span { display: block; color: var(--text-dim); font-size: 0.7rem; }
+    #mq-profile-menu button {
+      display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 9px;
+      background: transparent; color: var(--text-lo); font: inherit; font-size: 0.82rem; cursor: pointer; text-align: left;
+    }
+    #mq-profile-menu button:hover, #mq-profile-menu button:focus-visible { background: rgba(var(--theme-accent-rgb, 41,171,226), 0.1); color: var(--text-hi); outline: none; }
+    #mq-profile-menu button i { font-size: 17px; }
+    #mq-settings {
+      position: fixed; inset: 0; z-index: 1100; display: none; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    #mq-settings.open { display: flex; animation: pmIn 0.18s ease-out; }
+    #mq-settings .ms-panel {
+      width: min(1040px, calc(100vw - 32px)); height: min(92vh, 1100px); display: flex; flex-direction: column;
+      background: var(--bg); border: 1px solid var(--border2); border-radius: 18px; overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.6);
+    }
+    #mq-settings .ms-head {
+      display: flex; align-items: center; gap: 10px; padding: 12px 14px 12px 18px; border-bottom: 0.5px solid var(--border);
+      font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--text-lo);
+    }
+    #mq-settings .ms-head > i { font-size: 17px; color: var(--accent); }
+    #mq-settings .ms-head span { flex: 1; }
+    #mq-settings .ms-close, #mq-settings .ms-pop {
+      display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+      border: 0.5px solid var(--border2); background: transparent; color: var(--text-lo); cursor: pointer; font-size: 17px; text-decoration: none;
+    }
+    #mq-settings .ms-close:hover, #mq-settings .ms-pop:hover { color: var(--text-hi); border-color: var(--accent); }
+    #mq-settings iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+    @media (max-width: 600px) {
+      #mq-settings .ms-panel { width: 100vw; height: 100dvh; border-radius: 0; border: 0; }
+    }

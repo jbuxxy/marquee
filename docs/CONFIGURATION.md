@@ -263,6 +263,14 @@ back to the shipped default.
 
 ## Admin access & security
 
+Settings are at `/admin`, or from the dashboard: signed in as the owner, open the
+**Owner** badge (top corner) or **Signed in as …** (bottom bar) and choose **Settings**, or
+press the gear in the bottom bar. They open over the dashboard; closing them after a
+change reloads the page to show it. The owner is whoever signs in with the owner code
+(behind the crown), with the Plex account that owns the server, or as a Jellyfin
+administrator: that sign-in is also the settings sign-in, and signing out ends both. The
+admin password is for `/admin` directly, e.g. before anyone has signed in.
+
 | Setting | Env var | Notes |
 |---|---|---|
 | Admin password | `ADMIN_PASSWORD` | Hashed on first boot; if unset, marquee generates one and prints it once to `docker logs` |

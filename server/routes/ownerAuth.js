@@ -133,8 +133,18 @@ async function handleDisable(req, res) {
   sendJson(res, 200, { ok: true });
 }
 
+// Signing out of the dashboard as the owner signs out of settings too.
+function clearAdminCookies(req, res) {
+  const token = session.sessionCookieFromRequest(req);
+  if (token) session.destroySession(token);
+  res.appendHeader('Set-Cookie', session.buildSetCookie(req, session.SESSION_COOKIE, '', { httpOnly: true }));
+  res.appendHeader('Set-Cookie', session.buildSetCookie(req, session.CSRF_COOKIE, '', { httpOnly: false }));
+}
+
 module.exports = {
   ownerCodeEnabled,
+  setAdminCookies,
+  clearAdminCookies,
   registerRoutes(router) {
     router.post('/api/visitor-auth/owner', handleOwnerLogin);
     router.get('/admin/api/owner-code', handleStatus);

@@ -149,6 +149,8 @@ async function handlePinPoll(req, res, params) {
   const plexAccountId = typeof user?.id === 'number' ? user.id : null;
   const token = createVisitorSession({ provider: 'plex', username, plexToken: userToken, plexAccountId, owner: access.owned });
   setVisitorSessionCookies(req, res, token);
+  // The server's owner is also signed in to settings (no separate admin password).
+  if (access.owned) require('./ownerAuth').setAdminCookies(req, res);
   res.appendHeader('Set-Cookie', buildSetCookie(req, PIN_COOKIE, '', { httpOnly: true }));
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify({ ok: true, username }));
@@ -206,11 +208,16 @@ async function handleJellyfinLogin(req, res) {
     owner: auth.User.Policy?.IsAdministrator === true,
   });
   setVisitorSessionCookies(req, res, token);
+  // A Jellyfin administrator is also signed in to settings.
+  if (auth.User.Policy?.IsAdministrator === true) require('./ownerAuth').setAdminCookies(req, res);
   sendJson(res, 200, { ok: true, username: auth.User.Name || username });
 }
 
 function handleVisitorSession(req, res) {
   const session = getVisitorSession(req);
+  // The owner's settings sign-in lasts a day; the dashboard one a month. While the owner
+  // keeps using the dashboard, settings stay signed in too.
+  if (session?.owner && !require('../auth/requireAuth').isAuthenticated(req)) require('./ownerAuth').setAdminCookies(req, res);
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(
     session ? { authenticated: true, username: session.username, provider: session.provider, owner: !!session.owner } : { authenticated: false }
@@ -222,6 +229,7 @@ async function handleVisitorLogout(req, res) {
   const token = visitorSessionCookieFromRequest(req);
   const session = peekVisitorSession(token);
   destroyVisitorSession(token);
+  if (session?.owner) require('./ownerAuth').clearAdminCookies(req, res);
   res.appendHeader('Set-Cookie', buildSetCookie(req, SESSION_COOKIE, '', { httpOnly: true }));
   res.appendHeader('Set-Cookie', buildSetCookie(req, CSRF_COOKIE, '', { httpOnly: false }));
   sendJson(res, 200, { ok: true });
