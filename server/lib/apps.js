@@ -41,7 +41,7 @@ const SERVICE_KEYS = Object.keys(BUILTINS);
 // `connection` lists what the server needs to reach it; it's kept with the app.
 const KNOWN = {
   djllama: { label: 'Music requests', description: 'Song requests via DJ Llama', placement: 'card', color: '#83c02a', logo: 'mdi:playlist-music', connection: ['url', 'key'],
-    note: 'Status dot from DJ Llama; feeds the Music recommendations. Its key is the DJLLAMA_INTEGRATIONS_TOKEN set on DJ Llama.' },
+    note: 'Status dot from DJ Llama; feeds the Music recommendations. Its key is in DJ Llama → Settings → Administration → API Key (or DJLLAMA_INTEGRATIONS_TOKEN).' },
   llamaamp: { label: 'LlamaAmp', description: 'Music and audiobooks', placement: 'none', color: '', logo: 'site',
     note: 'Opens audiobook and music links; pair it to show its listeners live.' },
   subsonic: { label: 'Navidrome', description: 'Music', placement: 'watch', color: '', logo: 'di:navidrome', connection: ['url', 'user', 'key'],

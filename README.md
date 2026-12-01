@@ -176,7 +176,7 @@ URL*, used only for the "Open" links visitors click.
 | Llibro | Audiobooks request card and audiobook recommendations | Llibro → Settings → General → **API Key** |
 | Emby | Its viewers live, like Jellyfin's | Emby → Settings → Advanced → **API Keys** |
 | Subsonic server (Navidrome, Gonic, Airsonic, Ampache…) | Its listeners live | A user name and password on it (an admin account sees everyone) |
-| DJ Llama | Music requests card and music recommendations | The `DJLLAMA_INTEGRATIONS_TOKEN` you set on DJ Llama |
+| DJ Llama | Music requests card and music recommendations | DJ Llama → Settings → Administration → **API Key** (or its `DJLLAMA_INTEGRATIONS_TOKEN`) |
 
 Seerr, Plex and Jellyfin are set up first; everything else is added from Settings →
 **Apps**, which also imports apps from Homepage, Dashy or Homarr. Every setting,
