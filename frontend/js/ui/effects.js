@@ -85,7 +85,7 @@ const THEME_PARTICLES = {
 (function() {
   const canvas = document.getElementById("particles");
   if (!canvas) return;
-  const V = "2";
+  const V = document.querySelector('meta[name="mq-build"]')?.content || "1"; // server/lib/assetStamp.js
   let send;
   if (typeof Worker === "function" && "transferControlToOffscreen" in HTMLCanvasElement.prototype) {
     const worker = new Worker(`js/workers/particles-worker.js?v=${V}`);

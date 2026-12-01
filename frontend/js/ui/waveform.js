@@ -14,7 +14,7 @@
 (function() {
   const ekg = document.getElementById("ekg-canvas");
   if (!ekg) return;
-  const ENGINE_V = "3"; // cache-bust for the worker, engine and lazily loaded mode files
+  const ENGINE_V = document.querySelector('meta[name="mq-build"]')?.content || "1"; // cache-bust for the worker, engine and lazily loaded mode files (server/lib/assetStamp.js)
   const STRAND_KEYS = typeof activityKeys === "function" ? activityKeys() : ["plex", "jellyfin", "abs"];
   const cards = {};
   for (const c of document.querySelectorAll("canvas.watch-wave[data-wave-key]")) {

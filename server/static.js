@@ -1,7 +1,9 @@
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { CONFIG_DIR, configStore } = require('./config');
 const { renderIndex } = require('./lib/renderIndex');
+const { stampHtml } = require('./lib/assetStamp');
 
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 const BRANDING_DIR = path.join(CONFIG_DIR, 'branding');
@@ -100,6 +102,28 @@ const ASSETS_DIR = path.join(FRONTEND_DIR, 'assets') + path.sep;
 // Static files with conditional requests (304 on a matching ETag) and byte ranges (iOS
 // Safari won't play <video> without them). Theme media and fonts under /assets may be
 // cached for a week; code and pages revalidate on every load, which costs a 304.
+const pages = new Map(); // path -> { mtimeMs, html, etag }
+function servePage(req, res, filePath) {
+  let page;
+  try {
+    const stat = fs.statSync(filePath);
+    page = pages.get(filePath);
+    if (!page || page.mtimeMs !== stat.mtimeMs) {
+      const html = stampHtml(fs.readFileSync(filePath, 'utf8'));
+      page = { mtimeMs: stat.mtimeMs, html, etag: `"${crypto.createHash('sha1').update(html).digest('base64url').slice(0, 16)}"` };
+      pages.set(filePath, page);
+    }
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not found');
+    return;
+  }
+  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: page.etag, ...SECURITY_HEADERS };
+  if (req.headers['if-none-match'] === page.etag) { res.writeHead(304, headers); res.end(); return; }
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : page.html);
+}
+
 function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
@@ -191,6 +215,8 @@ function serveStatic(req, res, pathname) {
     res.end('Bad request');
     return;
   }
+  // Other pages (settings, setup) get the same versioned script and style links.
+  if (resolved.endsWith('.html')) return servePage(req, res, resolved);
   serveFile(req, res, resolved);
 }
 

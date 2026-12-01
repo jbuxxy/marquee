@@ -202,7 +202,7 @@ function applyFlair() {
   if (!key) return;
   if (_loadedHolidays.has(key)) { window.MarqueeSeasonal[key]?.(); return; }
   const s = document.createElement('script');
-  s.src = `js/seasonal/${key}.js?v=7`;
+  s.src = `js/seasonal/${key}.js?v=${document.querySelector('meta[name="mq-build"]')?.content || "1"}`;
   s.onload = () => { _loadedHolidays.add(key); window.MarqueeSeasonal[key]?.(); };
   s.onerror = () => console.warn(`[seasonal] failed to load js/seasonal/${key}.js`);
   document.head.appendChild(s);

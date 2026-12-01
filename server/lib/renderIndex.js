@@ -1,5 +1,6 @@
 const fs = require('fs');
 const crypto = require('crypto');
+const { stampHtml } = require('./assetStamp');
 const path = require('path');
 const { buildPublicConfig } = require('../routes/configPublic');
 
@@ -241,7 +242,7 @@ function ogVersion() {
 function renderIndex(origin = '') {
   const stat = fs.statSync(INDEX_PATH);
   if (!template || stat.mtimeMs !== templateMtime) {
-    template = fs.readFileSync(INDEX_PATH, 'utf8');
+    template = stampHtml(fs.readFileSync(INDEX_PATH, 'utf8'));
     templateMtime = stat.mtimeMs;
     cache.key = '';
   }
