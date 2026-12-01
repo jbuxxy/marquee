@@ -1,9 +1,10 @@
 # Configuration reference
 
-Every setting can come from an environment variable **or** the admin settings
-UI at `/admin`. When an environment variable is set, it wins and the admin UI
-shows that field as read-only ("managed by environment"); otherwise it's
-editable there and persisted to `/config/settings.json`.
+Every setting can come from an environment variable **or** Settings (on the
+dashboard for the owner, or at `/admin`). When an environment variable is set, it wins
+and Settings shows that field as read-only ("managed by environment"); otherwise it's
+editable there and saved in Marquee's database (SQLite in `/config`, or Postgres with
+`DATABASE_URL`).
 
 ## Required before the dashboard unlocks
 

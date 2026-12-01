@@ -362,6 +362,14 @@ function enforceGuestTheme() {
   }
 }
 document.addEventListener("mq-auth-changed", enforceGuestTheme);
+// The session check (auth.js, which loads first) can finish before this file loads: its
+// "mq-auth-changed" then fired with no listener, and the page kept the theme painted for
+// the stale state (e.g. Dark for a guest, though the visitor is signed in with Light).
+// Catch up now.
+if (document.documentElement.dataset.paintGuest && document.documentElement.dataset.paintGuest !== String(lastEnforcedGuest)) {
+  lastEnforcedGuest = document.documentElement.dataset.paintGuest === "true";
+  enforceGuestTheme();
+}
 
 const themeBtn = document.getElementById("theme-btn");
 if (themeBtn) {

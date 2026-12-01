@@ -60,7 +60,7 @@ Optional, set up in `/admin` → Security (or `OWNER_TOTP_SECRET`). On the dashb
 crown in the bottom bar opens a code prompt after three quick taps; a valid 6-digit code
 from an authenticator app gives the owner view and signs in to `/admin`. Each code works
 once, failures lock out the address and, after 30 an hour from anywhere, everyone; the
-endpoint only accepts JSON. The secret is stored in `/config/settings.json` (or the
+endpoint only accepts JSON. The secret is stored in Marquee's database (or the
 environment) and is never sent to the browser; the setup QR code is drawn in the browser
 from a pinned, integrity-checked library. Turning it off ends owner sessions started with
 a code within a day.

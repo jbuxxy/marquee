@@ -25,8 +25,8 @@ added, search across everything, viewing stats and a live map of who's watching
 from where. Friends sign in with the Plex or Jellyfin account they already use;
 everyone else sees an anonymized preview.
 
-It's a single Docker container with a built-in settings page. No database, no
-build step, nothing to edit by hand.
+It's a single Docker container, set up in the browser: its database is built in
+(or point it at your Postgres), there's no build step and nothing to edit by hand.
 
 ---
 
@@ -50,8 +50,10 @@ build step, nothing to edit by hand.
 | Light theme | One of 19 themes |
 | <img alt="Live map" src="docs/screenshots/live-map.webp"> | <img alt="Activity heat map" src="docs/screenshots/activity.webp"> |
 | Live map of active streams | Activity calendar, 24-hour grid and geo heat map |
-| <img alt="Admin settings" src="docs/screenshots/admin.webp"> | <img alt="Mobile" src="docs/screenshots/mobile.webp" width="260"> |
-| Everything is configured in the browser | Works on phones |
+| <img alt="Apps editor" src="docs/screenshots/admin.webp"> | <img alt="Settings over the dashboard" src="docs/screenshots/settings.webp"> |
+| Every app in one editor: connections, live activity, logos | Settings open right over the dashboard |
+| <img alt="Mobile" src="docs/screenshots/mobile.webp" width="260"> | <img alt="Settings on a phone" src="docs/screenshots/settings-mobile.webp" width="260"> |
+| Works on phones | Settings too |
 
 <sub>Screenshots use a demo server with made-up titles and users.</sub>
 
@@ -92,7 +94,9 @@ build step, nothing to edit by hand.
   found, pick what to add. Widgets arrive as connected apps.
 - **Theme colors or app colors**: cards and waves follow each theme's palette, or every
   app keeps its own color.
-- **Owner sign-in with an authenticator code**, behind a hidden crown.
+- **Settings without leaving the dashboard**: signed in as the owner (an authenticator
+  code behind a hidden crown, the Plex account that owns the server, or a Jellyfin
+  administrator), Settings open right over the page. No separate admin password to juggle.
 - **Only what you use**: every card and feature appears only when its service
   is configured. One media server and Seerr is enough to start.
 - **Secure by default**: no default password, hashed credentials, CSRF
@@ -147,8 +151,9 @@ you'll land on the setup wizard; sign in with the admin password and fill in the
 connection details. Each service has a **Test connection** button. Once Seerr and
 Plex or Jellyfin are working, the dashboard appears.
 
-Everything else (optional services, themes, the map, branding, custom links) is
-in the settings page at `/admin`.
+Everything else (more apps and services, themes, the map, branding, guides) is in
+**Settings**: right on the dashboard once you're signed in as the owner (open the
+**Owner** badge), or at `/admin`.
 
 ## Connecting your services
 
@@ -169,9 +174,13 @@ URL*, used only for the "Open" links visitors click.
 | Trakt | More accurate *Coming Soon* dates | trakt.tv/oauth/applications → New application → **Client ID** |
 | Last.fm | Artist bios in music popups | last.fm/api/account/create → **API key** |
 | Llibro | Audiobooks request card and audiobook recommendations | Llibro → Settings → General → **API Key** |
+| Emby | Its viewers live, like Jellyfin's | Emby → Settings → Advanced → **API Keys** |
+| Subsonic server (Navidrome, Gonic, Airsonic, Ampache…) | Its listeners live | A user name and password on it (an admin account sees everyone) |
+| DJ Llama | Music requests card and music recommendations | The `DJLLAMA_INTEGRATIONS_TOKEN` you set on DJ Llama |
 
-Every setting, environment variable and toggle is listed in
-[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Seerr, Plex and Jellyfin are set up first; everything else is added from Settings →
+**Apps**, which also imports apps from Homepage, Dashy or Homarr. Every setting,
+environment variable and toggle is listed in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Putting it on the internet
 
@@ -217,7 +226,7 @@ location / {
 
 ## Live updates (webhooks)
 
-Jellyfin needs nothing extra. For Plex and Seerr, open `/admin` → **Services**:
+Jellyfin needs nothing extra. For Plex and Seerr, open Settings → **Services**:
 each shows a webhook URL. Copy it into:
 
 - **Plex**: Settings → Webhooks → *Add Webhook* (requires Plex Pass). Without it,
@@ -262,10 +271,10 @@ container is stateful. With `DATABASE_URL` (Postgres), back that database up too
 |---|---|
 | Lost the admin password | Set `ADMIN_PASSWORD=<new password>` in `.env` and restart. While it's set, it's the admin password |
 | `EACCES` / permission errors in the logs | `sudo chown -R 1000:1000 config` |
-| A status dot is red | `/admin` → Services → **Test connection**; check the URL is reachable *from the container* |
+| A status dot is red | Settings → Apps → the app → **Test**; check the address is reachable *from the container* |
 | Now playing doesn't update instantly | Add the Plex/Seerr webhooks; behind a proxy, turn off response buffering |
 | Visitors can't request | Import their accounts into Seerr (see above) |
-| Map shows nothing | Enable it in `/admin` → Map & privacy. Streams from your own network aren't plotted |
+| Map shows nothing | Enable it in Settings → Map & privacy. Streams from your own network aren't plotted |
 
 ## Building from source
 
@@ -298,9 +307,9 @@ scripts or `onclick=` handlers).
 
 ## Credits
 
-- Plex, Jellyfin and AudioBookShelf logos from
-  [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)
-  (Apache 2.0); the names and logos belong to their respective owners.
+- App logos from [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)
+  (Apache 2.0) and [Simple Icons](https://simpleicons.org) (CC0); the names and logos
+  belong to their respective owners.
 - Theme fonts from Google Fonts (SIL Open Font License / Apache 2.0), served from
   Marquee itself — see [frontend/assets/fonts/LICENSE.md](frontend/assets/fonts/LICENSE.md).
 - Map tiles by [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, © OpenStreetMap contributors.

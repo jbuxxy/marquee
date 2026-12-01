@@ -20,6 +20,9 @@
     guest = !(cached && cached.authenticated);
   } catch (e) {}
   document.documentElement.dataset.guest = guest ? "true" : "false";
+  // What the theme below was picked for; js/ui/theme.js corrects it if the session check
+  // finishes (and flips guest/signed-in) before that script has loaded.
+  document.documentElement.dataset.paintGuest = guest ? "true" : "false";
   try {
     var t;
     if (guest) {
