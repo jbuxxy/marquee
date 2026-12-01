@@ -3,6 +3,8 @@ FROM node:22-alpine
 LABEL org.opencontainers.image.title="marquee"
 LABEL org.opencontainers.image.description="Self-hosted media-hub dashboard for Plex/Jellyfin + Seerr and friends"
 LABEL org.opencontainers.image.licenses="MIT"
+ARG VERSION=dev
+LABEL org.opencontainers.image.version="${VERSION}"
 
 WORKDIR /app
 

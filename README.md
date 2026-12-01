@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jbuxxy/marquee/releases"><img alt="Release" src="https://img.shields.io/github/v/release/jbuxxy/marquee?sort=semver"></a>
+  <a href="https://github.com/jbuxxy/marquee/releases"><img alt="Release" src="https://img.shields.io/github/v/release/jbuxxy/marquee"></a>
   <a href="https://github.com/jbuxxy/marquee/pkgs/container/marquee"><img alt="Docker image" src="https://img.shields.io/badge/ghcr.io-jbuxxy%2Fmarquee-blue?logo=docker&logoColor=white"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
@@ -248,6 +248,9 @@ Sign-ins last 30 days and are kept in the database, so restarts don't sign anyon
 ```bash
 docker compose pull && docker compose up -d
 ```
+
+Tags: `:stable` is the latest release (`:YYYY.M.N` pins one; a new one is cut
+nightly when `main` has changed), `:latest` follows `main`.
 
 **Back up** the `config` folder. It holds the database (every setting, your apps,
 your admin password hash, sign-ins), uploaded branding and guides. Nothing else in the

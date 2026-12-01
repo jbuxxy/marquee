@@ -1,7 +1,7 @@
 services:
   marquee:
     # Swap for `build: .` if you're building from source instead of pulling.
-    image: ghcr.io/jbuxxy/marquee:latest
+    image: ghcr.io/jbuxxy/marquee:stable
     container_name: marquee
     restart: unless-stopped
     ports:
