@@ -35,9 +35,10 @@ for (const src of ACTIVITY_SOURCES) {
 
 // ── Colors: the site's setting (/admin → Apps) ──────────────────────────
 // "theme": the media servers keep the theme's tuned colors, and every other app takes a
-//   slot in the theme's palette. Slots past the palette are generated in the theme's own
-//   style — its average saturation and lightness at hues away from the ones it uses — so
-//   noir gets more grays, synthwave more neons. Cards read them as --slot-N-rgb.
+//   slot in the theme's palette, in the theme's own style (its average saturation and
+//   lightness): an app with its own color keeps that hue (Dark and Light: the color
+//   itself), one without gets a hue away from the ones in use. Noir gets grays,
+//   synthwave neons. Cards read them as --slot-N-rgb.
 // "app": every app its own color, and Plex/Jellyfin/ABS their brand colors, in any theme.
 const COLOR_MODE = MQ_CONFIG?.colorMode === "app" ? "app" : "theme";
 const SLOT_COUNT = Math.max(0, Math.min(64, MQ_CONFIG?.slots | 0));
@@ -58,6 +59,15 @@ function hslToRgb(h, s, l) {
 }
 const hueDist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
 
+// Each slot's own color (the app's set or logo color), when it has one: that slot keeps
+// the color's hue in every theme, the way Plex/Jellyfin/ABS keep theirs.
+const SLOT_OWN_RGB = [];
+for (const l of [...(MQ_CONFIG?.customLinks || []), ...ACTIVITY_SOURCES]) {
+  if (Number.isInteger(l.slot) && !SLOT_OWN_RGB[l.slot]) SLOT_OWN_RGB[l.slot] = hexToRgbArray(l.color);
+}
+// Themes whose media-server colors are the brands themselves: an app's own color is used as is.
+const BRAND_THEMES = new Set(["dark", "light"]);
+
 function themeSlotColors(themeName, n) {
   const table = typeof PLATFORM_PALETTES !== "undefined" ? PLATFORM_PALETTES : {};
   const p = table[themeName] || table.dark;
@@ -65,16 +75,27 @@ function themeSlotColors(themeName, n) {
   const base = [p.plex, p.jellyfin, p.abs, p.music, p.audiobook].map(rgbToHsl);
   const avgS = base.reduce((t, c) => t + c.s, 0) / base.length;
   const avgL = Math.min(0.72, Math.max(0.42, base.reduce((t, c) => t + c.l, 0) / base.length));
+  const own = Array.from({ length: n }, (_, i) => SLOT_OWN_RGB[i] || null);
   if (avgS < 0.2) { // a gray theme: more grays, stepping lighter and darker
     return Array.from({ length: n }, (_, i) => hslToRgb(0, 0, Math.min(0.9, Math.max(0.3, avgL + (i % 2 ? 1 : -1) * (0.07 + 0.05 * Math.floor(i / 2))))));
   }
-  const used = base.filter(c => c.s > 0.15).map(c => c.h);
-  const out = [];
-  for (let k = 1; out.length < n && k < 720; k++) {
+  // An own color in the theme's style: its hue at the theme's saturation and lightness
+  // (a gray stays gray). Dark and Light take it unchanged.
+  const fit = (rgb) => {
+    if (BRAND_THEMES.has(themeName) && table[themeName]) return rgb;
+    const c = rgbToHsl(rgb);
+    return c.s < 0.15 ? hslToRgb(0, 0, avgL) : hslToRgb(c.h, Math.min(0.95, avgS), avgL);
+  };
+  // Apps with no color of their own take generated hues away from every hue in use.
+  const used = base.filter(c => c.s > 0.15).map(c => c.h)
+    .concat(own.filter(Boolean).map(rgbToHsl).filter(c => c.s >= 0.15).map(c => c.h));
+  const gen = [];
+  const need = own.filter(c => !c).length;
+  for (let k = 1; gen.length < need && k < 720; k++) {
     const h = (base[1].h + k * 137.508) % 360;
-    if (k > 90 || used.every(u => hueDist(u, h) >= 26)) { out.push(hslToRgb(h, Math.min(0.95, avgS), avgL)); used.push(h); }
+    if (k > 90 || used.every(u => hueDist(u, h) >= 26)) { gen.push(hslToRgb(h, Math.min(0.95, avgS), avgL)); used.push(h); }
   }
-  return out;
+  return own.map(c => (c ? fit(c) : gen.shift() || hslToRgb(0, 0, avgL)));
 }
 
 if (COLOR_MODE === "app" && typeof PLATFORM_PALETTES !== "undefined") {

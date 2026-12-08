@@ -2,7 +2,13 @@
 // NOW PLAYING — accent colors, per-theme palettes, media-type icon HTML
 // ════════════════════════════════════════════════════════════════════
 
+// An app beyond the built-ins (LlamaAmp, Navidrome, Emby…, keyed "app-<id>") always shows
+// its own color: audiobook/music colors only tell apart what Plex/Jellyfin/ABS play, and
+// would otherwise make an app's audiobooks look like ABS.
+const isAppSource = (svcId) => typeof svcId === "string" && svcId.startsWith("app-") && !!SVC_RGB[svcId];
+
 function streamAccentRGB(svcId, mediaType, fallback) {
+  if (isAppSource(svcId)) return SVC_RGB[svcId];
   if (mediaType === "audiobook") return AUDIOBOOK_RGB;
   if (mediaType === "music") return MUSIC_RGB;
   return SVC_RGB[svcId] || fallback || SVC_RGB.jellyfin;
@@ -17,6 +23,7 @@ const ACCENT_CSS_VAR = { plex: "--plex-rgb", jellyfin: "--jellyfin-rgb", abs: "-
 // needed — unlike a baked `rgb(${streamAccentRGB(...)})` literal, which is frozen at
 // whatever theme was active when that bit of HTML was built.
 function streamAccentCSSVar(svcId, mediaType) {
+  if (isAppSource(svcId) && ACCENT_CSS_VAR[svcId]) return `var(${ACCENT_CSS_VAR[svcId]})`;
   if (mediaType === "audiobook") return "var(--audiobook-rgb)";
   if (mediaType === "music") return "var(--music-rgb)";
   return `var(${ACCENT_CSS_VAR[svcId] || ACCENT_CSS_VAR.jellyfin})`;
