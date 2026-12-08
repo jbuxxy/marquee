@@ -14,10 +14,12 @@ const { sendForViewer, relayForViewer } = require('../lib/memberRedact');
 // 401 for the legacy `?api_key=` parameter.
 const auth = (cfg) => ({ headers: jellyfinAuthHeaders(cfg.apiKey) });
 
-// Shared by the REST route and the push poll (lib/push.js).
+// Shared by the REST route and the push poll (lib/push.js). Library exclusions don't
+// apply here: they hide a library's listings (Recently Added, recommendations), not
+// what someone is watching right now, the same as Plex sessions.
 async function fetchActiveSessions(cfg) {
   const data = await fetchJson(`${cfg.url}/Sessions?ActiveWithinSeconds=960`, auth(cfg));
-  return (Array.isArray(data) ? data : []).filter((s) => !isJellyfinPathExcluded(s.NowPlayingItem?.Path));
+  return Array.isArray(data) ? data : [];
 }
 
 async function handleSessions(req, res, params, cfg) {

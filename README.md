@@ -83,7 +83,7 @@ It's a single Docker container, set up in the browser: its database is built in
 - **Search** across Plex, Jellyfin, AudioBookShelf and Seerr at once.
 - **Make it yours**: 19 themes (several with animated scenes), seasonal effects, your own
   logo and name, guides for your users (PDFs or links, each with its own icon and color),
-  and per-library exclusions (hide home videos everywhere).
+  and per-library exclusions (keep home videos out of Recently Added).
 - **Every app in one editor**, grouped as requesters, players, stats and other apps, with
   logos and colors filled in automatically. Emby and Subsonic servers (Navidrome, Gonic…)
   show their listeners live; any app can join by publishing a now-playing feed, pairing

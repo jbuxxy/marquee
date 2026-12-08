@@ -83,9 +83,9 @@ passwords.
 ## Library exclusions
 
 Set from `/admin` → Media server. Hide whole Plex or Jellyfin libraries (home
-videos, for example) from now playing, Recently Added and recommendations.
-Search is deliberately left alone, so signed-in visitors can still find
-anything they have access to.
+videos, for example) from Recently Added and recommendations. Now playing and
+search are deliberately left alone: whatever is playing still shows (with its
+waveform), and signed-in visitors can still find anything they have access to.
 
 ## Preferred media server
 

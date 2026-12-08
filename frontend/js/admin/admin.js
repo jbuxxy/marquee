@@ -394,7 +394,7 @@ function renderDigitalDates(settingsTree) {
 
 // Apps and guides: js/admin/apps-editor.js and js/admin/guides-editor.js.
 
-// ── Library exclusions (hide a Plex/Jellyfin library everywhere but search)
+// ── Library exclusions (hide a Plex/Jellyfin library from listings; now playing still shows)
 
 let libraryExclusionsFolders = []; // Jellyfin /Library/VirtualFolders response, kept for save-time lookup
 
@@ -439,7 +439,7 @@ async function renderLibraryExclusions(publicConfig) {
   }
 
   el.innerHTML = `
-    <p class="status-text">Hide a library from Recently Added, recommendations, and live now-playing everywhere on the dashboard. It still shows up if someone searches for it directly.</p>
+    <p class="status-text">Hide a library from Recently Added and recommendations. Anything playing from it still shows in now playing, and it still shows up if someone searches for it directly.</p>
     ${plexRows}${jellyfinRows}
     <div class="field-row" style="margin-top:12px;">
       <button type="button" id="save-library-exclusions-btn">Save</button>
