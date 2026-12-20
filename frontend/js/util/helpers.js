@@ -11,6 +11,27 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+// Title Case for error text shown in the UI, including messages passed through from the
+// proxy or Seerr. Small words stay lowercase unless first or right after a colon; words
+// already holding capitals (4K, TV, mediaId) are left as they are. " — " becomes ": ".
+const _TITLE_SMALL = new Set(["a","an","and","as","at","but","by","for","from","in","into","nor","of","on","or","per","the","to","via","vs","with"]);
+function titleCaseMessage(msg) {
+  const text = String(msg ?? "").replace(/_/g, " ").replace(/\s+[—–-]\s+/g, ": ").trim().replace(/[.!]+$/, "");
+  let first = true;
+  return text.split(/(\s+)/).map(tok => {
+    if (!tok || /^\s+$/.test(tok)) return tok;
+    const m = tok.match(/^([^A-Za-z0-9]*)([A-Za-z0-9][\w'’]*)(.*)$/);
+    if (!m) return tok;
+    const [, pre, word, post] = m;
+    const lower = word.toLowerCase();
+    const out = word !== lower ? word
+      : (!first && _TITLE_SMALL.has(lower)) ? lower
+      : word[0].toUpperCase() + word.slice(1);
+    first = /:$/.test(post);
+    return pre + out + post;
+  }).join("");
+}
+
 // ── Lazy CDN loading (map libraries) ─────────────────────────────────
 // One promise per URL, so two features asking for the same library at once (live map +
 // heatmap geo tab) share a single <script> instead of loading Leaflet twice — a second

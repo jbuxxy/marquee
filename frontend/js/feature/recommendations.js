@@ -114,15 +114,17 @@ async function postSeerrRequest(mediaType, tmdbId, overrides = {}) {
         "Content-Type": "application/json",
         ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
       },
-      body: JSON.stringify({ mediaType, tmdbId, ...overrides }),
+      // The proxy (handleCreateRequest, server/services/seerr.js) takes Seerr's own field
+      // name, mediaId: sending tmdbId here got every request refused with a 400.
+      body: JSON.stringify({ mediaType, mediaId: tmdbId, ...overrides }),
     }, 10000);
     if (!r.ok) {
       const body = await r.json().catch(() => null);
-      return { ok: false, message: body?.error || `HTTP ${r.status}` };
+      return { ok: false, message: titleCaseMessage(body?.message || body?.error || `HTTP ${r.status}`) };
     }
     return { ok: true };
   } catch {
-    return { ok: false, message: "Could not reach the server." };
+    return { ok: false, message: "Could Not Reach the Server" };
   }
 }
 

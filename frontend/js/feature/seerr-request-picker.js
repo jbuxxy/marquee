@@ -166,25 +166,28 @@ async function submitSeerrPicker() {
   errorEl.textContent = "";
   submitBtn.disabled = true;
   submitBtn.textContent = "Requesting…";
+  // The 4K ask rides along on the same call: the proxy fires it as its own separate,
+  // best-effort Seerr request after the regular one (handleCreateRequest in
+  // server/services/seerr.js). A second call of our own was a duplicate regular request
+  // with the 4K server's profile, since the proxy only reads the *4k fields with also4k.
+  const want4k = fourKBox.checked && _seerrPicker4k;
   const overrides = {
     profileId: Number(profileSelect.value),
     rootFolder: rootFolderSelect.value,
     ...(!langWrap.hidden && langSelect.value ? { languageProfileId: Number(langSelect.value) } : {}),
+    ...(want4k ? {
+      also4k: true,
+      serverId4k: _seerrPicker4k.serverId,
+      profileId4k: _seerrPicker4k.profileId,
+      rootFolder4k: _seerrPicker4k.rootFolder,
+    } : {}),
   };
   const result = await postSeerrRequest(mediaType, tmdbId, overrides);
   if (!result.ok) {
     submitBtn.disabled = false;
     submitBtn.textContent = "Request";
-    errorEl.textContent = result.message || "Request failed — try again.";
+    errorEl.textContent = result.message || "Request Failed: Try Again";
     return;
-  }
-
-  // The regular request is what the card itself cares about (it's what drops this
-  // title out of New Recommendations) — a 4K sub-request is best-effort on top of
-  // that, logged rather than blocking, since the primary ask already succeeded.
-  if (fourKBox.checked && _seerrPicker4k) {
-    const fourKResult = await postSeerrRequest(mediaType, tmdbId, { ..._seerrPicker4k, is4k: true });
-    if (!fourKResult.ok) console.warn("[seerr-picker] 4K request failed:", fourKResult.message);
   }
 
   submitBtn.disabled = false;
