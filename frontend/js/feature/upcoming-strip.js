@@ -87,6 +87,8 @@ function buildUpcomingStrip(requests) {
   const typeCls  = t => t === "movie" ? "movie"    : "tv";
 
   function badgeInfo(r) {
+    // Radarr-only titles (no request, see requests.js) with no date yet: not "Requested".
+    if (!r.locked && !r.airDate && r.status === "processing") return { label: "TBA", cls: "requested" };
     if (r.locked || !r.airDate) return { label: "Requested", cls: "requested" }; // no real date to count down to
     const isEst   = r.dateType === "digital-est";
     const theatrical = r.theatricalDate ? new Date(r.theatricalDate).getTime() : 0;

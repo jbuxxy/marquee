@@ -37,13 +37,63 @@ function loadRequests(force = false) {
   }
   if (requestsInFlight) return requestsInFlight;
   requestsInFlight = fetchJson(`${cfg.url}/api/v1/request?take=150&sort=added&filter=all`, { headers: seerrHeaders(cfg) })
-    .then((data) => {
+    .then(async (data) => {
       if (!Array.isArray(data?.results)) throw new Error('unexpected Seerr response');
+      // Best-effort: a failure here just leaves Coming Soon with requests only.
+      const processing = await loadProcessingMovies(cfg, data.results).catch((err) => {
+        logger.warn('Seerr processing-movie lookup failed:', err.message);
+        return [];
+      });
+      data = { ...data, processing };
       requestsCache = { key, data, at: Date.now() };
       return data;
     })
     .finally(() => { requestsInFlight = null; });
   return requestsInFlight;
+}
+
+// Movies Radarr is waiting on that have no request in the list above: added straight
+// in Radarr, or requested so long ago the request has scrolled off. Seerr syncs Radarr,
+// so these show up as "processing" media with no request of their own. Only the
+// Coming Soon strip uses them (js/feature/requests.js), never Recent Requests. Seerr's
+// media list carries no title or dates, so each movie's detail is looked up here and
+// kept for 12 hours: one lookup per title for every open tab, not one per tab.
+const PROCESSING_DETAIL_TTL_MS = 12 * 60 * 60 * 1000;
+const processingDetailCache = new Map(); // tmdbId -> { at, value }
+
+async function processingDetail(cfg, tmdbId) {
+  const hit = processingDetailCache.get(tmdbId);
+  if (hit && Date.now() - hit.at < PROCESSING_DETAIL_TTL_MS) return hit.value;
+  const d = await fetchJson(`${cfg.url}/api/v1/movie/${tmdbId}`, { headers: seerrHeaders(cfg) });
+  const value = {
+    tmdbId,
+    title: d.title || d.originalTitle || null,
+    posterPath: d.posterPath || null,
+    backdropPath: d.backdropPath || null,
+    overview: d.overview || null,
+    releaseDate: d.releaseDate || null,
+    digitalRelease: d.digitalRelease || null,
+    physicalRelease: d.physicalRelease || null,
+  };
+  processingDetailCache.set(tmdbId, { at: Date.now(), value });
+  return value;
+}
+
+async function loadProcessingMovies(cfg, requests) {
+  const requested = new Set(requests.map((r) => r.media?.tmdbId).filter(Boolean));
+  const media = await fetchJson(`${cfg.url}/api/v1/media?take=200&filter=processing&sort=added`, { headers: seerrHeaders(cfg) });
+  const ids = (media?.results ?? [])
+    .filter((m) => m.mediaType === 'movie' && m.tmdbId && !requested.has(m.tmdbId))
+    .map((m) => m.tmdbId);
+  const live = new Set(ids);
+  for (const id of processingDetailCache.keys()) if (!live.has(id)) processingDetailCache.delete(id);
+  const out = [];
+  // A few at a time, so a cold cache doesn't fire dozens of lookups at Seerr at once.
+  for (let i = 0; i < ids.length; i += 6) {
+    const batch = await Promise.all(ids.slice(i, i + 6).map((id) => processingDetail(cfg, id).catch(() => null)));
+    for (const d of batch) if (d?.title) out.push(d);
+  }
+  return out;
 }
 
 // Debounced refresh, then tell every open tab to re-read the (now fresh) list.
@@ -63,7 +113,10 @@ async function handleRequests(req, res) {
     if (!requestsCache.data) return sendJson(res, 502, { error: 'upstream unavailable' });
     data = requestsCache.data; // stale beats nothing
   }
-  if (!getVisitorSession(req)) return sendJson(res, 200, sanitizeSeerrRequestsForGuest(data));
+  if (!getVisitorSession(req)) {
+    const { processing: _p, ...rest } = data;
+    return sendJson(res, 200, sanitizeSeerrRequestsForGuest(rest));
+  }
   sendForViewer(req, res, data);
 }
 

@@ -80,8 +80,9 @@ function sanitizeJellyfinSessionsForGuest(json) {
 // dropped entirely.
 function sanitizeSeerrRequestsForGuest(data) {
   if (!data || !Array.isArray(data.results)) return data;
+  const { processing: _processing, ...rest } = data; // Radarr-only titles: never for guests
   return {
-    ...data,
+    ...rest,
     results: data.results.map((r) => ({
       id: r.id,
       _locked: true,

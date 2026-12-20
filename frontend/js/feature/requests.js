@@ -52,6 +52,18 @@ function updateReqTabs() {
 // LAST would win, regardless of which fetched fresher data.
 let _reqFetchGen = 0;
 
+// A movie's best release date for Coming Soon: the official digital or physical date,
+// else theatrical + 90 days as an estimate (the industry-standard theatrical->digital
+// gap; Coming Soon only shows estimates within its own window, see upcoming-strip.js).
+function movieReleaseDates(detail) {
+  if (detail.digitalRelease)  return { airDate: detail.digitalRelease,  dateType: "digital",  theatricalDate: null };
+  if (detail.physicalRelease) return { airDate: detail.physicalRelease, dateType: "physical", theatricalDate: null };
+  const theatrical = detail.releaseDate || detail.release_date;
+  if (!theatrical) return { airDate: null, dateType: null, theatricalDate: null };
+  const est = new Date(new Date(theatrical).getTime() + 90 * 86400000);
+  return { airDate: est.toISOString().slice(0, 10), dateType: "digital-est", theatricalDate: theatrical };
+}
+
 async function fetchRequests(silent = false) {
   const myGen = ++_reqFetchGen;
   const container = document.getElementById("requests-container");
@@ -175,21 +187,7 @@ async function fetchRequests(silent = false) {
       } else if (req.type === "tv") {
         airDate = detail.firstAirDate ?? detail.first_air_date ?? null;
       } else {
-        if (detail.digitalRelease)      { airDate = detail.digitalRelease;   dateType = "digital"; }
-        else if (detail.physicalRelease){ airDate = detail.physicalRelease;  dateType = "physical"; }
-        else {
-          const theatrical = detail.releaseDate || detail.release_date;
-          if (theatrical) {
-            // No official digital date yet — estimate theatrical + 90 days (the
-            // industry-standard theatrical->digital assumption; kept as-is even though
-            // the "Upcoming" list below now only shows within 60 days — that's a
-            // display filter on top, not a correction to the estimate itself)
-            const est = new Date(new Date(theatrical).getTime() + 90 * 86400000);
-            airDate        = est.toISOString().slice(0, 10);
-            dateType       = "digital-est";
-            theatricalDate = theatrical;
-          }
-        }
+        ({ airDate, dateType, theatricalDate } = movieReleaseDates(detail));
       }
       if (isLocked || !title.startsWith("Request #"))
         seerrCache.push({ title, thumb, posterPath, status: status.cls, type: req.type,
@@ -469,6 +467,26 @@ async function fetchRequests(silent = false) {
         }
       });
     })();
+    // Movies Radarr is waiting on with no request in the list (server/services/seerr.js,
+    // loadProcessingMovies): Coming Soon only. Kept out of seerrCache so they don't show
+    // up in Recent Requests or its tab counts. Guests never receive them.
+    const radarrUpcoming = [];
+    if (!isLocked && Array.isArray(data.processing)) {
+      const shown = new Set(seerrCache.filter(e => e.type === "movie").map(e => e.tmdbId));
+      for (const m of data.processing) {
+        if (!m?.tmdbId || !m.title || shown.has(m.tmdbId)) continue;
+        radarrUpcoming.push({
+          title: m.title, posterPath: m.posterPath,
+          thumb: m.posterPath ? `https://image.tmdb.org/t/p/${isPixelTheme() ? "w45" : "w185"}${m.posterPath}` : null,
+          status: "processing", type: "movie", meta: "Processing", locked: false,
+          ...movieReleaseDates(m),
+          tmdbId: m.tmdbId,
+          href: webLink(SEERR_WEB, `/movie/${m.tmdbId}`),
+          overview: m.overview || null, backdropPath: m.backdropPath || null,
+        });
+      }
+    }
+
     updateReqTabs();
     const activeTab = document.querySelector("#req-tabs .carousel-tab.active");
     if (activeTab) filterReqTab(activeTab, activeTab.dataset.filter);
@@ -496,7 +514,7 @@ async function fetchRequests(silent = false) {
         const byTitle = map.byTitle !== undefined ? map.byTitle : {};
 
         const candidates = [];
-        for (const item of seerrCache) {
+        for (const item of [...seerrCache, ...radarrUpcoming]) {
           if (item.type !== "movie") continue;
           let confirmed = null, viaTitle = false;
           if (item.tmdbId) confirmed = byId[String(item.tmdbId)];
@@ -538,7 +556,7 @@ async function fetchRequests(silent = false) {
     } catch { /* fail open — strip still renders with estimates below */ }
 
     // Build upcoming releases strip — the only render, now with final data.
-    if (typeof buildUpcomingStrip === "function") buildUpcomingStrip(seerrCache);
+    if (typeof buildUpcomingStrip === "function") buildUpcomingStrip([...seerrCache, ...radarrUpcoming]);
   } catch(err) {
     if (myGen !== _reqFetchGen) return; // a newer call is in flight (or already succeeded) — don't stomp it with a stale error
     const isTimeout = err?.name === "AbortError";
