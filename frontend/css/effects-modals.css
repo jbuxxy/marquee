@@ -198,6 +198,19 @@
       box-shadow: 0 8px 40px rgba(0,0,0,0.6), 0 0 0 0.5px rgba(255,255,255,0.06);
       animation: domainSlideUp 0.28s cubic-bezier(0.16,1,0.3,1);
     }
+    /* The QR code: beside the sign-in on wide screens, under it on phones. The pop-up
+       never grows past the screen. */
+    #mq-login-modal { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+    #mq-login-qr { margin-top: 0.9rem; padding-top: 1rem; border-top: 1px solid var(--border2); }
+    #mq-login-qr[hidden] { display: none; }
+    #mq-login-qr h3 { margin: 0 0 0.7rem; font-size: 0.82rem; font-weight: 700; color: var(--text-hi); }
+    #mq-login-qr-code { width: 176px; height: 176px; margin: 0 auto; background: #fff; border-radius: 8px; overflow: hidden; }
+    #mq-login-qr-code svg { display: block; width: 100%; height: 100%; }
+    @media (min-width: 640px) {
+      #mq-login-modal.has-qr:has(#mq-login-plex-view:not([hidden])) { max-width: 600px; }
+      .has-qr #mq-login-plex-view:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; align-items: center; }
+      #mq-login-qr { margin: 0; padding: 0.75rem 0 0.75rem 1.5rem; border-top: 0; border-left: 1px solid var(--border2); }
+    }
     #mq-login-close {
       position: absolute; top: 0.9rem; right: 1rem;
       background: none; border: none; cursor: pointer;

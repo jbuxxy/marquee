@@ -135,9 +135,9 @@ function applyAuthUI(authenticated, username, admin, provider) {
     if (authenticated) {
       cornerBtn.innerHTML = '<i class="ti ti-logout"></i>';
       cornerBtn.classList.add("is-logout");
-      cornerBtn.setAttribute("aria-label", "Sign out");
+      cornerBtn.setAttribute("aria-label", "Sign Out");
       cornerBtn.removeAttribute("aria-hidden");
-      cornerBtn.title = "Sign out";
+      cornerBtn.title = "Sign Out";
     } else if (MQ_CONFIG.ownerCode) {
       // The owner's secret lock: a low-key crown that opens the code prompt after three
       // quick taps. Deliberately unlabeled; visitors sign in from the banner or modal.
@@ -150,8 +150,8 @@ function applyAuthUI(authenticated, username, admin, provider) {
       cornerBtn.innerHTML = '<i class="ti ti-login"></i>';
       cornerBtn.classList.remove("is-logout");
       cornerBtn.removeAttribute("aria-hidden");
-      cornerBtn.setAttribute("aria-label", "Sign in");
-      cornerBtn.title = "Sign in";
+      cornerBtn.setAttribute("aria-label", "Sign In");
+      cornerBtn.title = "Sign In";
     }
   }
 
@@ -166,53 +166,126 @@ function applyAuthUI(authenticated, username, admin, provider) {
 }
 
 // ── Plex OAuth PIN flow ──────────────────────────────────────────────────────────────
+// One PIN is behind both the button and the QR code, so whichever is used first signs in.
 let _pinPollTimer = null;
+let _pin = null;        // { id, url, at }
+let _pinRequest = null; // the one being fetched
+let _plexPopup = null;
+const PIN_TTL_MS = 9 * 60 * 1000;   // a new code after this (the PIN cookie lasts 15 minutes)
+const PIN_REUSE_MS = 5 * 60 * 1000; // an older one may run out during a sign-in
+
+function requestPin(maxAgeMs) {
+  if (_pin && Date.now() - _pin.at < maxAgeMs) return Promise.resolve(_pin);
+  _pinRequest ??= (async () => {
+    try {
+      const r = await fetchT("/api/visitor-auth/pin", { method: "POST" }, 8000);
+      const pin = await r.json();
+      if (!pin?.id) throw new Error("no pin");
+      const url = "https://app.plex.tv/auth#?" + new URLSearchParams({
+        clientID: pin.clientId,
+        code: pin.code,
+        "context[device][product]": MQ_CONFIG.siteName || "Marquee",
+      }).toString();
+      _pin = { id: pin.id, url, at: Date.now() };
+      return _pin;
+    } finally { _pinRequest = null; }
+  })();
+  return _pinRequest;
+}
+
+// Drawn in the browser by a pinned, integrity-checked qrcode-generator (as in admin/owner-code.js).
+const QR_LIB = ["https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js", "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"];
+let _qrLoad = null;
+function loadQrLib() {
+  _qrLoad ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = QR_LIB[0]; s.integrity = QR_LIB[1]; s.crossOrigin = "anonymous";
+    s.onload = resolve; s.onerror = () => { _qrLoad = null; reject(new Error("QR library failed to load")); };
+    document.head.appendChild(s);
+  });
+  return _qrLoad;
+}
+
+function loginModalOpen() {
+  const overlay = document.getElementById("mq-login-overlay");
+  return !!overlay && !overlay.classList.contains("hidden");
+}
+
+// The QR code beside the button. Without it (Plex or the CDN unreachable) the pop-up is as before.
+async function showLoginQr() {
+  const wrap = document.getElementById("mq-login-qr");
+  const box = document.getElementById("mq-login-qr-code");
+  if (!PLEX_LOGIN || !wrap || !box) return;
+  try {
+    const [pin] = await Promise.all([requestPin(PIN_REUSE_MS), loadQrLib()]);
+    if (!loginModalOpen()) return;
+    const qr = qrcode(0, "L");
+    qr.addData(pin.url);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+    wrap.hidden = false;
+    document.getElementById("mq-login-modal")?.classList.add("has-qr");
+    pollPin();
+  } catch { hideLoginQr(); }
+}
+function hideLoginQr() {
+  const wrap = document.getElementById("mq-login-qr");
+  if (wrap) wrap.hidden = true;
+  document.getElementById("mq-login-modal")?.classList.remove("has-qr");
+}
+function stopPinPoll() { clearInterval(_pinPollTimer); _pinPollTimer = null; }
 
 async function startPlexLogin() {
   showLoginModal({ status: "starting" });
   // Opened synchronously inside the click (popup blockers reject window.open after an
   // await), then pointed at Plex once the PIN exists.
   const popup = window.open("about:blank", "mq-plex-auth", "width=480,height=720");
-  let pinResp;
+  let pin;
   try {
-    const r = await fetchT("/api/visitor-auth/pin", { method: "POST" }, 8000);
-    pinResp = await r.json();
-    if (!pinResp?.id) throw new Error("no pin");
+    pin = await requestPin(PIN_REUSE_MS);
   } catch {
     try { popup?.close(); } catch {}
     showLoginModal({ status: "error", message: "Could not reach the server. Try again in a moment." });
     return;
   }
-
-  const authUrl = "https://app.plex.tv/auth#?" + new URLSearchParams({
-    clientID: pinResp.clientId,
-    code: pinResp.code,
-    "context[device][product]": MQ_CONFIG.siteName || "Marquee",
-  }).toString();
-  if (popup && !popup.closed) popup.location.href = authUrl;
-  else window.open(authUrl, "mq-plex-auth", "width=480,height=720");
+  if (popup && !popup.closed) { _plexPopup = popup; popup.location.href = pin.url; }
+  else _plexPopup = window.open(pin.url, "mq-plex-auth", "width=480,height=720");
   showLoginModal({ status: "waiting" });
+  showLoginQr();
+  pollPin();
+}
 
-  const deadline = Date.now() + 2 * 60 * 1000; // Plex PINs live ~15min; 2min is plenty of UX patience
-  clearInterval(_pinPollTimer);
+function pollPin() {
+  stopPinPoll();
+  const pin = _pin;
+  let busy = false;
+  const closePopup = () => { try { _plexPopup?.close(); } catch {} _plexPopup = null; };
+  const failed = (state) => { _pin = null; hideLoginQr(); showLoginModal(state); };
   _pinPollTimer = setInterval(async () => {
-    if (Date.now() > deadline) {
-      clearInterval(_pinPollTimer);
-      showLoginModal({ status: "timeout" });
-      try { popup?.close(); } catch {}
+    if (busy) return;
+    if (Date.now() - pin.at > PIN_TTL_MS) {
+      if (document.hidden) return;
+      stopPinPoll();
+      _pin = null;
+      if (_plexPopup) { closePopup(); failed({ status: "timeout" }); }
+      else { showLoginModal({ status: "prompt" }); showLoginQr(); } // a fresh code in its place
       return;
     }
     let data;
+    busy = true;
     try {
-      const r = await fetchT(`/api/visitor-auth/pin/${encodeURIComponent(pinResp.id)}`, {}, 6000);
+      const r = await fetchT(`/api/visitor-auth/pin/${encodeURIComponent(pin.id)}`, {}, 6000);
       data = await r.json();
     } catch { return; } // transient — keep polling
-    if (data.pending) return;
-    clearInterval(_pinPollTimer);
-    try { popup?.close(); } catch {}
-    if (data.error === "no_server_access") { showLoginModal({ status: "no_access" }); return; }
-    if (data.error) { showLoginModal({ status: "error", message: data.message || "Login failed." }); return; }
-    if (data.ok) { hideLoginModal(); await checkSessionAfterLogin(); }
+    finally { busy = false; }
+    if (data.pending || pin !== _pin || !_pinPollTimer) return;
+    // plex.tv out of reach for a moment: the PIN is still good
+    if (data.error === "pin lookup failed") return;
+    stopPinPoll();
+    closePopup();
+    if (data.error === "no_server_access") { failed({ status: "no_access" }); return; }
+    if (data.error) { failed({ status: "error", message: data.message || "Login failed." }); return; }
+    if (data.ok) { _pin = null; hideLoginModal(); await checkSessionAfterLogin(); }
   }, 2000);
 }
 
@@ -258,6 +331,12 @@ function dismissLoginModal() {
   if (isGuestMode()) banner?.removeAttribute("hidden");
 }
 
+// Every sign-in error goes through here, so all of them come out in Title Case
+// (titleCaseMessage, js/util/helpers.js), server-passed messages included.
+function showAuthError(el, msg) {
+  if (el) el.textContent = msg ? titleCaseMessage(msg) : "";
+}
+
 // ── Login modal (Plex, with a Jellyfin fallback view in the same modal) ───────────────
 function showLoginModal(state) {
   const overlay = document.getElementById("mq-login-overlay");
@@ -272,20 +351,24 @@ function showLoginModal(state) {
 
   const copy = {
     prompt:      "Sign in with the Plex account you use for this server to unlock live activity, search, and the activity map. Browsing without signing in still works — you'll just see an anonymized preview.",
-    starting:    "Starting sign-in…",
+    starting:    "Starting Sign-In…",
     waiting:     "Complete sign-in in the Plex window that just opened, then come back here.",
     no_access:   "That Plex account doesn't have access to this server, so it can't be signed in here.",
     error:       state.message || "Something went wrong signing in.",
     timeout:     "Sign-in took too long and timed out. Try again.",
   };
-  body.textContent = copy[state.status] ?? copy.prompt;
-  body.classList.toggle("mq-modal-error", ["no_access", "error", "timeout"].includes(state.status));
-  startBtn.textContent = ["no_access", "error", "timeout"].includes(state.status) ? "Try again" : "Sign in with Plex";
+  const isError = ["no_access", "error", "timeout"].includes(state.status);
+  if (isError) showAuthError(body, copy[state.status]);
+  else body.textContent = copy[state.status] ?? copy.prompt;
+  body.classList.toggle("mq-modal-error", isError);
+  startBtn.textContent = isError ? "Try Again" : "Sign In with Plex";
   startBtn.disabled = state.status === "starting" || state.status === "waiting";
 
   overlay.classList.remove("hidden");
 }
 function hideLoginModal() {
+  stopPinPoll();
+  hideLoginQr();
   document.getElementById("mq-login-overlay")?.classList.add("hidden");
 }
 
@@ -295,7 +378,7 @@ function showJellyfinView() {
   document.getElementById("mq-login-plex-view")?.setAttribute("hidden", "");
   document.getElementById("mq-login-jellyfin-view")?.removeAttribute("hidden");
   const err = document.getElementById("mq-jellyfin-error");
-  if (err) err.textContent = "";
+  showAuthError(err, "");
   document.getElementById("mq-jellyfin-username")?.focus();
 }
 function showPlexView() {
@@ -309,22 +392,23 @@ async function submitJellyfinLogin() {
   const btn    = document.getElementById("mq-jellyfin-submit-btn");
   const username = userEl?.value.trim() || "";
   const password = passEl?.value || "";
-  if (!username || !password) { if (errEl) errEl.textContent = "Enter a username and password."; return; }
+  if (!username || !password) { showAuthError(errEl, "Enter a username and password."); return; }
   if (btn) btn.disabled = true;
-  if (errEl) errEl.textContent = "";
+  showAuthError(errEl, "");
   try {
     const r = await fetchT("/api/visitor-auth/jellyfin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
     }, 8000);
-    if (r.status === 429) { if (errEl) errEl.textContent = "Too many attempts — try again shortly."; return; }
-    if (!r.ok) { if (errEl) errEl.textContent = "Invalid username or password."; return; }
+    if (r.status === 429) { showAuthError(errEl, "Too many attempts — try again shortly."); return; }
+    if (r.status === 401) { showAuthError(errEl, "Invalid username or password."); return; }
+    if (!r.ok) { showAuthError(errEl, "Could not reach Jellyfin. Try again in a moment."); return; }
     if (passEl) passEl.value = "";
     hideLoginModal();
     await checkSessionAfterLogin();
   } catch {
-    if (errEl) errEl.textContent = "Could not reach the server.";
+    showAuthError(errEl, "Could not reach the server.");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -336,7 +420,7 @@ function showOwnerCodeModal() {
   const input   = document.getElementById("mq-owner-input");
   const error   = document.getElementById("mq-owner-error");
   if (!overlay) return;
-  if (error) error.textContent = "";
+  showAuthError(error, "");
   if (input) { input.value = ""; input.disabled = false; }
   overlay.classList.remove("hidden");
   input?.focus();
@@ -354,16 +438,16 @@ async function submitOwnerCode(code) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code }),
     }, 8000);
-    if (r.status === 429) { if (error) error.textContent = "Too many attempts — try again later."; return; }
+    if (r.status === 429) { showAuthError(error, "Too many attempts — try again later."); return; }
     if (!r.ok) {
-      if (error) error.textContent = "Invalid code.";
+      showAuthError(error, "Invalid code.");
       if (input) { input.disabled = false; input.value = ""; input.focus(); }
       return;
     }
     hideOwnerCodeModal();
     await checkSessionAfterLogin();
   } catch {
-    if (error) error.textContent = "Could not reach the server.";
+    showAuthError(error, "Could not reach the server.");
     if (input) input.disabled = false;
   }
 }
@@ -386,13 +470,14 @@ function openLoginModal() {
     showJellyfinView();
   } else {
     showLoginModal({ status: "prompt" });
+    showLoginQr();
   }
 }
 function applyProviderAvailability() {
   document.getElementById("mq-login-jellyfin-link")?.toggleAttribute("hidden", !JELLYFIN_LOGIN);
   document.getElementById("mq-login-use-plex-link")?.toggleAttribute("hidden", !PLEX_LOGIN);
   const bannerBtn = document.getElementById("mq-banner-login-btn");
-  if (bannerBtn) bannerBtn.textContent = PLEX_LOGIN ? "Sign in with Plex" : "Sign in with Jellyfin";
+  if (bannerBtn) bannerBtn.textContent = PLEX_LOGIN ? "Sign In with Plex" : "Sign In with Jellyfin";
 }
 
 checkSession();

@@ -492,7 +492,7 @@
     <div id="mq-guest-banner" hidden>
       <i class="ti ti-eye-off" aria-hidden="true"></i>
       <span>You're viewing a limited, anonymized preview.</span>
-      <button id="mq-banner-login-btn">Sign in with Plex</button>
+      <button id="mq-banner-login-btn">Sign In with Plex</button>
     </div>
 
     <!-- SEARCH BAR (inline collapsible) -->
@@ -710,7 +710,7 @@
     <div class="bar-divider"></div>
     <span id="last-refresh" style="font-size:0.5625rem;color:var(--text-dim);letter-spacing:0.07em;text-transform:uppercase;font-family:var(--mono);"></span>
     <!-- Shared slot: sign-in for guests, sign-out once signed in (js/feature/auth.js). -->
-    <button id="mq-corner-action" aria-label="Sign in" title="Sign in"><i class="ti ti-login"></i></button>
+    <button id="mq-corner-action" aria-label="Sign In" title="Sign In"><i class="ti ti-login"></i></button>
   </footer>
 
   <div id="kbd-toast"></div>
@@ -826,20 +826,26 @@
     <div id="mq-login-modal">
       <button id="mq-login-close" aria-label="Close" title="Close">&#x2715;</button>
       <div id="mq-login-plex-view">
-        <h2 id="mq-login-title"><i class="ti ti-brand-plex"></i> Sign in with Plex</h2>
+        <div id="mq-login-main">
+        <h2 id="mq-login-title"><i class="ti ti-brand-plex"></i> Sign In with Plex</h2>
         <p id="mq-login-body">Sign in with the Plex account you use for this server to unlock live activity, search, and the activity map. Browsing without signing in still works — you'll just see an anonymized preview.</p>
-        <button id="mq-login-start-btn" class="mq-plex-btn">Sign in with Plex</button>
-        <button id="mq-login-jellyfin-link" class="mq-login-alt-link">Sign in with Jellyfin instead</button>
-        <button id="mq-login-dismiss-btn">Not now</button>
+        <button id="mq-login-start-btn" class="mq-plex-btn">Sign In with Plex</button>
+        <button id="mq-login-jellyfin-link" class="mq-login-alt-link">Sign In with Jellyfin Instead</button>
+        <button id="mq-login-dismiss-btn">Not Now</button>
+        </div>
+        <div id="mq-login-qr" hidden>
+          <h3>Or Scan with Your Phone</h3>
+          <div id="mq-login-qr-code" role="img" aria-label="QR code that opens Plex sign-in on your phone"></div>
+        </div>
       </div>
       <div id="mq-login-jellyfin-view" hidden>
-        <h2 id="mq-jellyfin-title"><i class="ti ti-device-tv"></i> Sign in with Jellyfin</h2>
+        <h2 id="mq-jellyfin-title"><i class="ti ti-device-tv"></i> Sign In with Jellyfin</h2>
         <p id="mq-jellyfin-body">Sign in with your Jellyfin account on this server — you'll see your Jellyfin library and activity.</p>
         <input id="mq-jellyfin-username" type="text" autocomplete="username" placeholder="Username" class="mq-jellyfin-input">
         <input id="mq-jellyfin-password" type="password" autocomplete="current-password" placeholder="Password" class="mq-jellyfin-input">
         <p id="mq-jellyfin-error" role="alert"></p>
-        <button id="mq-jellyfin-submit-btn" class="mq-jellyfin-btn">Sign in</button>
-        <button id="mq-login-use-plex-link" class="mq-login-alt-link">Use Plex instead</button>
+        <button id="mq-jellyfin-submit-btn" class="mq-jellyfin-btn">Sign In</button>
+        <button id="mq-login-use-plex-link" class="mq-login-alt-link">Use Plex Instead</button>
       </div>
     </div>
   </div>
@@ -848,7 +854,7 @@
   <div id="mq-owner-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mq-owner-title">
     <div id="mq-owner-modal">
       <button id="mq-owner-close" aria-label="Close" title="Close">&#x2715;</button>
-      <h2 id="mq-owner-title">Enter code</h2>
+      <h2 id="mq-owner-title">Enter Code</h2>
       <input id="mq-owner-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6"
         autocomplete="one-time-code" placeholder="••••••" aria-label="6-digit code">
       <p id="mq-owner-error" role="alert"></p>
@@ -858,9 +864,9 @@
   <!-- LOGOUT CONFIRMATION -->
   <div id="mq-logout-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mq-logout-title">
     <div id="mq-logout-modal">
-      <h2 id="mq-logout-title">Sign out?</h2>
+      <h2 id="mq-logout-title">Sign Out?</h2>
       <p id="mq-logout-body">You'll go back to the anonymized guest preview until you sign in again.</p>
-      <button id="mq-logout-confirm-btn" class="mq-logout-btn">Sign out</button>
+      <button id="mq-logout-confirm-btn" class="mq-logout-btn">Sign Out</button>
       <button id="mq-logout-cancel-btn">Cancel</button>
     </div>
   </div>

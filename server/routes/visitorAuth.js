@@ -24,7 +24,7 @@ const PIN_COOKIE = 'marquee_visitor_pin';
 
 // Visitor logins have their own limiters, separate from the admin login's.
 const jellyfinLoginLimiter = createIpLimiter();
-const takePinCreate = createWindowLimiter({ limit: 10, windowMs: 10 * 60 * 1000 });
+const takePinCreate = createWindowLimiter({ limit: 30, windowMs: 10 * 60 * 1000 });
 
 function setVisitorSessionCookies(req, res, token) {
   const csrfToken = generateToken();
@@ -61,13 +61,20 @@ async function configuredPlexMachineId() {
 
 // { hasAccess, owned } for this account against the configured server, via plex.tv's
 // resource list (servers the account owns or has been shared).
+// Matched on the machine identifier alone: plex.tv doesn't always label a real server
+// with provides "server" (it can list one as just "sync", e.g. while remote access or
+// publishing is off), and requiring it locked out the owner and every shared user.
 async function plexServerAccess(userToken, clientId) {
   const machineId = await configuredPlexMachineId();
-  const resources = await fetchJson('https://plex.tv/api/v2/resources?includeHttps=1', {
-    headers: { 'X-Plex-Token': userToken, 'X-Plex-Client-Identifier': clientId },
+  const resources = await fetchJson('https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1', {
+    headers: { 'X-Plex-Token': userToken, 'X-Plex-Client-Identifier': clientId, Accept: 'application/json' },
   });
+  return plexAccessFromResources(resources, machineId);
+}
+
+function plexAccessFromResources(resources, machineId) {
   const server = (Array.isArray(resources) ? resources : [])
-    .find((r) => r.clientIdentifier === machineId && String(r.provides || '').includes('server'));
+    .find((r) => r && r.clientIdentifier === machineId);
   return { hasAccess: !!server, owned: !!server?.owned };
 }
 
@@ -191,8 +198,15 @@ async function handleJellyfinLogin(req, res) {
       body: { Username: username, Pw: password },
     });
   } catch (err) {
-    jellyfinLoginLimiter.recordIpFailure(ip);
-    return sendJson(res, 401, { error: 'invalid credentials' });
+    // Only Jellyfin's own 401/403 means a wrong username or password. Anything else (Jellyfin
+    // down, a timeout, a proxy error) is not the visitor's fault: say so, and don't count it
+    // toward the lockout.
+    if (err.status === 401 || err.status === 403) {
+      jellyfinLoginLimiter.recordIpFailure(ip);
+      return sendJson(res, 401, { error: 'invalid credentials' });
+    }
+    logger.warn('jellyfin login failed:', err.message);
+    return sendJson(res, 502, { error: 'jellyfin unreachable' });
   }
   if (!auth?.AccessToken || !auth?.User?.Id) {
     jellyfinLoginLimiter.recordIpFailure(ip);
@@ -270,4 +284,5 @@ module.exports = {
   handleJellyfinLogin,
   handleVisitorSession,
   handleVisitorLogout,
+  plexAccessFromResources,
 };
