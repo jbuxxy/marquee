@@ -83,14 +83,16 @@ async function handlePinCreate(req, res) {
   if (!configStore.isServiceConfigured('plex')) return sendJson(res, 404, { error: 'plex is not configured' });
   if (!takePinCreate(clientIp(req))) return sendJson(res, 429, { error: 'too many sign-in attempts — try again later' });
   const clientId = await getOrCreatePlexClientId();
-  const body = new URLSearchParams({ strong: 'true', 'X-Plex-Product': 'Marquee' }).toString();
-  let pin;
+  const createPin = (fields) => fetchJson('https://plex.tv/api/v2/pins', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Plex-Client-Identifier': clientId },
+    body: new URLSearchParams({ ...fields, 'X-Plex-Product': 'Marquee' }).toString(),
+  });
+  let pin, link;
   try {
-    pin = await fetchJson('https://plex.tv/api/v2/pins', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Plex-Client-Identifier': clientId },
-      body,
-    });
+    // A long code for the button and QR code, and a 4-character one to type at
+    // plex.tv/link. Sign-in works without the second.
+    [pin, link] = await Promise.all([createPin({ strong: 'true' }), createPin({}).catch(() => null)]);
   } catch (err) {
     logger.warn('plex pin creation failed:', err.message);
     return sendJson(res, 502, { error: 'pin creation failed' });
@@ -98,9 +100,18 @@ async function handlePinCreate(req, res) {
   if (!pin?.id) return sendJson(res, 502, { error: 'pin creation failed' });
   // Bind the PIN to this browser: only the tab that created it may redeem it, so a PIN id
   // seen elsewhere (logs, a shoulder-surfed URL) can't be polled into a session.
-  const binding = `${pin.id}.${generateToken()}`;
+  const binding = `${pin.id}.${generateToken()}${link?.id ? `.${link.id}` : ''}`;
   res.setHeader('Set-Cookie', buildSetCookie(req, PIN_COOKIE, binding, { maxAgeSeconds: 15 * 60, httpOnly: true }));
-  sendJson(res, 200, { id: pin.id, code: pin.code, clientId });
+  sendJson(res, 200, { id: pin.id, code: pin.code, linkCode: (link?.id && link.code) || null, clientId });
+}
+
+// The PIN someone has signed in with, else one still waiting. One that ran out doesn't
+// spoil the other; it only fails when none could be checked.
+async function firstSignedIn(checks) {
+  const all = await Promise.allSettled(checks);
+  const ok = all.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  if (!ok.length) throw all[0].reason;
+  return ok.find((p) => p?.authToken) || ok[0];
 }
 
 const PIN_ID_PATTERN = /^\d+$/;
@@ -115,7 +126,9 @@ async function handlePinPoll(req, res, params) {
 
   let pin;
   try {
-    pin = await fetchJson(`https://plex.tv/api/v2/pins/${id}`, { headers: { 'X-Plex-Client-Identifier': clientId } });
+    // The 4-character code's id comes only from this browser's own cookie.
+    const ids = [id, binding.split('.')[2]].filter((x) => PIN_ID_PATTERN.test(x || ''));
+    pin = await firstSignedIn(ids.map((x) => fetchJson(`https://plex.tv/api/v2/pins/${x}`, { headers: { 'X-Plex-Client-Identifier': clientId } })));
   } catch (err) {
     return sendJson(res, 502, { error: 'pin lookup failed' });
   }
@@ -285,4 +298,5 @@ module.exports = {
   handleVisitorSession,
   handleVisitorLogout,
   plexAccessFromResources,
+  firstSignedIn,
 };

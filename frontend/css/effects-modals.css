@@ -206,6 +206,10 @@
     #mq-login-qr h3 { margin: 0 0 0.7rem; font-size: 0.82rem; font-weight: 700; color: var(--text-hi); }
     #mq-login-qr-code { width: 176px; height: 176px; margin: 0 auto; background: #fff; border-radius: 8px; overflow: hidden; }
     #mq-login-qr-code svg { display: block; width: 100%; height: 100%; }
+    #mq-login-link p { margin: 0.7rem 0 0; font-size: 0.78rem; line-height: 1.4; }
+    #mq-login-link a { color: var(--text-hi); }
+    #mq-login-link #mq-login-code { display: flex; justify-content: center; gap: 0.4rem; margin-top: 0.45rem; }
+    #mq-login-code span { width: 2.1rem; height: 2.5rem; display: grid; place-items: center; border: 1px solid var(--border2); border-radius: 7px; font: 700 1.25rem/1 ui-monospace, monospace; color: var(--text-hi); }
     @media (min-width: 640px) {
       #mq-login-modal.has-qr:has(#mq-login-plex-view:not([hidden])) { max-width: 600px; }
       .has-qr #mq-login-plex-view:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; align-items: center; }

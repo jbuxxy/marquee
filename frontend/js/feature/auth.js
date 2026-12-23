@@ -168,7 +168,7 @@ function applyAuthUI(authenticated, username, admin, provider) {
 // ── Plex OAuth PIN flow ──────────────────────────────────────────────────────────────
 // One PIN is behind both the button and the QR code, so whichever is used first signs in.
 let _pinPollTimer = null;
-let _pin = null;        // { id, url, at }
+let _pin = null;        // { id, url, linkCode, at }
 let _pinRequest = null; // the one being fetched
 let _plexPopup = null;
 const PIN_TTL_MS = 9 * 60 * 1000;   // a new code after this (the PIN cookie lasts 15 minutes)
@@ -186,7 +186,7 @@ function requestPin(maxAgeMs) {
         code: pin.code,
         "context[device][product]": MQ_CONFIG.siteName || "Marquee",
       }).toString();
-      _pin = { id: pin.id, url, at: Date.now() };
+      _pin = { id: pin.id, url, linkCode: pin.linkCode || "", at: Date.now() };
       return _pin;
     } finally { _pinRequest = null; }
   })();
@@ -223,6 +223,12 @@ async function showLoginQr() {
     qr.addData(pin.url);
     qr.make();
     box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+    document.getElementById("mq-login-code").replaceChildren(...[...pin.linkCode].map((c) => {
+      const s = document.createElement("span");
+      s.textContent = c;
+      return s;
+    }));
+    document.getElementById("mq-login-link").hidden = !pin.linkCode;
     wrap.hidden = false;
     document.getElementById("mq-login-modal")?.classList.add("has-qr");
     pollPin();
